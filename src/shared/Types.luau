@@ -10,6 +10,15 @@ export type StatName = "Damage" | "Health" | "Defense" | "Speed" | "Intelligence
 
 export type ClassName = "Warrior"
 
+-- A character's computed stats (from class + skill levels).
+export type Stats = {
+	Damage: number,
+	Health: number,
+	Defense: number,
+	Speed: number,
+	Intelligence: number,
+}
+
 -- One playable character. Each character progresses from zero and keeps
 -- its own coins, inventory and bank (nothing is shared between characters).
 --

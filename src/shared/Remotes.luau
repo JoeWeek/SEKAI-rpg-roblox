@@ -1,0 +1,44 @@
+--!strict
+-- Every RemoteEvent the game uses, in one place. The server creates them
+-- (in ReplicatedStorage.Remotes); clients wait for them. Clients never
+-- create remotes, and the server validates everything a client sends.
+--
+--   XpGained       server -> owner   (skill, amount, newTotalXp)
+--   CombatRequest  client -> server  (action, ...)   see CombatService
+--   CombatEvent    server -> clients (kind, ...)     see CombatService
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+export type RemoteName = "XpGained" | "CombatRequest" | "CombatEvent"
+
+local FOLDER_NAME = "Remotes"
+
+local Remotes = {}
+
+-- Server: returns the remote, creating it if needed (never yields).
+-- Client: waits for the server to create it (yields, so call from start()).
+function Remotes.get(name: RemoteName): RemoteEvent
+	if RunService:IsServer() then
+		local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME)
+		if folder == nil then
+			local created = Instance.new("Folder")
+			created.Name = FOLDER_NAME
+			created.Parent = ReplicatedStorage
+			folder = created
+		end
+		local remote = folder:FindFirstChild(name)
+		if remote == nil then
+			local created = Instance.new("RemoteEvent")
+			created.Name = name
+			created.Parent = folder
+			return created
+		end
+		return remote :: RemoteEvent
+	end
+
+	local folder = ReplicatedStorage:WaitForChild(FOLDER_NAME)
+	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+return Remotes

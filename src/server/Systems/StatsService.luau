@@ -1,25 +1,87 @@
 --!strict
--- StatsService: works out a character's stats (Damage, Health, Defense,
--- Speed, Intelligence) from their skill levels, class and gear.
--- Stats are always computed on the server and never taken from the client.
+-- StatsService: works out each player's stats (Damage, Health, Defense,
+-- Speed, Intelligence) from their class and skill levels, and applies them:
+--   Health -> Humanoid.MaxHealth, Speed -> Humanoid.WalkSpeed.
+-- Damage and Defense are read by combat through getStats().
 --
--- TODO (next step):
---   * stat formula per skill level (see Config.SKILL_STATS)
---   * apply gear bonuses
---   * push the result to the owning client for the HUD
+-- Stats are always computed on the server and never taken from a client.
+-- Published as Player attributes Stat_<Name> so the HUD can show them.
+--
+-- TODO later: gear bonuses.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
+local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local SkillsService = require(script.Parent.SkillsService)
+
+type Stats = Types.Stats
 
 local StatsService = {}
 
-function StatsService.getStats(_character: Types.CharacterData): { [Types.StatName]: number }
-	return {}
+local statsByPlayer: { [Player]: Stats } = {}
+
+local function applyToHumanoid(player: Player, stats: Stats, fullHeal: boolean)
+	local model = player.Character
+	local humanoid = if model then model:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+	local maxHealth = stats.Health
+	local ratio = humanoid.Health / math.max(humanoid.MaxHealth, 1)
+	humanoid.MaxHealth = maxHealth
+	humanoid.Health = if fullHeal then maxHealth else math.clamp(ratio * maxHealth, 1, maxHealth)
+	humanoid.WalkSpeed = stats.Speed
 end
 
-function StatsService.init() end
+local function recompute(player: Player, fullHeal: boolean)
+	local character = PlayerDataService.getActiveCharacter(player)
+	if character == nil or player.Parent ~= Players then
+		return
+	end
+	local stats = SkillMath.computeStats(character.class, character.skillXp)
+	statsByPlayer[player] = stats
+	for _, stat in Config.STATS do
+		player:SetAttribute(`Stat_{stat}`, (stats :: any)[stat])
+	end
+	applyToHumanoid(player, stats, fullHeal)
+end
 
-function StatsService.start() end
+-- Current stats, or nil if the player hasn't loaded yet.
+function StatsService.getStats(player: Player): Stats?
+	return statsByPlayer[player]
+end
+
+local function onPlayerAdded(player: Player)
+	player.CharacterAdded:Connect(function(model)
+		model:WaitForChild("Humanoid", 10)
+		local stats = statsByPlayer[player]
+		if stats and player.Character == model then
+			applyToHumanoid(player, stats, true)
+		end
+	end)
+end
+
+function StatsService.init()
+	PlayerDataService.activeCharacterChanged:connect(function(player)
+		recompute(player, true)
+	end)
+	SkillsService.levelChanged:connect(function(player)
+		recompute(player, false)
+	end)
+end
+
+function StatsService.start()
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		statsByPlayer[player] = nil
+	end)
+end
 
 return StatsService
