@@ -10,27 +10,33 @@ export type StatName = "Damage" | "Health" | "Defense" | "Speed" | "Intelligence
 
 export type ClassName = "Warrior"
 
-export type SkillProgress = {
-	level: number,
-	xp: number,
-}
-
 -- One playable character. Each character progresses from zero and keeps
--- its own coins and bank (no sharing between characters).
+-- its own coins, inventory and bank (nothing is shared between characters).
+--
+-- Skills are saved as total XP only. The level is worked out from the XP
+-- curve (see SkillMath), so tuning the curve later can never leave a saved
+-- level out of step with its XP.
 export type CharacterData = {
 	id: string,
 	name: string,
 	class: ClassName,
-	skills: { [SkillName]: SkillProgress },
+	createdAt: number, -- os.time()
+	lastPlayedAt: number, -- os.time()
+	skillXp: { [SkillName]: number },
 	coins: number,
-	bank: { [string]: number }, -- itemId -> quantity
+	inventory: { [string]: number }, -- itemId -> quantity carried
+	bank: { [string]: number }, -- itemId -> quantity stored (this character only)
 }
 
 -- Everything saved for one Roblox account.
 export type AccountProfile = {
-	version: number, -- bump when the shape changes, and add a migration
-	characterSlots: number,
+	version: number, -- schema version; see PlayerDataService/Schema
+	createdAt: number,
+	-- Slots bought with Robux. Total slots = Config.FREE_CHARACTER_SLOTS + this,
+	-- so changing the free amount later applies to everyone.
+	extraCharacterSlots: number,
 	characters: { CharacterData },
+	lastCharacterId: string?, -- character to pick automatically on join
 }
 
 -- Contract every server system / client controller follows.

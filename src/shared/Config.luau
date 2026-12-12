@@ -6,6 +6,7 @@ local Types = require(script.Parent.Types)
 
 type SkillName = Types.SkillName
 type StatName = Types.StatName
+type ClassName = Types.ClassName
 
 local SKILL_STATS: { [SkillName]: StatName } = {
 	Combat = "Damage",
@@ -20,11 +21,24 @@ table.freeze(SKILL_STATS)
 local SKILLS: { SkillName } = { "Combat", "Farming", "Mining", "Foraging", "Artisanry" }
 table.freeze(SKILLS)
 
-return table.freeze({
+-- Classes a new character can pick.
+local CLASSES: { ClassName } = { "Warrior" }
+table.freeze(CLASSES)
+
+local Config = {
 	SKILLS = SKILLS,
 	-- Which stat each skill boosts.
 	SKILL_STATS = SKILL_STATS,
+	CLASSES = CLASSES,
 
+	-- Saving
 	FREE_CHARACTER_SLOTS = 2,
+	MAX_CHARACTER_SLOTS = 10, -- hard cap, including bought slots
 	AUTOSAVE_INTERVAL = 60, -- seconds
-})
+	-- DataStore that holds every account. Studio playtests use a separate
+	-- "<name>_Studio" store so testing can't touch real players' saves.
+	DATASTORE_NAME = "SEKAI_Accounts",
+}
+table.freeze(Config)
+
+return Config

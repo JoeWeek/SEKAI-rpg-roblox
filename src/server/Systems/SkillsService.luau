@@ -14,12 +14,8 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 local SkillsService = {}
 
-function SkillsService.getTotalLevel(character: Types.CharacterData): number
-	local total = 0
-	for _, progress in character.skills do
-		total += progress.level
-	end
-	return total
+function SkillsService.getTotalLevel(_character: Types.CharacterData): number
+	return 0
 end
 
 function SkillsService.init() end
