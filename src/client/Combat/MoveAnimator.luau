@@ -5,8 +5,11 @@
 -- Every client runs this for every character it sees, so others' swings
 -- show up too. Replace with real Animation assets later.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+
+local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 
 -- { time, pitch, yaw, roll } in degrees, in torso space:
 --   pitch raises the arm forward, yaw swings it across the body (+ = to the
@@ -45,9 +48,8 @@ local function findShoulder(character: Model): Motor6D?
 end
 
 local function findTrail(character: Model): Trail?
-	local sword = character:FindFirstChild("WarriorSword")
-	local blade = if sword then sword:FindFirstChild("Blade") else nil
-	local trail = if blade then blade:FindFirstChild("SwingTrail") else nil
+	local weapon = character:FindFirstChild(Weapons.MODEL_NAME)
+	local trail = if weapon then weapon:FindFirstChild(Weapons.TRAIL_NAME, true) else nil
 	return if trail and trail:IsA("Trail") then trail else nil
 end
 

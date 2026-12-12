@@ -31,7 +31,6 @@ local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local MobService = require(script.Parent.MobService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StatsService = require(script.Parent.StatsService)
-local Sword = require(script.Sword)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
@@ -216,25 +215,13 @@ function CombatService.damagePlayer(player: Player, rawDamage: number, _source: 
 	return amount
 end
 
-local function equip(player: Player)
-	local data = PlayerDataService.getActiveCharacter(player)
-	local character = player.Character
-	if data and data.class == "Warrior" and character then
-		Sword.attach(character)
-	end
-end
-
+-- Weapons (the sword in your hand) are handled by EquipmentService.
 local function onPlayerAdded(player: Player)
-	player.CharacterAdded:Connect(function(character)
-		character:WaitForChild("RightHand", 5)
-		equip(player)
+	player.CharacterAdded:Connect(function()
 		local state = getState(player)
 		state.busyUntil = 0
 		state.invulnerableUntil = 0
 	end)
-	if player.Character then
-		task.spawn(equip, player)
-	end
 end
 
 function CombatService.init()
@@ -247,7 +234,6 @@ function CombatService.init()
 
 	PlayerDataService.activeCharacterChanged:connect(function(player)
 		setUltCharge(player, getState(player), 0)
-		equip(player)
 	end)
 end
 

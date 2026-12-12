@@ -9,6 +9,7 @@
 --   /newchar               make a Warrior in a free slot and switch to it
 --   /char <slot>           switch to the character in that slot (1, 2, ...)
 --   /whoami                print account and character info to Output
+--   /weapon [id]           hold a different weapon; no id lists them
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +19,8 @@ local TextChatService = game:GetService("TextChatService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local EquipmentService = require(script.Parent.EquipmentService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 
@@ -132,6 +135,23 @@ commands.whoami = function(player)
 	end
 end
 
+commands.weapon = function(player, args)
+	local weapon = if args[2] then Weapons.find(args[2]) else nil
+	if weapon == nil then
+		local current = EquipmentService.getWeapon(player)
+		say(
+			player,
+			`holding {if current then current.id else "nothing"}. weapons: {table.concat(
+				Weapons.ids(),
+				", "
+			)}`
+		)
+		return
+	end
+	local ok, reason = EquipmentService.setWeapon(player, weapon.id)
+	say(player, if ok then `now holding {weapon.displayName}` else `can't: {reason}`)
+end
+
 local function run(player: Player, text: string)
 	local args = string.split(text, " ")
 	local name = (args[1] or ""):sub(2):lower()
@@ -174,7 +194,9 @@ function DevCommands.start()
 			hook(player)
 		end
 	end
-	print("[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami")
+	print(
+		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon"
+	)
 end
 
 return DevCommands
