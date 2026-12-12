@@ -61,6 +61,9 @@ local Config = {
 	CLASS_BASE_STATS = CLASS_BASE_STATS,
 	STAT_PER_LEVEL = STAT_PER_LEVEL,
 
+	-- Spawn practice enemies near the spawn point (see TestArena).
+	TEST_ARENA = true,
+
 	-- Saving
 	FREE_CHARACTER_SLOTS = 2,
 	MAX_CHARACTER_SLOTS = 10, -- hard cap, including bought slots
