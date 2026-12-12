@@ -7,6 +7,11 @@
 --   Skill         E / R1 / "Slam"
 --   Ultimate      R / L1 / "Ult" (needs a full charge from landing hits)
 --   Dodge         Q / B / "Dodge"
+--   Draw/sheathe  Z / D-pad up / "Sword"
+--
+-- You spawn with the sword in its sheath. Any attack (not dodge) while it's
+-- sheathed draws it first: the draw animation plays and you can't act until
+-- it ends (keep holding left click to go straight into the combo).
 --
 -- On press we check cooldowns locally, play the swing, face the camera and
 -- show hit flashes right away, then tell the server which action it was.
@@ -26,8 +31,10 @@ local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 local combatFolder = script.Parent.Parent:WaitForChild("Combat")
 combatFolder:WaitForChild("Fx")
 combatFolder:WaitForChild("MoveAnimator")
+combatFolder:WaitForChild("SwordSheath")
 local Fx = require(script.Parent.Parent.Combat.Fx)
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
+local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
@@ -185,6 +192,32 @@ local function canUse(action: ActionName, now: number): boolean
 	return true
 end
 
+-- Plays the draw animation; you're busy until it ends.
+local function startDraw(character: Model)
+	local length = SwordSheath.draw(character, requestRemote)
+	if length then
+		busyUntil = os.clock() + length
+		buffered = nil
+	end
+end
+
+-- Draw / sheathe key: draws the sword if it's put away, otherwise puts it
+-- away. Not in the middle of a move.
+local function toggleSword()
+	local character = getAlive()
+	if character == nil or player:GetAttribute("CharacterClass") ~= "Warrior" then
+		return
+	end
+	if os.clock() < busyUntil then
+		return
+	end
+	if SwordSheath.isDrawn(character) then
+		SwordSheath.sheathe(character, requestRemote)
+	else
+		startDraw(character)
+	end
+end
+
 local function tryAction(action: ActionName)
 	local character, humanoid, root = getAlive()
 	if character == nil or humanoid == nil or root == nil then
@@ -200,6 +233,11 @@ local function tryAction(action: ActionName)
 			buffered = action
 			bufferedAt = now
 		end
+		return
+	end
+	-- Sword still in its sheath: this press draws it instead.
+	if action ~= "Dodge" and not SwordSheath.isDrawn(character) then
+		startDraw(character)
 		return
 	end
 	if not canUse(action, now) then
@@ -540,6 +578,16 @@ local function bindInputs()
 		Enum.KeyCode.Q,
 		Enum.KeyCode.ButtonB
 	)
+
+	-- Draw / put away the sword.
+	ContextActionService:BindAction("SekaiSword", function(_, state: Enum.UserInputState)
+		if state == Enum.UserInputState.Begin then
+			toggleSword()
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.Z, Enum.KeyCode.DPadUp)
+	ContextActionService:SetTitle("SekaiSword", "Sword")
+	ContextActionService:SetPosition("SekaiSword", UDim2.new(1, -110, 1, -275))
 end
 
 -- Server events ------------------------------------------------------------
@@ -608,11 +656,15 @@ function CombatController.start()
 		updateActionBar(gui)
 	end)
 
-	player.CharacterAdded:Connect(function()
+	player.CharacterAdded:Connect(function(character)
 		busyUntil, slowUntil, lockFacingUntil, spinUntil = 0, 0, 0, 0
 		buffered = nil
 		lightHeld = false
+		SwordSheath.prepare(character)
 	end)
+	if player.Character then
+		SwordSheath.prepare(player.Character)
+	end
 
 	-- Don't swing when the window loses focus mid-hold.
 	UserInputService.WindowFocusReleased:Connect(function()

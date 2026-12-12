@@ -1,32 +1,51 @@
 --!strict
--- EquipmentService: what each player is holding, and keeping it in their
--- hand.
+-- EquipmentService: what each player is holding, keeping it on their
+-- character, and whether it's drawn or in its sheath.
 --
 -- Right now that's just the weapon. It's kept in memory: switching
 -- character or rejoining goes back to the class's starter weapon (see
 -- Weapons.STARTER). The inventory system will call setWeapon later and
 -- save the choice.
 --
+-- Every character starts with the sword in its sheath on the left hip. The
+-- client draws it with the draw animation and tells the server (see
+-- CombatService "Draw"/"Sheathe"); setDrawn records it in the character
+-- attribute "WeaponDrawn" and moves the sword for everyone.
+--
 -- Why the weapon gets re-checked: Roblox can swap a character's body parts
 -- after it spawns (when the avatar's look finishes loading). Anything
--- joined to the old hand is left floating, so whenever the hand changes we
--- put the weapon back in the new one.
+-- joined to the old parts is left floating, and the sheath's position
+-- depends on the body's size, so whenever those parts change we rebuild.
 --
 -- Sets Player attribute "Weapon" to the held weapon's id (nil if none).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local WeaponHold = require(ReplicatedStorage.Shared.Items.WeaponHold)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local DrawPose = require(script.DrawPose)
 local WeaponRig = require(script.WeaponRig)
 
 type Weapon = Weapons.Weapon
+
+-- Body parts the weapon and sheath hang from, or that decide where the
+-- sheath goes (the right arm's joints, see DrawPose).
+local RIG_PARTS = {
+	RightHand = true,
+	RightLowerArm = true,
+	RightUpperArm = true,
+	UpperTorso = true,
+	LowerTorso = true,
+	["Right Arm"] = true,
+}
 
 local EquipmentService = {}
 
 local equipped: { [Player]: string } = {} -- weapon id picked this session
 local characterConnections: { [Player]: { RBXScriptConnection } } = {}
+local rebuildQueued: { [Player]: boolean } = {}
 
 local function disconnectAll(player: Player)
 	local connections = characterConnections[player]
@@ -51,37 +70,52 @@ local function weaponFor(player: Player): Weapon?
 	return weapon
 end
 
--- Makes the player's character hold the right weapon, fixing it if the
--- weapon is missing, the wrong one, or no longer joined to the hand.
-local function refresh(player: Player)
+local function aliveCharacter(player: Player): Model?
 	local character = player.Character
 	if character == nil or player.Parent ~= Players then
-		return
+		return nil
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid and humanoid.Health <= 0 then
+		return nil
+	end
+	return character
+end
+
+-- Makes the player's character carry the right weapon, fixing it if it's
+-- missing, the wrong one, or no longer joined to the body. `rebuild` builds
+-- it again even if it looks fine (body size may have changed).
+local function refresh(player: Player, rebuild: boolean?)
+	local character = aliveCharacter(player)
+	if character == nil then
 		return
 	end
 	local weapon = weaponFor(player)
 	player:SetAttribute("Weapon", if weapon then weapon.id else nil)
 	if weapon == nil then
 		WeaponRig.remove(character)
-	elseif not WeaponRig.isHeld(character, weapon.id) then
+	elseif rebuild or not WeaponRig.isHeld(character, weapon.id) then
 		WeaponRig.attach(character, weapon)
 	end
 end
 
-local function isHand(instance: Instance): boolean
-	return instance:IsA("BasePart")
-		and (instance.Name == "RightHand" or instance.Name == "Right Arm")
+-- Body parts tend to be swapped several at a time; rebuild once after.
+local function queueRebuild(player: Player)
+	if rebuildQueued[player] then
+		return
+	end
+	rebuildQueued[player] = true
+	task.defer(function()
+		rebuildQueued[player] = nil
+		refresh(player, true)
+	end)
 end
 
 local function onCharacterAdded(player: Player, character: Model)
 	disconnectAll(player)
 	local function onLimbChanged(child: Instance)
-		if isHand(child) then
-			-- Wait until the swap is finished, then check the joint.
-			task.defer(refresh, player)
+		if child:IsA("BasePart") and RIG_PARTS[child.Name] then
+			queueRebuild(player)
 		end
 	end
 	characterConnections[player] = {
@@ -96,7 +130,7 @@ local function onPlayerAdded(player: Player)
 		onCharacterAdded(player, character)
 	end)
 	player.CharacterAppearanceLoaded:Connect(function()
-		refresh(player)
+		queueRebuild(player)
 	end)
 	local character = player.Character
 	if character then
@@ -129,6 +163,29 @@ function EquipmentService.setWeapon(player: Player, weaponId: string): (boolean,
 	return true, nil
 end
 
+-- Draws the player's weapon (true) or puts it in its sheath (false).
+-- Returns false if they have no living character holding a weapon.
+function EquipmentService.setDrawn(player: Player, drawn: boolean): boolean
+	local character = aliveCharacter(player)
+	local weapon = weaponFor(player)
+	if character == nil or weapon == nil or not WeaponRig.isHeld(character, weapon.id) then
+		return false
+	end
+	character:SetAttribute(WeaponHold.ATTRIBUTE, drawn)
+	WeaponHold.place(character, drawn)
+	return true
+end
+
+-- True if the player's weapon is out (in hand). Characters with no sheath
+-- (R6) always have it out.
+function EquipmentService.isDrawn(player: Player): boolean
+	local character = player.Character
+	if character == nil then
+		return false
+	end
+	return WeaponHold.isDrawn(character) or WeaponRig.findSheathAnchor(character) == nil
+end
+
 function EquipmentService.init()
 	PlayerDataService.activeCharacterChanged:connect(function(player)
 		-- Each character has its own gear; start the new one with its
@@ -146,7 +203,15 @@ function EquipmentService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		disconnectAll(player)
 		equipped[player] = nil
+		rebuildQueued[player] = nil
 	end)
+
+	-- Read the draw animation, then re-hang every sheath to match it.
+	if DrawPose.load() then
+		for _, player in Players:GetPlayers() do
+			refresh(player, true)
+		end
+	end
 end
 
 return EquipmentService

@@ -30,7 +30,7 @@ Edit code in files, not in Studio. Studio-side script edits are overwritten on t
 | `src/client` | StarterPlayerScripts › Client | Input, camera, UI, effects. |
 | `src/client/Controllers` | | One module per controller, same `init()`/`start()` contract. |
 
-Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math), an `Items/` folder (weapon catalog) and `Remotes.luau`, the one place every RemoteEvent is listed. `src/client/Combat` holds client-only effects and placeholder animations.
+Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math), an `Items/` folder (weapon catalog) and `Remotes.luau`, the one place every RemoteEvent is listed. `src/client/Combat` holds client-only effects, placeholder animations and the sword draw.
 
 ## Systems
 
@@ -40,7 +40,7 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `SkillsService` | Skill XP and levels (Combat, Farming, Mining, Foraging, Artisanry). XP for next level = 100 × level^1.5. Total level = sum. |
 | `StatsService` | Stats from class + skill levels. Health and Speed are applied to your character; Damage and Defense are used by combat. |
 | `CombatService` | Server side of combat: checks every action, finds hits, decides damage. |
-| `EquipmentService` | Puts each player's weapon in their right hand and keeps it there (re-attaches if Roblox swaps the hand when the avatar loads). |
+| `EquipmentService` | Gives each player their weapon and its sheath on the left hip, keeps track of whether it's drawn, and rebuilds both if Roblox swaps body parts when the avatar loads. |
 | `MobService` | Enemies: health, kills, Combat XP rewards, respawns, Stone Brute's slam. |
 | `TestArena` | Spawns 2 Training Dummies and a Stone Brute in front of the spawn. Turn off with `Config.TEST_ARENA`. |
 | `DevCommands` | Chat commands for testing, Studio only. |
@@ -49,7 +49,7 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, saving) and `src
 
 ## Playtesting
 
-**Controls:** Left click attack (hold to combo) · Right click or F heavy · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge. Gamepad and phone buttons work too.
+**Controls:** Left click attack (hold to combo) · Right click or F heavy · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge · Z draw or put away the sword. You spawn with the sword sheathed, and your first attack draws it. Gamepad and phone buttons work too.
 
 **Studio chat commands** (only work in Studio):
 
@@ -69,7 +69,9 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, saving) and `src
 
 Weapons are listed in `src/shared/Items/Weapons.luau`. To add one, copy an entry and change its parts, colours and trail. Or build a model in Studio (or import a mesh), give it a part named `Handle` with the blade pointing up, put it in **ReplicatedStorage › Assets › Weapons**, and set the entry's `asset` to the model's name.
 
-In game, the weapon is a model named `Weapon` inside the character, joined to `RightHand` by a Motor6D called `WeaponGrip`. Every weapon uses those same names, so animations made for one sword work for all of them.
+In game, the weapon is a model named `Weapon` inside the character. It has an invisible part named `Part`, joined to `RightHand` by a Motor6D called `WeaponGrip` with no offset. That's the same setup as the sword in the Moon Animator rig (Easy Weld "Animatable" from `RightHand` to a part called `Part`), so animations made on that rig move the sword the same way in game, and work for every weapon. If you rename the sword part in the rig, change `GRIP_PART` in `Weapons.luau` to match.
+
+**Drawing the sword.** The sword starts in a sheath on the left hip. Drawing plays the animation in `src/shared/Combat/SwordDraw.luau` (made in Moon Animator 2, used as uploaded). At its `drawsword` marker the sword moves from the sheath into the hand. The server reads that animation at startup and places the sheath so the hilt sits exactly where the hand is at that marker, so re-uploading the animation to the same ID moves the sheath to match.
 
 ## Checks
 

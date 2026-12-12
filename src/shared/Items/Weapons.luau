@@ -6,9 +6,14 @@
 -- How a weapon is held (see Server/Systems/EquipmentService/WeaponRig):
 --   * It's a Model named "Weapon" inside the character. Its root part is
 --     always called "Handle".
---   * A Motor6D named "WeaponGrip" joins RightHand (R15) or Right Arm (R6)
---     to Handle. Animations can move it, and because every weapon uses the
---     same part and joint names, one set of animations works for all of them.
+--   * The model also has an invisible grip part named "Part", joined to
+--     RightHand by a Motor6D named "WeaponGrip" with no offset. That's the
+--     same setup as the sword in the Moon Animator rig (an Easy Weld
+--     "Animatable" joint from RightHand to a part called "Part"), so
+--     animations made on that rig move it the same way in game. Animations
+--     find the joint by part name, so GRIP_PART must match the rig's part.
+--   * The Handle is welded either to the grip part (sword drawn, in the
+--     hand) or to the left hip (sword in its sheath). See WeaponHold.
 --
 -- Two ways to give a weapon a look:
 --   parts  Built from parts, listed below. Offsets are from the centre of
@@ -40,15 +45,22 @@ export type WeaponTrail = {
 	color: Color3,
 }
 
+-- Colours of the scabbard the weapon hangs in when it's put away.
+export type SheathLook = {
+	color: Color3,
+	trim: Color3,
+}
+
 export type Weapon = {
 	id: string,
 	displayName: string,
 	class: Types.ClassName, -- only this class can hold it
 	parts: { WeaponPart }, -- must include one named "Handle"
 	trail: WeaponTrail?,
-	-- Handle's rotation in the hand, relative to the hand's grip point.
-	-- Leave out for the standard sword hold (WeaponRig.DEFAULT_GRIP).
+	-- Where the Handle sits relative to the grip part in the hand. Leave
+	-- out for the standard hold (Weapons.HOLD).
 	grip: CFrame?,
+	sheath: SheathLook?,
 	asset: string?,
 }
 
@@ -104,6 +116,7 @@ local CATALOG: { [string]: Weapon } = {
 			tip = Vector3.new(0, 1.75, 0),
 			color = Color3.fromRGB(150, 200, 255),
 		},
+		sheath = { color = Color3.fromRGB(92, 58, 36), trim = GOLD },
 	},
 
 	-- A bigger second sword, mainly to test swapping (/weapon KnightBlade).
@@ -164,6 +177,7 @@ local CATALOG: { [string]: Weapon } = {
 			tip = Vector3.new(0, 2.1, 0),
 			color = SAPPHIRE,
 		},
+		sheath = { color = LEATHER, trim = SILVER },
 	},
 }
 
@@ -188,8 +202,20 @@ local Weapons = {
 	-- Names other code looks for inside a character.
 	MODEL_NAME = "Weapon",
 	ROOT_PART = "Handle",
+	-- The animated grip part, and its Motor6D to RightHand. GRIP_PART is
+	-- the sword part's name in the Moon Animator rig: rename both together.
+	GRIP_PART = "Part",
 	JOINT_NAME = "WeaponGrip",
+	-- Welds on the Handle: one holds it in the hand, the other in the sheath.
+	HAND_WELD = "HandWeld",
+	SHEATH_WELD = "SheathWeld",
+	SHEATH_MODEL = "Sheath",
 	TRAIL_NAME = "SwingTrail",
+
+	-- Standard hold: the blade (Handle +Y) points out of the front of the
+	-- fist, along the grip part's -Z, the way the sword points in the Moon
+	-- Animator rig.
+	HOLD = CFrame.Angles(math.rad(-90), 0, 0),
 
 	STARTER = STARTER,
 }
