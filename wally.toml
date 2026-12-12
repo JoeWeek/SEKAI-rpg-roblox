@@ -1,0 +1,13 @@
+[package]
+name = "joeweek/sekai"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+# No packages yet. Add them only when a system needs one, then run `wally install`.
+[dependencies]
+# Promise = "evaera/promise@4"
+# Trove = "sleitnick/trove@1"
+
+[server-dependencies]
+# ProfileStore = "loleris/profilestore@1"
