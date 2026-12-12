@@ -1,0 +1,82 @@
+--!strict
+-- Damage formula and hitbox queries, shared so the client's instant hit
+-- effects and the server's real hit check use the same shapes.
+
+local Workspace = game:GetService("Workspace")
+
+local WarriorKit = require(script.Parent.WarriorKit)
+
+local CombatMath = {}
+
+-- Damage randomness: +/- 5%.
+CombatMath.DAMAGE_VARIANCE = 0.05
+
+-- Fraction of damage that gets through `defense`. 100 Defense halves damage.
+function CombatMath.defenseMultiplier(defense: number): number
+	return 100 / (100 + math.max(defense, 0))
+end
+
+-- Damage of one hit. `roll` is a random number in [0, 1] (server picks it).
+function CombatMath.hitDamage(
+	damageStat: number,
+	multiplier: number,
+	defense: number,
+	roll: number
+): number
+	local variance = 1 + (roll * 2 - 1) * CombatMath.DAMAGE_VARIANCE
+	local amount = damageStat * multiplier * variance * CombatMath.defenseMultiplier(defense)
+	return math.max(1, math.floor(amount + 0.5))
+end
+
+-- Damage a player takes from an enemy attack after their Defense.
+function CombatMath.damageTaken(rawDamage: number, defense: number): number
+	return math.max(1, math.floor(rawDamage * CombatMath.defenseMultiplier(defense) + 0.5))
+end
+
+-- Every model in `folder` (a direct child) that `move` would hit when used
+-- from `rootCFrame`. `padding` grows the shape (the server adds a little to
+-- forgive network delay).
+function CombatMath.findTargets(
+	rootCFrame: CFrame,
+	move: WarriorKit.Move,
+	padding: number,
+	folder: Instance
+): { Model }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { folder }
+
+	local flatLook = Vector3.new(rootCFrame.LookVector.X, 0, rootCFrame.LookVector.Z)
+	if flatLook.Magnitude < 1e-3 then
+		flatLook = Vector3.new(0, 0, -1)
+	end
+	local facing = CFrame.lookAt(rootCFrame.Position, rootCFrame.Position + flatLook.Unit)
+
+	local parts: { BasePart }
+	if move.shape == "Sphere" then
+		local center = (facing * CFrame.new(0, 0, -move.forwardOffset)).Position
+		parts = Workspace:GetPartBoundsInRadius(center, move.range + padding, params)
+	else
+		local length = move.range + padding
+		-- Box starts 1 stud behind the root (so point-blank targets count) and reaches `range` ahead.
+		local boxCFrame = facing * CFrame.new(0, 0, -(length - 1) / 2)
+		local size = Vector3.new(move.width + padding, 7 + padding, length + 1)
+		parts = Workspace:GetPartBoundsInBox(boxCFrame, size, params)
+	end
+
+	local found: { [Model]: true } = {}
+	local targets: { Model } = {}
+	for _, part in parts do
+		local node: Instance? = part
+		while node and node.Parent ~= folder do
+			node = node.Parent
+		end
+		if node and node:IsA("Model") and not found[node] then
+			found[node] = true
+			table.insert(targets, node)
+		end
+	end
+	return targets
+end
+
+return CombatMath
