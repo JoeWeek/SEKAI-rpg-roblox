@@ -15,6 +15,10 @@
 --
 -- The client never sends a target or a damage number, so it can't fake one.
 --
+-- Attacks need the sword drawn (dodging doesn't). The client sends "Draw"
+-- when the draw animation reaches the hilt, and "Sheathe" to put it away;
+-- EquipmentService moves the sword.
+--
 -- CombatEvent (server -> clients):
 --   "Action",    player, moveId              another player's move, for visuals
 --   "Hit",       target Model, amount, attacker Player?, big boolean
@@ -28,6 +32,7 @@ local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
+local EquipmentService = require(script.Parent.EquipmentService)
 local MobService = require(script.Parent.MobService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StatsService = require(script.Parent.StatsService)
@@ -139,6 +144,10 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 	then
 		return
 	end
+	if rawAction == "Draw" or rawAction == "Sheathe" then
+		EquipmentService.setDrawn(player, rawAction == "Draw")
+		return
+	end
 	if typeof(rawAction) ~= "string" or not table.find(WarriorKit.ACTIONS, rawAction :: any) then
 		return
 	end
@@ -151,6 +160,9 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 	local character = player.Character
 	local humanoid = aliveParts(character)
 	if humanoid == nil or character == nil then
+		return
+	end
+	if action ~= "Dodge" and not EquipmentService.isDrawn(player) then
 		return
 	end
 
@@ -215,7 +227,7 @@ function CombatService.damagePlayer(player: Player, rawDamage: number, _source: 
 	return amount
 end
 
--- Weapons (the sword in your hand) are handled by EquipmentService.
+-- Weapons (the sword, drawn or in its sheath) are handled by EquipmentService.
 local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function()
 		local state = getState(player)
