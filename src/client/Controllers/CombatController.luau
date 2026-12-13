@@ -3,7 +3,7 @@
 --
 -- Controls (keyboard+mouse / gamepad / touch buttons):
 --   Light attack  Left click (hold to keep swinging) / X / "Attack"
---   Heavy attack  Right click (quick click) or F / Y / "Heavy"
+--   Sword throw   Hold right click or F / Y / "Throw" to aim, let go to throw
 --   Skill         E / R1 / "Slam"
 --   Ultimate      R / L1 / "Ult" (needs a full charge from landing hits)
 --   Dodge         Q / B / "Dodge"
@@ -12,6 +12,11 @@
 -- You spawn with the sword in its sheath. Any attack (not dodge) while it's
 -- sheathed draws it first: the draw animation plays and you can't act until
 -- it ends (keep holding left click to go straight into the combo).
+--
+-- The three swings and the throw are Joseph's animations (MoveTracks).
+-- Jumping or dodging cancels a swing, and cancels aiming a throw (then
+-- letting go of the button doesn't throw). While aiming you can't walk or
+-- attack; once thrown you stay put until the sword is back in your hand.
 --
 -- On press we check cooldowns locally, play the swing, face the camera and
 -- show hit flashes right away, then tell the server which action it was.
@@ -25,16 +30,23 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
+local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local combatFolder = script.Parent.Parent:WaitForChild("Combat")
 combatFolder:WaitForChild("Fx")
 combatFolder:WaitForChild("MoveAnimator")
+combatFolder:WaitForChild("MoveTracks")
 combatFolder:WaitForChild("SwordSheath")
+combatFolder:WaitForChild("ThrowGrip")
 local Fx = require(script.Parent.Parent.Combat.Fx)
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
+local MoveTracks = require(script.Parent.Parent.Combat.MoveTracks)
 local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
+local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
@@ -52,12 +64,10 @@ local player = Players.LocalPlayer
 -- Moves that slow you down while they play (multiplier on WalkSpeed).
 local MOVE_SLOW: { [string]: number } = {
 	Light3 = 0.6,
-	Heavy = 0.35,
 	Skill = 0.3,
 	Ultimate = 0.65,
 }
 local BUFFER_WINDOW = 0.3 -- a press this close to the end of a move queues up
-local HEAVY_CLICK_TIME = 0.25 -- right click shorter than this = heavy (longer = camera drag)
 local ULT_SPIN_SPEED = math.rad(1000) -- degrees per second while whirlwinding
 
 local DAMAGE_COLOR = Color3.fromRGB(255, 255, 255)
@@ -77,7 +87,16 @@ local comboExpiresAt = 0
 local lightHeld = false
 local buffered: ActionName? = nil
 local bufferedAt = 0
-local rightDownAt = 0
+local currentMove: Move? = nil -- the move playing until busyUntil
+local hitWatch: { RBXScriptConnection } = {} -- current swing's hit marker
+
+-- Sword throw: holding the button aims (the wind-up waits at its cocked-back
+-- frame and you turn with the camera); letting go throws.
+local aiming = false
+local aimStartedAt = 0
+local throwTrack: AnimationTrack? = nil
+local rootedUntil = 0 -- sword in the air: no walking or jumping until then
+local throwStruck: { [Model]: true } = {} -- enemies already flashed this throw
 
 -- Movement effects of the move currently playing.
 local slowUntil = 0
@@ -104,7 +123,9 @@ local function baseWalkSpeed(): number
 	return if typeof(speed) == "number" then speed else 16
 end
 
-local function faceCamera(root: BasePart)
+-- Turns the character to where the camera looks (plus `turn` degrees to
+-- the left).
+local function faceCamera(root: BasePart, turn: number?)
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
 		return
@@ -113,6 +134,7 @@ local function faceCamera(root: BasePart)
 	local flat = Vector3.new(look.X, 0, look.Z)
 	if flat.Magnitude > 0.01 then
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
+			* CFrame.Angles(0, math.rad(turn or 0), 0)
 	end
 end
 
@@ -176,8 +198,100 @@ local function predictHit(character: Model, move: Move)
 			Fx.sparks(part.Position + (root.Position - part.Position).Unit * 1.2)
 		end
 	end
-	if #targets > 0 and move.multiplier >= 2.5 then
+	if #targets > 0 and move.multiplier >= WarriorKit.BIG_HIT then
 		Fx.shake(0.35)
+	end
+end
+
+local function clearHitWatch()
+	for _, connection in hitWatch do
+		connection:Disconnect()
+	end
+	table.clear(hitWatch)
+end
+
+-- Stops the move playing now if jumping or dodging may cancel it (the
+-- swings). Its hit won't land if it hasn't yet. Attacking again needs a
+-- fresh click. Returns true if it stopped one.
+local function cancelMove(character: Model, humanoid: Humanoid): boolean
+	local move = currentMove
+	local now = os.clock()
+	if move == nil or not move.cancelable or now >= busyUntil then
+		return false
+	end
+	currentMove = nil
+	busyUntil = now
+	lockFacingUntil = 0
+	if slowUntil > 0 then
+		slowUntil = 0
+		humanoid.WalkSpeed = baseWalkSpeed()
+	end
+	buffered = nil
+	lightHeld = false
+	clearHitWatch()
+	MoveTracks.stop(character)
+	MoveAnimator.stop(character)
+	return true
+end
+
+-- Stops aiming a throw (jump, dodge, or the window losing focus): walking
+-- comes back, and letting go of the button won't throw. Returns true if
+-- you were aiming.
+local function cancelAim(character: Model, humanoid: Humanoid): boolean
+	if not aiming then
+		return false
+	end
+	aiming = false
+	currentMove = nil
+	busyUntil = os.clock()
+	lockFacingUntil = 0
+	humanoid.WalkSpeed = baseWalkSpeed()
+	throwTrack = nil
+	MoveTracks.stop(character)
+	return true
+end
+
+-- Your character just jumped: that cancels a swing, or aiming a throw.
+local function onJumped(character: Model, humanoid: Humanoid)
+	if player.Character ~= character then
+		return
+	end
+	if cancelMove(character, humanoid) or cancelAim(character, humanoid) then
+		requestRemote:FireServer("Cancel")
+	end
+end
+
+-- Instant hit flashes while your thrown sword flies (the server decides the
+-- real hits the same way, along the animation's path).
+local function predictThrowHits(character: Model)
+	local folder = mobsFolder
+	local weapon = character:FindFirstChild(Weapons.MODEL_NAME)
+	local handle = if weapon then weapon:FindFirstChild(Weapons.ROOT_PART) else nil
+	local weld = if handle then handle:FindFirstChild(SwordThrow.WELD) else nil
+	if
+		folder == nil
+		or weapon == nil
+		or not weapon:IsA("Model")
+		or handle == nil
+		or not handle:IsA("BasePart")
+		or weld == nil
+		or not weld:IsA("Weld")
+		or not weld.Enabled
+	then
+		return
+	end
+	local line = CombatMath.swordLine(weapon, handle)
+	local from, to = handle.CFrame * line.from, handle.CFrame * line.to
+	local reach = SwordThrow.HIT_RANGE + line.radius
+	for _, target in CombatMath.targetsNearLine(from, to, reach, folder) do
+		if not throwStruck[target] then
+			throwStruck[target] = true
+			Fx.hitFlash(target)
+			local body = target.PrimaryPart
+			if body then
+				Fx.sparks(body.Position + (handle.Position - body.Position).Unit * 1.2)
+			end
+		end
 	end
 end
 
@@ -227,6 +341,13 @@ local function tryAction(action: ActionName)
 		return
 	end
 	local now = os.clock()
+	-- Dodging cuts a swing (or aiming a throw) short; the server does the
+	-- same when the dodge reaches it.
+	if action == "Dodge" and now < busyUntil and canUse(action, now) then
+		if not cancelMove(character, humanoid) then
+			cancelAim(character, humanoid)
+		end
+	end
 	if now < busyUntil then
 		-- Mid-move: remember the press if the move is nearly over.
 		if busyUntil - now <= BUFFER_WINDOW then
@@ -252,6 +373,8 @@ local function tryAction(action: ActionName)
 
 	busyUntil = now + move.duration
 	readyAt[action] = now + move.cooldown
+	currentMove = move
+	clearHitWatch()
 	if action == "Light" then
 		comboStep = step
 		comboExpiresAt = busyUntil + WarriorKit.COMBO_WINDOW
@@ -277,25 +400,155 @@ local function tryAction(action: ActionName)
 		spinUntil = busyUntil - 0.15
 	end
 
-	MoveAnimator.play(character, move.id)
-	local heavyHit = move.multiplier >= 2.5
+	local heavyHit = move.multiplier >= WarriorKit.BIG_HIT
 	Fx.sound(
 		if heavyHit then Fx.SOUNDS.lunge else Fx.SOUNDS.slash,
 		root,
 		if heavyHit then 0.7 else 0.5
 	)
-	for _, hitTime in move.hitTimes do
-		task.delay(hitTime, predictHit, character, move)
+
+	-- A move with a real animation shows its hit when the animation reaches
+	-- the hit marker; the code-made ones (and an animation that failed to
+	-- load) go by the move's hit times.
+	local track = if move.animation then MoveTracks.play(character, move) else nil
+	if move.animation then
+		MoveAnimator.showTrail(character, move.duration)
+	else
+		MoveAnimator.play(character, move.id)
+	end
+	if track and track.Length > 0 and move.hitEvent then
+		hitWatch = AnimEvents.onEvent(track, move.hitEvent, function()
+			predictHit(character, move)
+		end)
+	else
+		for _, hitTime in move.hitTimes do
+			task.delay(hitTime, function()
+				if currentMove == move or not move.cancelable then
+					predictHit(character, move)
+				end
+			end)
+		end
+	end
+end
+
+-- Throw button down: start aiming. The wind-up plays and waits at its
+-- cocked-back frame; you can't walk or attack, and you turn with the
+-- camera. Jump or dodge cancels it.
+local function startAim()
+	local character, humanoid, root = getAlive()
+	if character == nil or humanoid == nil or root == nil then
+		return
+	end
+	if player:GetAttribute("CharacterClass") ~= "Warrior" then
+		return
+	end
+	local now = os.clock()
+	if aiming or now < busyUntil then
+		return
+	end
+	if not SwordSheath.isDrawn(character) then
+		startDraw(character)
+		return
+	end
+	if not canUse("Throw", now) then
+		return
+	end
+
+	local move = WarriorKit.moveFor("Throw", 1)
+	aiming = true
+	aimStartedAt = now
+	busyUntil = math.huge
+	lockFacingUntil = math.huge
+	currentMove = move
+	buffered = nil
+	clearHitWatch()
+	humanoid.WalkSpeed = 0
+	faceCamera(root, SwordThrow.AIM_TURN)
+	throwTrack = MoveTracks.play(character, move)
+	requestRemote:FireServer("Throw")
+end
+
+-- Throw button up: throw. The rest of the animation plays, the sword flies
+-- out and back, and you stay put until it's back in your hand.
+local function releaseAim()
+	if not aiming then
+		return
+	end
+	aiming = false
+	local now = os.clock()
+	local character, humanoid, root = getAlive()
+	if character == nil or humanoid == nil or root == nil then
+		busyUntil, lockFacingUntil = now, 0
+		return
+	end
+	local move = WarriorKit.moveFor("Throw", 1)
+	local track = throwTrack
+	local release, catch = SwordThrow.RELEASE_TIME, SwordThrow.CATCH_TIME
+	-- How far the wind-up got (it waits at AIM_TIME while held).
+	local wound = math.clamp(now - aimStartedAt, 0, SwordThrow.AIM_TIME)
+	if track and track.IsPlaying and track.Length > 0 then
+		wound = math.min(track.TimePosition, SwordThrow.AIM_TIME)
+		track:AdjustSpeed(1)
+	end
+
+	local backAt = now + (catch - wound)
+	-- The cooldown starts once the sword is back in your hand.
+	readyAt.Throw = backAt + move.cooldown
+	busyUntil = backAt
+	lockFacingUntil = backAt
+	rootedUntil = backAt
+	humanoid.WalkSpeed = 0
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	table.clear(throwStruck)
+	requestRemote:FireServer("ThrowRelease")
+	task.delay(math.max(0, release - wound), function()
+		if root.Parent then
+			Fx.sound(Fx.SOUNDS.lunge, root, 0.7)
+		end
+	end)
+end
+
+-- Every frame while aiming or while the sword is in the air.
+local function updateThrow(character: Model, humanoid: Humanoid, root: BasePart, now: number)
+	if aiming then
+		faceCamera(root, SwordThrow.AIM_TURN)
+		if humanoid.WalkSpeed ~= 0 then
+			humanoid.WalkSpeed = 0
+		end
+		-- Wait at the end of the wind-up until the button is let go.
+		local track = throwTrack
+		if
+			track
+			and track.IsPlaying
+			and track.Speed > 0
+			and track.TimePosition >= SwordThrow.AIM_TIME
+		then
+			track:AdjustSpeed(0)
+			track.TimePosition = SwordThrow.AIM_TIME
+		end
+	elseif rootedUntil > 0 then
+		if now >= rootedUntil then
+			rootedUntil = 0
+			throwTrack = nil
+			humanoid.WalkSpeed = baseWalkSpeed()
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		else
+			if humanoid.WalkSpeed ~= 0 then
+				humanoid.WalkSpeed = 0
+			end
+			predictThrowHits(character)
+		end
 	end
 end
 
 -- Runs every frame: held attack, buffered presses, movement effects.
 local function onHeartbeat(dt: number)
-	local _, humanoid, root = getAlive()
+	local character, humanoid, root = getAlive()
 	local now = os.clock()
-	if humanoid == nil or root == nil then
+	if character == nil or humanoid == nil or root == nil then
 		return
 	end
+	updateThrow(character, humanoid, root, now)
 
 	-- Restore movement once the move ends.
 	if slowUntil > 0 and now >= slowUntil then
@@ -329,7 +582,7 @@ end
 
 local SLOT_INFO: { { action: ActionName, title: string, keys: string } } = {
 	{ action = "Light", title = "Attack", keys = "LMB" },
-	{ action = "Heavy", title = "Cleave", keys = "RMB / F" },
+	{ action = "Throw", title = "Throw", keys = "RMB / F" },
 	{ action = "Skill", title = "Slam", keys = "E" },
 	{ action = "Ultimate", title = "Whirlwind", keys = "R" },
 	{ action = "Dodge", title = "Dodge", keys = "Q" },
@@ -534,26 +787,29 @@ local function bindInputs()
 	ContextActionService:SetTitle("SekaiLight", "Attack")
 	ContextActionService:SetPosition("SekaiLight", UDim2.new(1, -190, 1, -110))
 
-	-- Right click: a quick click is a heavy attack; holding it still turns the camera.
-	ContextActionService:BindAction("SekaiHeavyMouse", function(_, state: Enum.UserInputState)
-		if state == Enum.UserInputState.Begin then
-			rightDownAt = os.clock()
-		elseif
-			state == Enum.UserInputState.End and os.clock() - rightDownAt <= HEAVY_CLICK_TIME
-		then
-			tryAction("Heavy")
-		end
-		return Enum.ContextActionResult.Pass
-	end, false, Enum.UserInputType.MouseButton2)
-
-	bindAction(
-		"SekaiHeavy",
-		"Heavy",
-		"Heavy",
-		UDim2.new(1, -270, 1, -90),
+	-- Sword throw: hold to aim, let go to throw. Right click still turns the
+	-- camera while it's held, which is how you aim.
+	ContextActionService:BindAction(
+		"SekaiThrow",
+		function(_, state: Enum.UserInputState, input: InputObject)
+			if state == Enum.UserInputState.Begin then
+				startAim()
+			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+				releaseAim()
+			end
+			if input.UserInputType == Enum.UserInputType.MouseButton2 then
+				return Enum.ContextActionResult.Pass
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		true,
+		Enum.UserInputType.MouseButton2,
 		Enum.KeyCode.F,
 		Enum.KeyCode.ButtonY
 	)
+	ContextActionService:SetTitle("SekaiThrow", "Throw")
+	ContextActionService:SetPosition("SekaiThrow", UDim2.new(1, -270, 1, -90))
+
 	bindAction(
 		"SekaiSkill",
 		"Skill",
@@ -634,8 +890,18 @@ local function onCombatEvent(kind: unknown, a: unknown, b: unknown, c: unknown, 
 		end
 		if b == "Dodge" then
 			Fx.afterimage(character)
+		elseif b == "Cancel" then
+			-- They jumped or dodged out of a swing.
+			MoveAnimator.stop(character)
 		else
-			MoveAnimator.play(character, b)
+			-- Real animations reach us from Roblox on their own; code-made
+			-- ones are played here.
+			local move = WarriorKit.MOVES[b :: any]
+			if move and move.animation then
+				MoveAnimator.showTrail(character, move.duration)
+			else
+				MoveAnimator.play(character, b)
+			end
 			local root = character:FindFirstChild("HumanoidRootPart")
 			if root then
 				Fx.sound(Fx.SOUNDS.slash, root, 0.35)
@@ -649,6 +915,7 @@ function CombatController.start()
 	Remotes.get("CombatEvent").OnClientEvent:Connect(onCombatEvent)
 	mobsFolder = Workspace:WaitForChild("Mobs", 30)
 
+	ThrowGrip.start()
 	local gui = buildActionBar()
 	bindInputs()
 	RunService.Heartbeat:Connect(function(dt)
@@ -656,19 +923,40 @@ function CombatController.start()
 		updateActionBar(gui)
 	end)
 
+	local function setUpCharacter(character: Model)
+		SwordSheath.prepare(character)
+		MoveTracks.prepare(character)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.StateChanged:Connect(function(_, new)
+				if new == Enum.HumanoidStateType.Jumping then
+					onJumped(character, humanoid)
+				end
+			end)
+		end
+	end
 	player.CharacterAdded:Connect(function(character)
 		busyUntil, slowUntil, lockFacingUntil, spinUntil = 0, 0, 0, 0
 		buffered = nil
 		lightHeld = false
-		SwordSheath.prepare(character)
+		currentMove = nil
+		aiming = false
+		throwTrack = nil
+		rootedUntil = 0
+		clearHitWatch()
+		setUpCharacter(character)
 	end)
 	if player.Character then
-		SwordSheath.prepare(player.Character)
+		task.spawn(setUpCharacter, player.Character)
 	end
 
-	-- Don't swing when the window loses focus mid-hold.
+	-- Don't swing (or throw) when the window loses focus mid-hold.
 	UserInputService.WindowFocusReleased:Connect(function()
 		lightHeld = false
+		local character, humanoid = getAlive()
+		if character and humanoid and cancelAim(character, humanoid) then
+			requestRemote:FireServer("Cancel")
+		end
 	end)
 end
 

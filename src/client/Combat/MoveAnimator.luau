@@ -1,5 +1,7 @@
 --!strict
--- Placeholder move animations, done in code (no animation assets yet).
+-- Placeholder move animations, done in code, for the moves that have no
+-- animation asset yet (see WarriorKit: moves with `animation` play the real
+-- one through MoveTracks instead).
 -- Swings the right arm by layering a rotation onto the shoulder joint's
 -- Transform each frame, on top of whatever the Animator is playing, and
 -- switches the sword trail on while a move plays. Works with the
@@ -20,10 +22,6 @@ local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 type Pose = { number }
 
 local POSES: { [string]: { Pose } } = {
-	Light1 = { { 0, 0, 0, 0 }, { 0.07, 55, -80, 0 }, { 0.18, 55, 60, 0 }, { 0.34, 0, 0, 0 } },
-	Light2 = { { 0, 0, 0, 0 }, { 0.07, 65, 55, 0 }, { 0.18, 60, -75, 0 }, { 0.34, 0, 0, 0 } },
-	Light3 = { { 0, 0, 0, 0 }, { 0.12, 160, -10, 0 }, { 0.25, 25, 0, 0 }, { 0.55, 0, 0, 0 } },
-	Heavy = { { 0, 0, 0, 0 }, { 0.34, 150, -50, 15 }, { 0.48, 20, 45, 0 }, { 0.75, 0, 0, 0 } },
 	Skill = { { 0, 0, 0, 0 }, { 0.38, 170, 0, 0 }, { 0.52, 10, 0, 0 }, { 0.85, 0, 0, 0 } },
 	Ultimate = { { 0, 0, 0, 0 }, { 0.15, 50, -60, 10 }, { 1.55, 50, -60, 10 }, { 1.7, 0, 0, 0 } },
 }
@@ -139,6 +137,41 @@ function MoveAnimator.play(character: Model, moveId: string)
 		startedAt = os.clock(),
 		trail = trail,
 	}
+end
+
+-- Switches the sword trail on for `seconds` (moves with a real animation:
+-- the animation moves the sword, this only adds the trail).
+local trailTokens: { [Model]: {} } = setmetatable({}, { __mode = "k" }) :: any
+
+function MoveAnimator.showTrail(character: Model, seconds: number)
+	local trail = findTrail(character)
+	if trail == nil then
+		return
+	end
+	trail.Enabled = true
+	local token = {}
+	trailTokens[character] = token
+	task.delay(seconds, function()
+		if trailTokens[character] == token then
+			trailTokens[character] = nil
+			if playing[character] == nil then
+				trail.Enabled = false
+			end
+		end
+	end)
+end
+
+-- Stops the move's motion and trail now (jump or dodge cancel).
+function MoveAnimator.stop(character: Model)
+	local entry = playing[character]
+	if entry then
+		finish(character, entry)
+	end
+	trailTokens[character] = nil
+	local trail = findTrail(character)
+	if trail then
+		trail.Enabled = false
+	end
 end
 
 -- PreSimulation runs after the Animator has written this frame's pose and
