@@ -132,24 +132,37 @@ local function setUltCharge(player: Player, state: CombatState, value: number)
 	player:SetAttribute("UltCharge", state.ultCharge)
 end
 
+-- The level of `move` for `player`. Abilities don't level up yet, so every
+-- move is at level 1 (the Sword Throw's 200%).
+local function abilityLevel(_player: Player, _move: Move): number
+	return 1
+end
+
 -- Damages each target with `move` and charges the ultimate for the hits.
 local function damageTargets(player: Player, targets: { Model }, move: Move)
 	local stats = StatsService.getStats(player)
 	if stats == nil or #targets == 0 then
 		return
 	end
+	local multiplier = WarriorKit.multiplierAt(move, abilityLevel(player, move))
 	local hits = 0
 	for _, target in targets do
 		local amount = CombatMath.hitDamage(
 			stats.Damage,
-			move.multiplier,
+			multiplier,
 			MobService.getDefense(target),
 			random:NextNumber()
 		)
 		local dealt = MobService.damage(target, amount, player)
 		if dealt > 0 then
 			hits += 1
-			combatEvent:FireAllClients("Hit", target, dealt, player, move.multiplier >= 2.5)
+			combatEvent:FireAllClients(
+				"Hit",
+				target,
+				dealt,
+				player,
+				multiplier >= WarriorKit.BIG_HIT
+			)
 		end
 	end
 
@@ -288,8 +301,9 @@ local function releaseThrow(player: Player)
 	local token = {}
 	state.move = move
 	state.moveToken = token
-	state.readyAt.Throw = now + move.cooldown
 	state.busyUntil = now + leavesIn + ThrowPath.flightTime()
+	-- The cooldown starts once the sword is back in the hand.
+	state.readyAt.Throw = state.busyUntil + move.cooldown
 	task.delay(leavesIn, startFlight, player, character, token)
 end
 

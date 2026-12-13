@@ -198,7 +198,7 @@ local function predictHit(character: Model, move: Move)
 			Fx.sparks(part.Position + (root.Position - part.Position).Unit * 1.2)
 		end
 	end
-	if #targets > 0 and move.multiplier >= 2.5 then
+	if #targets > 0 and move.multiplier >= WarriorKit.BIG_HIT then
 		Fx.shake(0.35)
 	end
 end
@@ -400,7 +400,7 @@ local function tryAction(action: ActionName)
 		spinUntil = busyUntil - 0.15
 	end
 
-	local heavyHit = move.multiplier >= 2.5
+	local heavyHit = move.multiplier >= WarriorKit.BIG_HIT
 	Fx.sound(
 		if heavyHit then Fx.SOUNDS.lunge else Fx.SOUNDS.slash,
 		root,
@@ -492,7 +492,8 @@ local function releaseAim()
 	end
 
 	local backAt = now + (catch - wound)
-	readyAt.Throw = now + move.cooldown
+	-- The cooldown starts once the sword is back in your hand.
+	readyAt.Throw = backAt + move.cooldown
 	busyUntil = backAt
 	lockFacingUntil = backAt
 	rootedUntil = backAt

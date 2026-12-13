@@ -6,7 +6,8 @@
 -- Times are in seconds from when the move starts.
 --   hitTimes: when each hit lands (several entries = multi-hit)
 --   duration: how long the move locks you out of other actions
---   cooldown: time from start until this action can be used again
+--   cooldown: time from start until this action can be used again (the
+--             Sword Throw counts it from when the sword is back in hand)
 --
 -- Moves with an `animation` play Joseph's Moon Animator 2 animation, used
 -- exactly as uploaded. Their hit lands on the animation's `hitEvent`
@@ -39,11 +40,18 @@ export type Move = {
 	animation: string?, -- "rbxassetid://..." (nil = code-made motion, see MoveAnimator)
 	hitEvent: string?, -- marker in the animation where the hit lands
 	cancelable: boolean?, -- jumping or dodging stops the move
+	-- Damage multiplier at each ability level, level 1 first (overrides
+	-- `multiplier`, which is then level 1). See multiplierAt.
+	multiplierByLevel: { number }?,
 }
 
 local function move(props: Move): Move
 	return table.freeze(props)
 end
+
+-- Sword Throw damage at each ability level, level 1 first: 2.0 = 200% of
+-- the Damage stat. Add a number per level once abilities level up.
+local THROW_DAMAGE_BY_LEVEL = table.freeze({ 2.0 })
 
 local MOVES: { [MoveId]: Move } = {
 	-- The three swings: 10 studs across and 10 deep in front of you.
@@ -109,10 +117,10 @@ local MOVES: { [MoveId]: Move } = {
 		id = "Throw",
 		action = "Throw",
 		displayName = "Sword Throw",
-		multiplier = 2.5,
+		multiplier = THROW_DAMAGE_BY_LEVEL[1],
 		hitTimes = {},
 		duration = SwordThrow.LENGTH,
-		cooldown = 6,
+		cooldown = 10, -- from when the sword is back in hand
 		shape = "Box",
 		range = SwordThrow.HIT_RANGE,
 		width = 0,
@@ -120,6 +128,7 @@ local MOVES: { [MoveId]: Move } = {
 		knockback = 0,
 		ultCharge = 10,
 		animation = SwordThrow.ANIMATION_ID,
+		multiplierByLevel = THROW_DAMAGE_BY_LEVEL,
 	}),
 	Skill = move({
 		id = "Skill",
@@ -184,11 +193,25 @@ local function moveFor(action: ActionName, comboStep: number): Move
 	return MOVES[action :: any]
 end
 
+-- The damage multiplier of `it` at ability `level`. Moves without levels
+-- always use `multiplier`; past the last level, the last one counts.
+local function multiplierAt(it: Move, level: number): number
+	local byLevel = it.multiplierByLevel
+	if byLevel == nil or #byLevel == 0 then
+		return it.multiplier
+	end
+	return byLevel[math.clamp(math.floor(level), 1, #byLevel)]
+end
+
 local WarriorKit = {
 	MOVES = MOVES,
 	ACTIONS = ACTIONS,
 	LIGHT_COMBO = LIGHT_COMBO,
 	moveFor = moveFor,
+	multiplierAt = multiplierAt,
+	-- Hits from a move with at least this multiplier are big hits (bigger
+	-- damage numbers, screen shake).
+	BIG_HIT = 2,
 	-- After a light attack ends, the next one continues the combo if it
 	-- starts within this many seconds; otherwise it starts over at Light1.
 	COMBO_WINDOW = 0.6,
