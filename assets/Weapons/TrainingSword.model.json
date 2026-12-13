@@ -1,0 +1,233 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Handle",
+      "className": "Part",
+      "properties": {
+        "Size": [0.16, 1, 0.16],
+        "CFrame": { "CFrame": { "position": [0, 0, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "GripUpper",
+      "className": "Part",
+      "properties": {
+        "Size": [0.52, 0.26, 0.26],
+        "CFrame": { "CFrame": { "position": [0, 0.24, 0], "orientation": [[0, -1, 0], [1, 0, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Shape": "Cylinder",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "GripLower",
+      "className": "Part",
+      "properties": {
+        "Size": [0.5, 0.23, 0.23],
+        "CFrame": { "CFrame": { "position": [0, -0.25, 0], "orientation": [[0, -1, 0], [1, 0, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Shape": "Cylinder",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "GripNeck",
+      "className": "Part",
+      "properties": {
+        "Size": [0.12, 0.17, 0.17],
+        "CFrame": { "CFrame": { "position": [0, -0.54, 0], "orientation": [[0, -1, 0], [1, 0, 0], [0, 0, 1]] } },
+        "Color": [0.7686, 0.5725, 0.3765],
+        "Material": "Wood",
+        "Shape": "Cylinder",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Pommel",
+      "className": "Part",
+      "properties": {
+        "Size": [0.38, 0.38, 0.38],
+        "CFrame": { "CFrame": { "position": [0, -0.74, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Shape": "Ball",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "GuardMid",
+      "className": "Part",
+      "properties": {
+        "Size": [0.5, 0.1, 0.3],
+        "CFrame": { "CFrame": { "position": [0, 0.56, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.7686, 0.5725, 0.3765],
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "GuardEndRight",
+      "className": "Part",
+      "properties": {
+        "Size": [0.1, 0.3, 0.3],
+        "CFrame": { "CFrame": { "position": [0.25, 0.56, 0], "orientation": [[0, -1, 0], [1, 0, 0], [0, 0, 1]] } },
+        "Color": [0.7686, 0.5725, 0.3765],
+        "Material": "Wood",
+        "Shape": "Cylinder",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "BladeTaperRight",
+      "className": "WedgePart",
+      "properties": {
+        "Size": [0.09, 3.3, 0.04],
+        "CFrame": { "CFrame": { "position": [0.18, 2.26, 0], "orientation": [[0, 0, -1], [0, 1, 0], [1, 0, 0]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "GuardEndLeft",
+      "className": "Part",
+      "properties": {
+        "Size": [0.1, 0.3, 0.3],
+        "CFrame": { "CFrame": { "position": [-0.25, 0.56, 0], "orientation": [[0, -1, 0], [1, 0, 0], [0, 0, 1]] } },
+        "Color": [0.7686, 0.5725, 0.3765],
+        "Material": "Wood",
+        "Shape": "Cylinder",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "BladeTaperLeft",
+      "className": "WedgePart",
+      "properties": {
+        "Size": [0.09, 3.3, 0.04],
+        "CFrame": { "CFrame": { "position": [-0.18, 2.26, 0], "orientation": [[0, 0, 1], [0, 1, 0], [-1, 0, 0]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Blade",
+      "className": "Part",
+      "properties": {
+        "Size": [0.32, 3.3, 0.09],
+        "CFrame": { "CFrame": { "position": [0, 2.26, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "BladeTip",
+      "className": "Part",
+      "properties": {
+        "Size": [0.09, 0.32, 0.32],
+        "CFrame": { "CFrame": { "position": [0, 3.91, 0], "orientation": [[0, 0, 1], [0, 1, 0], [-1, 0, 0]] } },
+        "Color": [0.8392, 0.6431, 0.4392],
+        "Material": "Wood",
+        "Shape": "Cylinder",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Groove",
+      "className": "Part",
+      "properties": {
+        "Size": [0.05, 2.7, 0.095],
+        "CFrame": { "CFrame": { "position": [0, 2.15, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.6471, 0.451, 0.2824],
+        "Material": "Wood",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    }
+  ]
+}

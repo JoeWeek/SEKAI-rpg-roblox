@@ -22,6 +22,14 @@
 --          mesh made in Blender). It needs a part called "Handle", lined up
 --          the same way (blade up +Y). If the model isn't there, `parts` is
 --          used instead, so a weapon always shows up.
+--          A Model with the same name in Assets > Sheaths becomes the
+--          weapon's sheath. Its main part needs an Attachment named
+--          "SwordMount" where the Handle sits when the weapon is put away
+--          (same axes as the Handle). Without one, a plain sheath is built
+--          around the Blade part, coloured by `sheath`.
+--          The models are .model.json files in the repo's assets/ folder,
+--          which Rojo syncs in. The part-built ones were made in the
+--          ModelBank place (Workspace > SwordDrafts).
 
 local Types = require(script.Parent.Parent.Types)
 
@@ -71,6 +79,54 @@ local SILVER = Color3.fromRGB(190, 195, 205)
 local WOOD = Color3.fromRGB(70, 45, 30)
 local LEATHER = Color3.fromRGB(40, 32, 50)
 local SAPPHIRE = Color3.fromRGB(70, 140, 255)
+
+type Look =
+	{ size: Vector3, y: number, color: Color3, material: Enum.Material, reflectance: number? }
+
+-- Weapons that use a model from Assets (see `asset` above). Their `parts`
+-- are only a plain stand-in (grip, guard, blade) in case the model is
+-- missing. `blade` copies the model's part named Blade, so the swing trail
+-- (base just above the guard, tip at the point, `tipY` up from the Handle)
+-- lines up on either.
+local function modelled(spec: {
+	id: string,
+	displayName: string,
+	handle: Look,
+	guard: Look,
+	blade: Look,
+	tipY: number,
+	trail: Color3,
+	sheath: SheathLook,
+}): Weapon
+	local function part(name: string, look: Look): WeaponPart
+		return {
+			name = name,
+			size = look.size,
+			offset = CFrame.new(0, look.y, 0),
+			color = look.color,
+			material = look.material,
+			reflectance = look.reflectance,
+		}
+	end
+	return {
+		id = spec.id,
+		displayName = spec.displayName,
+		class = "Warrior",
+		parts = {
+			part("Handle", spec.handle),
+			part("Guard", spec.guard),
+			part("Blade", spec.blade),
+		},
+		trail = {
+			part = "Blade",
+			base = Vector3.new(0, -spec.blade.size.Y / 2 + 0.35, 0),
+			tip = Vector3.new(0, spec.tipY - spec.blade.y, 0),
+			color = spec.trail,
+		},
+		sheath = spec.sheath,
+		asset = spec.id,
+	}
+end
 
 local CATALOG: { [string]: Weapon } = {
 	-- The Warrior's starting sword.
@@ -179,6 +235,176 @@ local CATALOG: { [string]: Weapon } = {
 		},
 		sheath = { color = LEATHER, trim = SILVER },
 	},
+
+	-- Part-built models from the ModelBank place (assets/Weapons and
+	-- assets/Sheaths). Try one with /weapon <id>.
+
+	-- Beech practice sword: disc guard, ball pommel, rounded tip.
+	TrainingSword = modelled({
+		id = "TrainingSword",
+		displayName = "Training Stick",
+		handle = {
+			size = Vector3.new(0.22, 1, 0.22),
+			y = 0,
+			color = Color3.fromRGB(214, 164, 112),
+			material = Enum.Material.Wood,
+		},
+		guard = {
+			size = Vector3.new(0.8, 0.1, 0.3),
+			y = 0.56,
+			color = Color3.fromRGB(196, 146, 96),
+			material = Enum.Material.Wood,
+		},
+		blade = {
+			size = Vector3.new(0.32, 3.3, 0.09),
+			y = 2.26,
+			color = Color3.fromRGB(214, 164, 112),
+			material = Enum.Material.Wood,
+		},
+		tipY = 4.07,
+		trail = Color3.fromRGB(255, 235, 200),
+		sheath = { color = Color3.fromRGB(120, 84, 54), trim = Color3.fromRGB(72, 72, 78) },
+	}),
+
+	-- Copper blade with twin grooves, red grip, S-curved brass guard.
+	CopperSword = modelled({
+		id = "CopperSword",
+		displayName = "Copper Sword",
+		handle = {
+			size = Vector3.new(0.2, 1, 0.2),
+			y = 0,
+			color = Color3.fromRGB(150, 32, 28),
+			material = Enum.Material.Wood,
+		},
+		guard = {
+			size = Vector3.new(0.7, 0.1, 0.12),
+			y = 0.57,
+			color = Color3.fromRGB(222, 178, 70),
+			material = Enum.Material.Metal,
+		},
+		blade = {
+			size = Vector3.new(0.28, 3.25, 0.06),
+			y = 2.265,
+			color = Color3.fromRGB(196, 112, 68),
+			material = Enum.Material.Metal,
+			reflectance = 0.1,
+		},
+		tipY = 4.45,
+		trail = Color3.fromRGB(255, 170, 110),
+		sheath = { color = Color3.fromRGB(92, 40, 30), trim = Color3.fromRGB(222, 178, 70) },
+	}),
+
+	-- Steel longsword: black cross-wrapped grip, hooked guard, raised ridge.
+	SteelLongsword = modelled({
+		id = "SteelLongsword",
+		displayName = "Iron Sword",
+		handle = {
+			size = Vector3.new(0.22, 1, 0.22),
+			y = 0,
+			color = Color3.fromRGB(28, 28, 30),
+			material = Enum.Material.Fabric,
+		},
+		guard = {
+			size = Vector3.new(1, 0.12, 0.16),
+			y = 0.61,
+			color = Color3.fromRGB(200, 205, 212),
+			material = Enum.Material.Metal,
+		},
+		blade = {
+			size = Vector3.new(0.3, 3.45, 0.06),
+			y = 2.415,
+			color = Color3.fromRGB(200, 205, 212),
+			material = Enum.Material.Metal,
+			reflectance = 0.2,
+		},
+		tipY = 4.62,
+		trail = Color3.fromRGB(200, 220, 255),
+		sheath = { color = Color3.fromRGB(32, 32, 36), trim = Color3.fromRGB(200, 205, 212) },
+	}),
+
+	-- The first part-built draft: gold guard with a sapphire, steel blade.
+	GoldTrimSword = modelled({
+		id = "GoldTrimSword",
+		displayName = "Sir Lupus' Broadsword",
+		handle = {
+			size = Vector3.new(0.22, 1, 0.22),
+			y = 0,
+			color = WOOD,
+			material = Enum.Material.Wood,
+		},
+		guard = {
+			size = Vector3.new(1.2, 0.18, 0.32),
+			y = 0.58,
+			color = GOLD,
+			material = Enum.Material.Metal,
+		},
+		blade = {
+			size = Vector3.new(0.32, 3.05, 0.06),
+			y = 2.195,
+			color = METAL,
+			material = Enum.Material.Metal,
+			reflectance = 0.15,
+		},
+		tipY = 4.17,
+		trail = Color3.fromRGB(150, 200, 255),
+		sheath = { color = Color3.fromRGB(92, 58, 36), trim = GOLD },
+	}),
+
+	-- Wide blue blade with silver edges, spiky gold guard, arrowhead pommel.
+	AzureSword = modelled({
+		id = "AzureSword",
+		displayName = "Duchess Lyra's Claymore",
+		handle = {
+			size = Vector3.new(0.2, 1, 0.2),
+			y = 0,
+			color = Color3.fromRGB(95, 50, 60),
+			material = Enum.Material.Fabric,
+		},
+		guard = {
+			size = Vector3.new(0.8, 0.2, 0.2),
+			y = 0.62,
+			color = Color3.fromRGB(214, 170, 70),
+			material = Enum.Material.Metal,
+		},
+		blade = {
+			size = Vector3.new(0.38, 3.05, 0.08),
+			y = 2.475,
+			color = Color3.fromRGB(120, 165, 230),
+			material = Enum.Material.Metal,
+			reflectance = 0.1,
+		},
+		tipY = 4.55,
+		trail = Color3.fromRGB(120, 190, 255),
+		sheath = { color = Color3.fromRGB(34, 56, 115), trim = Color3.fromRGB(214, 170, 70) },
+	}),
+
+	-- Gold blade, horned guard with a blue cross, jewelled grip, crown pommel.
+	GoldenSword = modelled({
+		id = "GoldenSword",
+		displayName = "Orion's Blade",
+		handle = {
+			size = Vector3.new(0.2, 1, 0.2),
+			y = 0,
+			color = Color3.fromRGB(232, 186, 48),
+			material = Enum.Material.Metal,
+		},
+		guard = {
+			size = Vector3.new(1.1, 0.2, 0.2),
+			y = 0.68,
+			color = Color3.fromRGB(232, 186, 48),
+			material = Enum.Material.Metal,
+		},
+		blade = {
+			size = Vector3.new(0.36, 3.1, 0.07),
+			y = 2.39,
+			color = Color3.fromRGB(232, 186, 48),
+			material = Enum.Material.Metal,
+			reflectance = 0.25,
+		},
+		tipY = 4.3,
+		trail = Color3.fromRGB(255, 220, 120),
+		sheath = { color = Color3.fromRGB(236, 232, 218), trim = Color3.fromRGB(232, 186, 48) },
+	}),
 }
 
 for id, weapon in CATALOG do
@@ -210,6 +436,8 @@ local Weapons = {
 	HAND_WELD = "HandWeld",
 	SHEATH_WELD = "SheathWeld",
 	SHEATH_MODEL = "Sheath",
+	-- Attachment in a modelled sheath: where the Handle sits when put away.
+	SHEATH_MOUNT = "SwordMount",
 	TRAIL_NAME = "SwingTrail",
 
 	-- Standard hold: the blade (Handle +Y) points out of the front of the

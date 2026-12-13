@@ -16,7 +16,9 @@
 --                   ThrowWeld   to the Sword grip (in the air; clients
 --                               switch to it during a throw)
 --     Blade, Guard, ...  welded to the Handle
---   Sheath (Model)  the scabbard on the left hip, welded to the LowerTorso
+--   Sheath (Model)  the scabbard on the left hip, welded to the LowerTorso:
+--                   the weapon's modelled sheath (Assets > Sheaths) if it
+--                   has one, else a plain one built around the blade
 --
 -- The sheath is placed so the hilt sits right where the hand grabs it in
 -- the draw animation (see DrawPose). WeaponHold switches the two welds.
@@ -86,13 +88,18 @@ local function buildFromParts(weapon: Weapon): Model
 	return model
 end
 
+-- ReplicatedStorage > Assets > `folderName` > `name`, if it's there.
+local function findAsset(folderName: string, name: string): Instance?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild(folderName) else nil
+	return if folder then folder:FindFirstChild(name) else nil
+end
+
 local function cloneAsset(weapon: Weapon): Model?
 	if weapon.asset == nil then
 		return nil
 	end
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local folder = if assets then assets:FindFirstChild("Weapons") else nil
-	local source = if folder then folder:FindFirstChild(weapon.asset) else nil
+	local source = findAsset("Weapons", weapon.asset)
 	if source == nil or not source:IsA("Model") then
 		warn(`[Weapons] asset "{weapon.asset}" for {weapon.id} not found, using parts`)
 		return nil
@@ -240,6 +247,64 @@ local function buildSheath(weapon: Weapon, anchor: BasePart, handleInAnchor: CFr
 	return model
 end
 
+-- The weapon's own modelled sheath (Assets > Sheaths, named like its
+-- asset), placed so its SwordMount lands where the Handle sits when put
+-- away (`handleInAnchor`), and welded to `anchor` like the plain one.
+-- Returns nil if the weapon has none, so the plain one is built instead.
+local function cloneSheathAsset(weapon: Weapon, anchor: BasePart, handleInAnchor: CFrame): Model?
+	if weapon.asset == nil then
+		return nil
+	end
+	local source = findAsset("Sheaths", weapon.asset)
+	if source == nil then
+		return nil
+	end
+	local sourceMount = if source:IsA("Model")
+		then source:FindFirstChild(Weapons.SHEATH_MOUNT, true)
+		else nil
+	local sourceBody = if sourceMount then sourceMount.Parent else nil
+	if
+		sourceMount == nil
+		or not sourceMount:IsA("Attachment")
+		or sourceBody == nil
+		or not sourceBody:IsA("BasePart")
+	then
+		warn(
+			`[Weapons] sheath "{weapon.asset}" needs an Attachment named {Weapons.SHEATH_MOUNT} in a part, using a plain one`
+		)
+		return nil
+	end
+
+	local model = source:Clone() :: Model
+	local mount = model:FindFirstChild(Weapons.SHEATH_MOUNT, true) :: Attachment
+	local body = mount.Parent :: BasePart
+	model.Name = Weapons.SHEATH_MODEL
+	model:SetAttribute("WeaponId", weapon.id)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			makeCosmetic(descendant)
+			if descendant ~= body then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = body
+				weld.Part1 = descendant
+				weld.Parent = descendant
+			end
+		end
+	end
+
+	local bodyInAnchor = handleInAnchor * mount.CFrame:Inverse()
+	model:PivotTo(anchor.CFrame * bodyInAnchor * body.CFrame:ToObjectSpace(model:GetPivot()))
+	local weld = Instance.new("Weld")
+	weld.Name = SCABBARD_WELD
+	weld.Part0 = anchor
+	weld.Part1 = body
+	weld.C0 = bodyInAnchor
+	weld.Parent = body
+
+	model.PrimaryPart = body
+	return model
+end
+
 local function findModel(character: Model, name: string): Model?
 	local model = character:FindFirstChild(name)
 	return if model and model:IsA("Model") then model else nil
@@ -368,7 +433,7 @@ function WeaponRig.attach(character: Model, weapon: Weapon): boolean
 		sheathWeld.C0 = inSheath
 		sheathWeld.Enabled = not drawn
 		sheathWeld.Parent = handle
-		sheath = buildSheath(weapon, anchor, inSheath)
+		sheath = cloneSheathAsset(weapon, anchor, inSheath) or buildSheath(weapon, anchor, inSheath)
 		if not drawn then
 			handleTarget = anchor.CFrame * inSheath
 		end
