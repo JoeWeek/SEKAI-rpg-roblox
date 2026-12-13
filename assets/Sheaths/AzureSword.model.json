@@ -1,0 +1,303 @@
+{
+  "className": "Model",
+  "children": [
+    {
+      "name": "Scabbard",
+      "className": "Part",
+      "properties": {
+        "Size": [0.7801, 3.33, 0.05],
+        "CFrame": { "CFrame": { "position": [0, 2.635, -0.0975], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.1333, 0.2196, 0.451],
+        "Material": "Leather",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      },
+      "children": [
+        {
+          "name": "SwordMount",
+          "className": "Attachment",
+          "properties": {
+            "CFrame": { "CFrame": { "position": [0, -2.635, 0.0975], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } }
+          }
+        }
+      ]
+    },
+    {
+      "name": "FrontPlate",
+      "className": "Part",
+      "properties": {
+        "Size": [0.7801, 3.33, 0.05],
+        "CFrame": { "CFrame": { "position": [0, 2.635, 0.0975], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.1333, 0.2196, 0.451],
+        "Material": "Leather",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "RailRight",
+      "className": "Part",
+      "properties": {
+        "Size": [0.05, 3.33, 0.145],
+        "CFrame": { "CFrame": { "position": [0.3651, 2.635, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.1333, 0.2196, 0.451],
+        "Material": "Leather",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "RailLeft",
+      "className": "Part",
+      "properties": {
+        "Size": [0.05, 3.33, 0.145],
+        "CFrame": { "CFrame": { "position": [-0.3651, 2.635, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.1333, 0.2196, 0.451],
+        "Material": "Leather",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "ThroatFront",
+      "className": "Part",
+      "properties": {
+        "Size": [0.8401, 0.24, 0.03],
+        "CFrame": { "CFrame": { "position": [0, 1.09, 0.1375], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "ThroatBack",
+      "className": "Part",
+      "properties": {
+        "Size": [0.8401, 0.24, 0.03],
+        "CFrame": { "CFrame": { "position": [0, 1.09, -0.1375], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "ThroatRight",
+      "className": "Part",
+      "properties": {
+        "Size": [0.03, 0.24, 0.305],
+        "CFrame": { "CFrame": { "position": [0.4051, 1.09, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "ThroatLeft",
+      "className": "Part",
+      "properties": {
+        "Size": [0.03, 0.24, 0.305],
+        "CFrame": { "CFrame": { "position": [-0.4051, 1.09, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Band1",
+      "className": "Part",
+      "properties": {
+        "Size": [0.8201, 0.09, 0.285],
+        "CFrame": { "CFrame": { "position": [0, 1.8, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Band2",
+      "className": "Part",
+      "properties": {
+        "Size": [0.8201, 0.09, 0.285],
+        "CFrame": { "CFrame": { "position": [0, 3.6, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stripe",
+      "className": "Part",
+      "properties": {
+        "Size": [0.05, 1.7, 0.02],
+        "CFrame": { "CFrame": { "position": [0, 2.7, 0.1325], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Emblem",
+      "className": "Part",
+      "properties": {
+        "Size": [0.2, 0.2, 0.03],
+        "CFrame": { "CFrame": { "position": [0, 2.7, 0.1375], "orientation": [[0.7071, -0.7071, 0], [0.7071, 0.7071, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "EmblemGem",
+      "className": "Part",
+      "properties": {
+        "Size": [0.1, 0.1, 0.04],
+        "CFrame": { "CFrame": { "position": [0, 2.7, 0.1475], "orientation": [[0.7071, -0.7071, 0], [0.7071, 0.7071, 0], [0, 0, 1]] } },
+        "Color": [0.549, 0.7843, 1],
+        "Material": "Neon",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "BeltLoop",
+      "className": "Part",
+      "properties": {
+        "Size": [0.4, 0.42, 0.06],
+        "CFrame": { "CFrame": { "position": [0, 1.42, -0.1525], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.0941, 0.149, 0.3137],
+        "Material": "Leather",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Chape",
+      "className": "Part",
+      "properties": {
+        "Size": [0.8401, 0.3, 0.305],
+        "CFrame": { "CFrame": { "position": [0, 4.45, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "ChapeTipRight",
+      "className": "WedgePart",
+      "properties": {
+        "Size": [0.305, 0.2, 0.4201],
+        "CFrame": { "CFrame": { "position": [0.21, 4.7, 0], "orientation": [[0, 0, -1], [0, 1, 0], [1, 0, 0]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "ChapeTipLeft",
+      "className": "WedgePart",
+      "properties": {
+        "Size": [0.305, 0.2, 0.4201],
+        "CFrame": { "CFrame": { "position": [-0.21, 4.7, 0], "orientation": [[0, 0, 1], [0, 1, 0], [-1, 0, 0]] } },
+        "Color": [0.8392, 0.6667, 0.2745],
+        "Material": "Metal",
+        "Anchored": false,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CanQuery": false,
+        "Massless": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    }
+  ]
+}
