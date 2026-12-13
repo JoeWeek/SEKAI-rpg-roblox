@@ -7,9 +7,17 @@
 --   hitTimes: when each hit lands (several entries = multi-hit)
 --   duration: how long the move locks you out of other actions
 --   cooldown: time from start until this action can be used again
+--
+-- Moves with an `animation` play Joseph's Moon Animator 2 animation, used
+-- exactly as uploaded. Their hit lands on the animation's `hitEvent`
+-- marker: the server reads the marker's time from the animation at startup
+-- (see Server/Systems/CombatService/MoveTimings), and the hitTimes here are
+-- only used until then. `duration` is the animation's length.
 
-export type ActionName = "Light" | "Heavy" | "Skill" | "Ultimate" | "Dodge"
-export type MoveId = "Light1" | "Light2" | "Light3" | "Heavy" | "Skill" | "Ultimate" | "Dodge"
+local SwordThrow = require(script.Parent.SwordThrow)
+
+export type ActionName = "Light" | "Throw" | "Skill" | "Ultimate" | "Dodge"
+export type MoveId = "Light1" | "Light2" | "Light3" | "Throw" | "Skill" | "Ultimate" | "Dodge"
 export type Shape = "Box" | "Sphere"
 
 export type Move = {
@@ -28,6 +36,9 @@ export type Move = {
 	forwardOffset: number,
 	knockback: number,
 	ultCharge: number, -- ultimate charge gained per enemy hit
+	animation: string?, -- "rbxassetid://..." (nil = code-made motion, see MoveAnimator)
+	hitEvent: string?, -- marker in the animation where the hit lands
+	cancelable: boolean?, -- jumping or dodging stops the move
 }
 
 local function move(props: Move): Move
@@ -35,65 +46,80 @@ local function move(props: Move): Move
 end
 
 local MOVES: { [MoveId]: Move } = {
+	-- The three swings: 10 studs across and 10 deep in front of you.
 	Light1 = move({
 		id = "Light1",
 		action = "Light",
 		displayName = "Slash",
 		multiplier = 1.0,
-		hitTimes = { 0.14 },
-		duration = 0.34,
+		hitTimes = { 10 / 60 },
+		duration = 0.6,
 		cooldown = 0,
 		shape = "Box",
-		range = 7,
-		width = 7,
+		range = 10,
+		width = 10,
 		forwardOffset = 0,
 		knockback = 0,
 		ultCharge = 5,
+		animation = "rbxassetid://99366596484494",
+		hitEvent = "hit",
+		cancelable = true,
 	}),
 	Light2 = move({
 		id = "Light2",
 		action = "Light",
 		displayName = "Backslash",
 		multiplier = 1.0,
-		hitTimes = { 0.14 },
-		duration = 0.34,
+		hitTimes = { 8 / 60 },
+		duration = 0.6,
 		cooldown = 0,
 		shape = "Box",
-		range = 7,
-		width = 7,
+		range = 10,
+		width = 10,
 		forwardOffset = 0,
 		knockback = 0,
 		ultCharge = 5,
+		animation = "rbxassetid://99264142973670",
+		hitEvent = "hit",
+		cancelable = true,
 	}),
 	Light3 = move({
 		id = "Light3",
 		action = "Light",
 		displayName = "Chop",
 		multiplier = 1.6,
-		hitTimes = { 0.22 },
-		duration = 0.55,
+		hitTimes = { 7 / 60 },
+		duration = 0.6,
 		cooldown = 0,
 		shape = "Box",
-		range = 8,
-		width = 8,
+		range = 10,
+		width = 10,
 		forwardOffset = 0,
 		knockback = 25,
 		ultCharge = 8,
+		animation = "rbxassetid://121565753754542",
+		hitEvent = "hit",
+		cancelable = true,
 	}),
-	Heavy = move({
-		id = "Heavy",
-		action = "Heavy",
-		displayName = "Cleave",
-		multiplier = 2.6,
-		hitTimes = { 0.42 },
-		duration = 0.75,
-		cooldown = 1.5,
+	-- Hold to aim, let go to throw: the sword flies out and back, hitting
+	-- anything that comes within SwordThrow.HIT_RANGE studs of it (each
+	-- enemy once). Timing comes from the animation, see SwordThrow;
+	-- `duration` is the whole animation. Jump or dodge cancels the aim.
+	Throw = move({
+		id = "Throw",
+		action = "Throw",
+		displayName = "Sword Throw",
+		multiplier = 2.5,
+		hitTimes = {},
+		duration = SwordThrow.LENGTH,
+		cooldown = 6,
 		shape = "Box",
-		range = 9,
-		width = 11,
+		range = SwordThrow.HIT_RANGE,
+		width = 0,
 		forwardOffset = 0,
-		knockback = 40,
+		knockback = 0,
 		ultCharge = 10,
+		animation = SwordThrow.ANIMATION_ID,
 	}),
 	Skill = move({
 		id = "Skill",
@@ -143,7 +169,7 @@ local MOVES: { [MoveId]: Move } = {
 }
 table.freeze(MOVES)
 
-local ACTIONS: { ActionName } = { "Light", "Heavy", "Skill", "Ultimate", "Dodge" }
+local ACTIONS: { ActionName } = { "Light", "Throw", "Skill", "Ultimate", "Dodge" }
 table.freeze(ACTIONS)
 
 local LIGHT_COMBO: { MoveId } = { "Light1", "Light2", "Light3" }

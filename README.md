@@ -49,7 +49,7 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, saving) and `src
 
 ## Playtesting
 
-**Controls:** Left click attack (hold to combo) · Right click or F heavy · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge · Z draw or put away the sword. You spawn with the sword sheathed, and your first attack draws it. Gamepad and phone buttons work too.
+**Controls:** Left click attack (hold to combo, 3 swings) · hold Right click or F to aim the Sword Throw, let go to throw (6 s cooldown) · Space or Q cancels a swing or an aim · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge · Z draw or put away the sword. You spawn with the sword sheathed, and your first attack draws it. Gamepad and phone buttons work too.
 
 **Studio chat commands** (only work in Studio):
 
@@ -72,6 +72,8 @@ Weapons are listed in `src/shared/Items/Weapons.luau`. To add one, copy an entry
 In game, the weapon is a model named `Weapon` inside the character. It has an invisible part named `Part`, joined to `RightHand` by a Motor6D called `WeaponGrip` with no offset. That's the same setup as the sword in the Moon Animator rig (Easy Weld "Animatable" from `RightHand` to a part called `Part`), so animations made on that rig move the sword the same way in game, and work for every weapon. If you rename the sword part in the rig, change `GRIP_PART` in `Weapons.luau` to match.
 
 **Drawing the sword.** The sword starts in a sheath on the left hip. Drawing plays the animation in `src/shared/Combat/SwordDraw.luau` (made in Moon Animator 2, used as uploaded). At its `drawsword` marker the sword moves from the sheath into the hand. The server reads that animation at startup and places the sheath so the hilt sits exactly where the hand is at that marker, so re-uploading the animation to the same ID moves the sheath to match.
+
+**Swings and the Sword Throw.** The three swings and the throw are Moon Animator 2 animations, used as uploaded; their IDs are in `WarriorKit.luau` and `SwordThrow.luau`. Each swing deals damage at its `hit` keyframe, in a box 10 studs wide and 10 deep in front of you. In the throw, the sword is posed on a joint called `Sword`, so the weapon has a second invisible part with that name (joint `ThrowGrip`). Between the `SwordThrowStart` and `SwordThrowHandEnd` keyframes the weapon follows that part instead of the hand. The server reads the throw animation at startup, follows the same path, and hits anything whose hitbox comes within 2 studs of the blade, once per throw.
 
 ## Checks
 

@@ -7,9 +7,14 @@
 --     Part        invisible grip part, joined to RightHand by the Motor6D
 --                 "WeaponGrip" with no offset: the same as the sword part in
 --                 the Moon Animator rig, so animations move it the same way
---     Handle      the weapon's root part, held by one of two welds:
+--     Sword       second invisible grip part, joined to RightHand by the
+--                 Motor6D "ThrowGrip": the sword part the throw animation
+--                 flies out and back (see SwordThrow)
+--     Handle      the weapon's root part, held by one of these welds:
 --                   HandWeld    to the grip part (drawn)
 --                   SheathWeld  to the LowerTorso (put away)
+--                   ThrowWeld   to the Sword grip (in the air; clients
+--                               switch to it during a throw)
 --     Blade, Guard, ...  welded to the Handle
 --   Sheath (Model)  the scabbard on the left hip, welded to the LowerTorso
 --
@@ -19,6 +24,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SwordDraw = require(ReplicatedStorage.Shared.Combat.SwordDraw)
+local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WeaponHold = require(ReplicatedStorage.Shared.Items.WeaponHold)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local DrawPose = require(script.Parent.DrawPose)
@@ -319,6 +325,30 @@ function WeaponRig.attach(character: Model, weapon: Weapon): boolean
 	handWeld.C0 = weapon.grip or Weapons.HOLD
 	handWeld.Parent = handle
 
+	-- The flying grip for the sword throw: a second invisible part, named
+	-- like the sword part in the throw animation's rig, that the animation
+	-- carries out and back. Clients move the Handle onto it while the sword
+	-- is in the air (ThrowWeld), placed so that in the held pose it sits
+	-- exactly where the hand grip holds it.
+	local throwGrip = Instance.new("Part")
+	throwGrip.Name = SwordThrow.GRIP_PART
+	throwGrip.Size = GRIP_SIZE
+	throwGrip.Transparency = 1
+	makeCosmetic(throwGrip)
+	local throwJoint = Instance.new("Motor6D")
+	throwJoint.Name = SwordThrow.JOINT_NAME
+	throwJoint.Part0 = hand
+	throwJoint.Part1 = throwGrip
+	throwJoint.Parent = throwGrip
+
+	local throwWeld = Instance.new("Weld")
+	throwWeld.Name = SwordThrow.WELD
+	throwWeld.Part0 = throwGrip
+	throwWeld.Part1 = handle
+	throwWeld.C0 = SwordThrow.HELD_POSE:Inverse() * handWeld.C0
+	throwWeld.Enabled = false
+	throwWeld.Parent = handle
+
 	-- Drawn or not: only one of the two welds may be on. Set before anything
 	-- is parented, so it never replicates with both on.
 	local anchor = WeaponRig.findSheathAnchor(character)
@@ -349,6 +379,8 @@ function WeaponRig.attach(character: Model, weapon: Weapon): boolean
 	model:PivotTo(handleTarget * handle.CFrame:ToObjectSpace(model:GetPivot()))
 	grip.CFrame = hand.CFrame
 	grip.Parent = model
+	throwGrip.CFrame = hand.CFrame
+	throwGrip.Parent = model
 	if sheath then
 		sheath.Parent = character
 	end

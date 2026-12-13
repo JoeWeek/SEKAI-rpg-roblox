@@ -10,6 +10,7 @@
 -- Moving it just switches which weld holds the weapon's Handle: HandWeld
 -- (to the grip part in the hand) or SheathWeld (to the LowerTorso).
 
+local SwordThrow = require(script.Parent.Parent.Combat.SwordThrow)
 local Weapons = require(script.Parent.Weapons)
 
 local WeaponHold = {}
@@ -35,6 +36,11 @@ function WeaponHold.place(character: Model, drawn: boolean)
 	local sheath = findWeld(character, Weapons.SHEATH_WELD)
 	if hand == nil then
 		return
+	end
+	-- Not in the air any more either (see SwordThrow).
+	local thrown = findWeld(character, SwordThrow.WELD)
+	if thrown then
+		thrown.Enabled = false
 	end
 	if sheath == nil then
 		hand.Enabled = true

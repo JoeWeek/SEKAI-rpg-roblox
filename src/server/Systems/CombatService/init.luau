@@ -19,6 +19,15 @@
 -- when the draw animation reaches the hilt, and "Sheathe" to put it away;
 -- EquipmentService moves the sword.
 --
+-- Swings land their hit on the animation's "hit" marker (MoveTimings).
+-- Jumping ("Cancel") or dodging stops a swing; a hit it hadn't landed
+-- yet doesn't land.
+--
+-- Sword throw: "Throw" when the button goes down starts aiming (you're
+-- busy, nothing else works); "ThrowRelease" when it comes up throws. The
+-- sword's path comes from the throw animation (ThrowPath), worked out here,
+-- never from the client. Jumping or dodging while aiming cancels it.
+--
 -- CombatEvent (server -> clients):
 --   "Action",    player, moveId              another player's move, for visuals
 --   "Hit",       target Model, amount, attacker Player?, big boolean
@@ -27,15 +36,20 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
+local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local EquipmentService = require(script.Parent.EquipmentService)
 local MobService = require(script.Parent.MobService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StatsService = require(script.Parent.StatsService)
+local MoveTimings = require(script.MoveTimings)
+local ThrowPath = require(script.ThrowPath)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
@@ -47,6 +61,12 @@ type CombatState = {
 	comboExpiresAt: number,
 	ultCharge: number,
 	invulnerableUntil: number,
+	-- The move playing now. A cancel clears `moveToken`, and hits still to
+	-- come from that move check it and drop out.
+	move: Move?,
+	moveToken: {}?,
+	lastJumpCancel: number,
+	aimingSince: number?, -- holding the throw button since then
 }
 
 -- Network timing forgiveness. A request may arrive up to this early (two
@@ -57,6 +77,9 @@ local TIMING_TOLERANCE = 0.15
 -- player's screen a little; grow hitboxes slightly to make up for it.
 local HITBOX_PADDING = 1.5
 local MAX_REQUESTS_PER_SECOND = 8
+-- A real jump takes about half a second before you can jump again, so
+-- jump-cancels can't come faster than this.
+local JUMP_CANCEL_GAP = 0.45
 
 local CombatService = {}
 
@@ -74,6 +97,10 @@ local function getState(player: Player): CombatState
 			comboExpiresAt = 0,
 			ultCharge = 0,
 			invulnerableUntil = 0,
+			move = nil,
+			moveToken = nil,
+			lastJumpCancel = 0,
+			aimingSince = nil,
 		}
 		states[player] = state
 	end
@@ -105,19 +132,14 @@ local function setUltCharge(player: Player, state: CombatState, value: number)
 	player:SetAttribute("UltCharge", state.ultCharge)
 end
 
-local function resolveHit(player: Player, character: Model, move: Move)
-	if player.Parent ~= Players or player.Character ~= character then
-		return
-	end
-	local _, root = aliveParts(character)
+-- Damages each target with `move` and charges the ultimate for the hits.
+local function damageTargets(player: Player, targets: { Model }, move: Move)
 	local stats = StatsService.getStats(player)
-	local folder = MobService.folder
-	if root == nil or stats == nil or folder == nil then
+	if stats == nil or #targets == 0 then
 		return
 	end
-
 	local hits = 0
-	for _, target in CombatMath.findTargets(root.CFrame, move, HITBOX_PADDING, folder) do
+	for _, target in targets do
 		local amount = CombatMath.hitDamage(
 			stats.Damage,
 			move.multiplier,
@@ -138,6 +160,139 @@ local function resolveHit(player: Player, character: Model, move: Move)
 	end
 end
 
+local function resolveHit(player: Player, character: Model, move: Move, token: {})
+	if player.Parent ~= Players or player.Character ~= character then
+		return
+	end
+	if getState(player).moveToken ~= token then
+		return -- cancelled (jumped or dodged out of it) before the hit
+	end
+	local _, root = aliveParts(character)
+	local folder = MobService.folder
+	if root == nil or folder == nil then
+		return
+	end
+	damageTargets(player, CombatMath.findTargets(root.CFrame, move, HITBOX_PADDING, folder), move)
+end
+
+-- Ends the move playing now if jumping or dodging may stop it (a swing, or
+-- aiming a throw). Hits it hasn't landed yet won't land. Returns true if it
+-- stopped one.
+local function cancelMove(player: Player, state: CombatState, now: number): boolean
+	local move = state.move
+	local aiming = state.aimingSince ~= nil
+	if move == nil or not (move.cancelable or aiming) or now >= state.busyUntil then
+		return false
+	end
+	state.move = nil
+	state.moveToken = nil
+	state.aimingSince = nil
+	state.busyUntil = now
+	fireOthers(player, "Action", player, "Cancel")
+	return true
+end
+
+-- Sword throw ---------------------------------------------------------------
+
+-- The sword has left the hand: follow it along the animation's path and
+-- damage every enemy whose hitbox comes within HIT_RANGE studs of it, once
+-- each.
+local function startFlight(player: Player, character: Model, token: {})
+	local state = getState(player)
+	if state.moveToken ~= token or player.Character ~= character then
+		return
+	end
+	local _, root = aliveParts(character)
+	local folder = MobService.folder
+	local weapon = character:FindFirstChild(Weapons.MODEL_NAME)
+	if root == nil or folder == nil or weapon == nil or not weapon:IsA("Model") then
+		return
+	end
+	local handle = weapon.PrimaryPart
+	local grip = weapon:FindFirstChild(SwordThrow.GRIP_PART)
+	local weld = if handle then handle:FindFirstChild(SwordThrow.WELD) else nil
+	if
+		handle == nil
+		or grip == nil
+		or not grip:IsA("BasePart")
+		or weld == nil
+		or not weld:IsA("Weld")
+	then
+		return
+	end
+	local path = ThrowPath.build(grip, root)
+	if path == nil then
+		warn("[SwordThrow] couldn't work out the sword's path; no damage this throw")
+		return
+	end
+
+	-- The sword as a line down its length, relative to the flying grip.
+	local line = CombatMath.swordLine(weapon, handle)
+	local from = weld.C0 * line.from
+	local to = weld.C0 * line.to
+	local reach = SwordThrow.HIT_RANGE + line.radius
+	-- Where the character stood when the sword left: the path is fixed from
+	-- here, so turning or moving afterwards can't sweep the sword around.
+	local origin = root.CFrame
+	local move = WarriorKit.moveFor("Throw", 1)
+	local struck: { [Model]: true } = {}
+	local startedAt = os.clock()
+	local index = 1
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function()
+		if state.moveToken ~= token or player.Character ~= character or character.Parent == nil then
+			connection:Disconnect()
+			return
+		end
+		local elapsed = os.clock() - startedAt
+		local fresh: { Model } = {}
+		while index <= #path and path[index].time <= elapsed do
+			local gripAt = origin * path[index].cframe
+			for _, target in CombatMath.targetsNearLine(gripAt * from, gripAt * to, reach, folder) do
+				if not struck[target] then
+					struck[target] = true
+					table.insert(fresh, target)
+				end
+			end
+			index += 1
+		end
+		damageTargets(player, fresh, move)
+		if index > #path then
+			connection:Disconnect()
+		end
+	end)
+end
+
+-- The throw button was let go: the rest of the animation plays, the sword
+-- leaves the hand at its SwordThrowStart keyframe and is back at
+-- SwordThrowHandEnd. You can't act (or cancel) until then.
+local function releaseThrow(player: Player)
+	local state = getState(player)
+	local since = state.aimingSince
+	if since == nil then
+		return
+	end
+	state.aimingSince = nil
+	local now = os.clock()
+	local character = player.Character
+	local _, root = aliveParts(character)
+	if character == nil or root == nil then
+		state.busyUntil = now
+		return
+	end
+	local move = WarriorKit.moveFor("Throw", 1)
+	-- How far the wind-up got before the button was let go (it waits at
+	-- AIM_TIME while held).
+	local wound = math.clamp(now - since, 0, SwordThrow.AIM_TIME)
+	local leavesIn = math.max(0, ThrowPath.releaseTime() - wound)
+	local token = {}
+	state.move = move
+	state.moveToken = token
+	state.readyAt.Throw = now + move.cooldown
+	state.busyUntil = now + leavesIn + ThrowPath.flightTime()
+	task.delay(leavesIn, startFlight, player, character, token)
+end
+
 local function onCombatRequest(player: Player, rawAction: unknown)
 	if
 		not RateLimiter.allow(player, "Combat", MAX_REQUESTS_PER_SECOND, MAX_REQUESTS_PER_SECOND)
@@ -146,6 +301,23 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 	end
 	if rawAction == "Draw" or rawAction == "Sheathe" then
 		EquipmentService.setDrawn(player, rawAction == "Draw")
+		return
+	end
+	if rawAction == "Cancel" then
+		local state = getState(player)
+		local now = os.clock()
+		if state.aimingSince ~= nil then
+			-- Stopped aiming a throw: that never helps anyone attack faster.
+			cancelMove(player, state, now)
+		elseif now - state.lastJumpCancel >= JUMP_CANCEL_GAP and cancelMove(player, state, now) then
+			-- Jumped out of a swing. Jumps can't come faster than a real jump
+			-- allows, so this can't be spammed to attack faster.
+			state.lastJumpCancel = now
+		end
+		return
+	end
+	if rawAction == "ThrowRelease" then
+		releaseThrow(player)
 		return
 	end
 	if typeof(rawAction) ~= "string" or not table.find(WarriorKit.ACTIONS, rawAction :: any) then
@@ -168,6 +340,10 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 
 	local state = getState(player)
 	local now = os.clock()
+	-- Dodging stops a swing (the dodge's own cooldown limits how often).
+	if action == "Dodge" and now >= (state.readyAt.Dodge or 0) - TIMING_TOLERANCE then
+		cancelMove(player, state, now)
+	end
 	if now < state.busyUntil - TIMING_TOLERANCE then
 		return
 	end
@@ -187,6 +363,16 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 	end
 	local move = WarriorKit.moveFor(action, comboStep)
 
+	if action == "Throw" then
+		-- Aiming: the wind-up plays and waits while the button is held. The
+		-- cooldown starts when it's let go ("ThrowRelease").
+		state.aimingSince = startAt
+		state.busyUntil = math.huge
+		state.move = move
+		state.moveToken = {}
+		return
+	end
+
 	state.busyUntil = startAt + move.duration
 	state.readyAt[action] = startAt + move.cooldown
 	if action == "Light" then
@@ -200,10 +386,14 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 		state.invulnerableUntil = startAt + WarriorKit.DODGE_IFRAMES
 	end
 
+	local token = {}
+	state.move = move
+	state.moveToken = token
+
 	fireOthers(player, "Action", player, move.id)
 	local delayBy = startAt - now
-	for _, hitTime in move.hitTimes do
-		task.delay(delayBy + hitTime, resolveHit, player, character, move)
+	for _, hitTime in MoveTimings.hitTimes(move) do
+		task.delay(delayBy + hitTime, resolveHit, player, character, move, token)
 	end
 end
 
@@ -233,6 +423,9 @@ local function onPlayerAdded(player: Player)
 		local state = getState(player)
 		state.busyUntil = 0
 		state.invulnerableUntil = 0
+		state.move = nil
+		state.moveToken = nil
+		state.aimingSince = nil
 	end)
 end
 
@@ -250,6 +443,8 @@ function CombatService.init()
 end
 
 function CombatService.start()
+	task.spawn(MoveTimings.load)
+	task.spawn(ThrowPath.load)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
