@@ -242,7 +242,7 @@ local CATALOG: { [string]: Weapon } = {
 	-- Beech practice sword: disc guard, ball pommel, rounded tip.
 	TrainingSword = modelled({
 		id = "TrainingSword",
-		displayName = "Training Sword",
+		displayName = "Training Stick",
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -297,7 +297,7 @@ local CATALOG: { [string]: Weapon } = {
 	-- Steel longsword: black cross-wrapped grip, hooked guard, raised ridge.
 	SteelLongsword = modelled({
 		id = "SteelLongsword",
-		displayName = "Steel Longsword",
+		displayName = "Iron Sword",
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -325,7 +325,7 @@ local CATALOG: { [string]: Weapon } = {
 	-- The first part-built draft: gold guard with a sapphire, steel blade.
 	GoldTrimSword = modelled({
 		id = "GoldTrimSword",
-		displayName = "Gold Trim Sword",
+		displayName = "Sir Lupus' Broadsword",
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -353,7 +353,7 @@ local CATALOG: { [string]: Weapon } = {
 	-- Wide blue blade with silver edges, spiky gold guard, arrowhead pommel.
 	AzureSword = modelled({
 		id = "AzureSword",
-		displayName = "Azure Sword",
+		displayName = "Duchess Lyra's Claymore",
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
@@ -381,7 +381,7 @@ local CATALOG: { [string]: Weapon } = {
 	-- Gold blade, horned guard with a blue cross, jewelled grip, crown pommel.
 	GoldenSword = modelled({
 		id = "GoldenSword",
-		displayName = "Golden Sword",
+		displayName = "Orion's Blade",
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
