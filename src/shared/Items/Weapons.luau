@@ -397,8 +397,11 @@ local Weapons = {
 
 	-- Standard hold: the blade (Handle +Y) points out of the front of the
 	-- fist, along the grip part's -Z, the way the sword points in the Moon
-	-- Animator rig.
-	HOLD = CFrame.Angles(math.rad(-90), 0, 0),
+	-- Animator rig, turned a quarter turn about its length so the edge
+	-- (Handle ±X) leads in swings and throws instead of the flat. The
+	-- sheath and the thrown sword follow this, since both are placed from
+	-- the hand weld.
+	HOLD = CFrame.Angles(math.rad(-90), 0, 0) * CFrame.Angles(0, math.rad(90), 0),
 
 	STARTER = STARTER,
 }
