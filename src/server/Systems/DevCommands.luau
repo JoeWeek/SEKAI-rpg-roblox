@@ -16,6 +16,8 @@
 --                          award an activity's XP as if finished, e.g.
 --                          /activity DungeonClear 20 castle. No name lists them
 --   /resetchar             character level 0, AP refunded, activities forgotten
+--   /arena [off]           spawn the practice mobs in front of you; off
+--                          removes them
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +34,7 @@ local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
+local TestArena = require(script.Parent.TestArena)
 
 type Handler = (player: Player, args: { string }) -> ()
 
@@ -218,6 +221,21 @@ commands.resetchar = function(player)
 	say(player, "character level reset to 0 (skill level-ups already paid stay paid)")
 end
 
+commands.arena = function(player, args)
+	if (args[2] or ""):lower() == "off" then
+		say(player, `removed {TestArena.clear()} practice mobs`)
+		return
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if character == nil or root == nil or not root:IsA("BasePart") then
+		say(player, "spawn your character first")
+		return
+	end
+	local count = TestArena.spawnAt(root.CFrame, { character :: Instance })
+	say(player, `spawned {count} practice mobs in front of you (/arena off removes them)`)
+end
+
 local function run(player: Player, text: string)
 	local args = string.split(text, " ")
 	local name = (args[1] or ""):sub(2):lower()
@@ -262,7 +280,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena"
 	)
 end
 

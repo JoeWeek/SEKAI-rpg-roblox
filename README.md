@@ -43,7 +43,7 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `CombatService` | Server side of combat: checks every action, finds hits, decides damage. |
 | `EquipmentService` | Gives each player their weapon and its sheath on the left hip, keeps track of whether it's drawn, and rebuilds both if Roblox swaps body parts when the avatar loads. |
 | `MobService` | Enemies: health, kills, Combat XP rewards, respawns, Stone Brute's slam. |
-| `TestArena` | Spawns 2 Training Dummies and a Stone Brute in front of the spawn. Turn off with `Config.TEST_ARENA`. |
+| `TestArena` | 2 Training Dummies and a Stone Brute for testing combat. Off by default so the world stays clear for building: type `/arena` in Studio chat to spawn them in front of you. `Config.TEST_ARENA = true` spawns them by the spawn point every playtest. |
 | `DevCommands` | Chat commands for testing, Studio only. |
 
 On the client, `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`).
@@ -70,6 +70,8 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
                      award an activity's XP as if you finished it
                      (/activity alone lists them)
 /resetchar           character level back to 1, activities forgotten
+/arena               spawn the practice mobs in front of you
+/arena off           remove them
 ```
 
 **Saving in Studio:** Studio uses a separate `_Studio` DataStore so tests never touch real players. If the place isn't published or *Game Settings › Security › Enable Studio Access to API Services* is off, it uses a temporary in-memory store instead (Output says so) and nothing persists between playtests.
