@@ -24,6 +24,7 @@ type MobState = {
 	humanoid: Humanoid,
 	root: BasePart,
 	typeName: string,
+	group: string?, -- who spawned it, so a whole group can be removed at once
 	def: MobTypes.MobType,
 	groundCFrame: CFrame,
 	rootOffset: CFrame, -- root relative to groundCFrame
@@ -58,9 +59,12 @@ end
 
 local function respawnLater(state: MobState)
 	task.delay(state.def.respawnTime, function()
+		if mobs[state.model] ~= state then
+			return -- despawned while dead
+		end
 		mobs[state.model] = nil
 		state.model:Destroy()
-		MobService.spawn(state.typeName, state.groundCFrame)
+		MobService.spawn(state.typeName, state.groundCFrame, state.group)
 	end)
 end
 
@@ -111,8 +115,9 @@ local function kill(state: MobState)
 	respawnLater(state)
 end
 
--- Spawns a mob of `typeName` standing on `groundCFrame`.
-function MobService.spawn(typeName: string, groundCFrame: CFrame): Model?
+-- Spawns a mob of `typeName` standing on `groundCFrame`. `group` tags it
+-- (and its respawns) so MobService.despawnGroup can remove them together.
+function MobService.spawn(typeName: string, groundCFrame: CFrame, group: string?): Model?
 	local def = MobTypes[typeName]
 	if def == nil then
 		warn(`[MobService] unknown mob type {typeName}`)
@@ -134,6 +139,7 @@ function MobService.spawn(typeName: string, groundCFrame: CFrame): Model?
 		humanoid = humanoid,
 		root = root,
 		typeName = typeName,
+		group = group,
 		def = def,
 		groundCFrame = groundCFrame,
 		rootOffset = groundCFrame:ToObjectSpace(root.CFrame),
@@ -144,6 +150,21 @@ function MobService.spawn(typeName: string, groundCFrame: CFrame): Model?
 		attacking = false,
 	}
 	return model
+end
+
+-- Removes every mob spawned with `group`, dead or alive, and cancels their
+-- respawns. Returns how many were removed.
+function MobService.despawnGroup(group: string): number
+	local count = 0
+	for model, state in mobs do
+		if state.group == group then
+			state.alive = false -- stops a slam that's mid-windup
+			mobs[model] = nil
+			model:Destroy()
+			count += 1
+		end
+	end
+	return count
 end
 
 function MobService.isAlive(model: Model): boolean

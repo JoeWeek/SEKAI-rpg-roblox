@@ -132,8 +132,10 @@ local Config = {
 	UNLOCK_LEVELS = UNLOCK_LEVELS,
 	REGION_LEVELS = REGION_LEVELS,
 
-	-- Spawn practice enemies near the spawn point (see TestArena).
-	TEST_ARENA = true,
+	-- true: spawn practice enemies in front of the spawn point every
+	-- playtest (see TestArena). Off so the world stays clear for building;
+	-- in Studio, type /arena in chat to spawn them on demand.
+	TEST_ARENA = false,
 
 	-- Saving
 	FREE_CHARACTER_SLOTS = 2,
