@@ -2,11 +2,11 @@
 -- Pure character level math, shared so the server (the authority) and the
 -- client (HUD, level tags) agree. No game state lives here.
 --
--- Character level is its own progression, separate from skills: 1 to
+-- Character level is its own progression, separate from skills: 0 to
 -- Config.MAX_CHAR_LEVEL, with XP to go from L to L + 1 =
--- CHAR_XP_BASE * L ^ CHAR_XP_EXPONENT (100 x L^1.5). Every level gives flat
--- HP; levels up to 50 give class AP; some levels unlock features and
--- regions (Config.UNLOCK_LEVELS, Config.REGION_LEVELS).
+-- CHAR_XP_BASE * (L + 1) ^ CHAR_XP_EXPONENT (100 x (L+1)^1.5). Every level
+-- gives flat HP; levels 1 to 50 give class AP; some levels unlock features
+-- and regions (Config.UNLOCK_LEVELS, Config.REGION_LEVELS).
 
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
@@ -53,7 +53,7 @@ end
 
 -- Class AP earned by reaching `level` (spent AP is tracked separately).
 function CharLevel.apEarned(level: number): number
-	local ap = math.max(0, math.min(level, Config.CHAR_AP.PER_LEVEL_UNTIL) - 1)
+	local ap = math.max(0, math.min(level, Config.CHAR_AP.PER_LEVEL_UNTIL))
 	for _, bonusLevel in Config.CHAR_AP.BONUS_AT do
 		if level >= bonusLevel then
 			ap += 1
@@ -62,9 +62,9 @@ function CharLevel.apEarned(level: number): number
 	return ap
 end
 
--- Flat HP from character level (+5 per level above 1).
+-- Flat HP from character level (+5 per level).
 function CharLevel.flatHp(level: number): number
-	return Config.CHAR_HP_PER_LEVEL * (math.max(level, 1) - 1)
+	return Config.CHAR_HP_PER_LEVEL * math.max(level, 0)
 end
 
 -- Character XP for a skill reaching `skillLevel`.
@@ -72,7 +72,8 @@ function CharLevel.skillLevelUpXp(skillLevel: number): number
 	return math.floor(Config.SKILL_LEVEL_UP_CHAR_XP * math.sqrt(math.max(skillLevel, 1)))
 end
 
--- An activity's XP before limits and bonuses: base * level ^ growth.
+-- An activity's XP before limits and bonuses: base * level ^ growth
+-- (level 0 content pays the same as level 1).
 function CharLevel.rewardXp(base: number, level: number): number
 	return base * math.max(level, 1) ^ Config.CHAR_REWARD_GROWTH
 end

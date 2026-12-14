@@ -105,7 +105,7 @@ end
 local function paySkillLevels(player: Player, character: CharacterData)
 	for _, skill: SkillName in Config.SKILLS do
 		local level = SkillMath.levelFromXp(character.skillXp[skill] or 0)
-		local paid = character.skillLevelsPaid[skill] or 1
+		local paid = character.skillLevelsPaid[skill] or 0
 		if level > paid then
 			-- Mark first, so nothing can pay these levels twice.
 			character.skillLevelsPaid[skill] = level
@@ -220,7 +220,7 @@ function CharacterLevelService.awardActivity(
 
 	local playerLevel = CharLevel.levelFromXp(character.charXp)
 	local contentLevel = if isGoodNumber(opts.contentLevel)
-		then math.clamp(math.floor(opts.contentLevel :: number), 1, CharLevel.MAX_LEVEL)
+		then math.clamp(math.floor(opts.contentLevel :: number), 0, CharLevel.MAX_LEVEL)
 		else playerLevel
 	local level = if def.scale == "Player" then playerLevel else contentLevel
 

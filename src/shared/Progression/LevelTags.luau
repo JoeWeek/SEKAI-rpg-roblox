@@ -34,7 +34,7 @@ local RAINBOW = {
 
 -- Sorted by `from`.
 local TIERS: { Tier } = {
-	{ from = 1, name = "Plain", style = "Solid", colors = { hex("#f2f6f5") } },
+	{ from = 0, name = "Plain", style = "Solid", colors = { hex("#f2f6f5") } },
 	{ from = 50, name = "Moss", style = "Solid", colors = { hex("#5ee08a") } },
 	{ from = 60, name = "Lagoon", style = "Solid", colors = { hex("#2fd4c4") } },
 	{ from = 70, name = "Sky", style = "Solid", colors = { hex("#4cb8ff") } },
@@ -100,7 +100,7 @@ end
 
 -- True if `level` is the first level of a new tag (50, 60, ..., 200).
 function LevelTags.isNewTier(level: number): boolean
-	return level > 1 and LevelTags.forLevel(level).from == level
+	return level > 0 and LevelTags.forLevel(level).from == level
 end
 
 return LevelTags

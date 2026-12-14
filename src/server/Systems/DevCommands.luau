@@ -5,7 +5,7 @@
 --
 --   /xp <skill> <amount>   add XP, e.g. /xp combat 5000
 --   /level <skill> <lvl>   set a skill to a level, e.g. /level mining 30
---   /resetskills           every skill back to level 1
+--   /resetskills           every skill back to level 0
 --   /newchar               make a Warrior in a free slot and switch to it
 --   /char <slot>           switch to the character in that slot (1, 2, ...)
 --   /whoami                print account and character info to Output
@@ -15,7 +15,7 @@
 --   /activity <name> [level] [key]
 --                          award an activity's XP as if finished, e.g.
 --                          /activity DungeonClear 20 castle. No name lists them
---   /resetchar             character level 1, AP refunded, activities forgotten
+--   /resetchar             character level 0, AP refunded, activities forgotten
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -89,7 +89,7 @@ commands.resetskills = function(player)
 	for _, skill: Types.SkillName in Config.SKILLS do
 		SkillsService.setXp(player, skill, 0)
 	end
-	say(player, "all skills reset to level 1")
+	say(player, "all skills reset to level 0")
 end
 
 commands.newchar = function(player)
@@ -215,7 +215,7 @@ commands.resetchar = function(player)
 	end
 	CharacterLevelService.resetActivities(player)
 	CharacterLevelService.setXp(player, 0)
-	say(player, "character level reset to 1 (skill level-ups already paid stay paid)")
+	say(player, "character level reset to 0 (skill level-ups already paid stay paid)")
 end
 
 local function run(player: Player, text: string)
