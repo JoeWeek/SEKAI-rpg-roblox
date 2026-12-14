@@ -40,8 +40,8 @@ local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
 }
 table.freeze(CLASS_BASE_STATS)
 
--- % added to a stat for each level of its linked skill (level 1 = +2.5%,
--- level 100 = +250%).
+-- % added to a stat for each level of its linked skill (level 0 = no bonus,
+-- level 1 = +2.5%, level 100 = +250%).
 local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
 	Damage = 2.5, -- from Combat
 	Health = 2.5, -- from Farming
@@ -51,8 +51,8 @@ local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
 }
 table.freeze(STAT_PERCENT_PER_SKILL_LEVEL)
 
--- Class AP from character levels: +1 every level up to PER_LEVEL_UNTIL,
--- plus 1 bonus AP at each BONUS_AT level (54 AP by level 50).
+-- Class AP from character levels: +1 for every level up to PER_LEVEL_UNTIL,
+-- plus 1 bonus AP at each BONUS_AT level (55 AP by level 50).
 local CHAR_AP: { PER_LEVEL_UNTIL: number, BONUS_AT: { number } } = {
 	PER_LEVEL_UNTIL = 50,
 	BONUS_AT = { 10, 20, 30, 40, 50 },
@@ -93,7 +93,7 @@ local UNLOCK_LEVELS: { [Types.Feature]: number } = {
 table.freeze(UNLOCK_LEVELS)
 
 -- Character level each region opens at. Region 1 is the starting village.
-local REGION_LEVELS: { number } = { 1, 15, 30, 45, 60, 75 }
+local REGION_LEVELS: { number } = { 0, 15, 30, 45, 60, 75 }
 table.freeze(REGION_LEVELS)
 
 local Config = {
@@ -105,7 +105,8 @@ local Config = {
 
 	-- Skills and stats
 	MAX_SKILL_LEVEL = 100,
-	-- XP needed to go from level L to L + 1 = XP_CURVE_BASE * L ^ XP_CURVE_EXPONENT
+	-- Skills start at level 0. XP to go from level L to L + 1 =
+	-- XP_CURVE_BASE * (L + 1) ^ XP_CURVE_EXPONENT
 	XP_CURVE_BASE = 100,
 	XP_CURVE_EXPONENT = 1.5,
 	CLASS_BASE_STATS = CLASS_BASE_STATS,
@@ -113,7 +114,8 @@ local Config = {
 
 	-- Character level: its own progression, separate from skills.
 	MAX_CHAR_LEVEL = 200, -- for now; may rise if the game turns out too easy
-	-- XP to go from level L to L + 1 = CHAR_XP_BASE * L ^ CHAR_XP_EXPONENT
+	-- Characters start at level 0. XP to go from level L to L + 1 =
+	-- CHAR_XP_BASE * (L + 1) ^ CHAR_XP_EXPONENT
 	CHAR_XP_BASE = 100,
 	CHAR_XP_EXPONENT = 1.5,
 	-- Activity XP = activity base * (content level) ^ CHAR_REWARD_GROWTH
@@ -125,7 +127,7 @@ local Config = {
 	-- always levels the character up.
 	SKILL_LEVEL_UP_CHAR_XP = 400,
 	SKILL_MASTERY_CHAR_LEVELS = 1,
-	CHAR_HP_PER_LEVEL = 5, -- flat HP per level above 1
+	CHAR_HP_PER_LEVEL = 5, -- flat HP per character level
 	CHAR_AP = CHAR_AP,
 	UNLOCK_LEVELS = UNLOCK_LEVELS,
 	REGION_LEVELS = REGION_LEVELS,

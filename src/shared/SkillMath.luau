@@ -2,9 +2,9 @@
 -- Pure skill level math. Shared so the server (the authority) and the
 -- client (HUD) always agree. No game state lives here.
 --
--- Levels start at 1 with 0 XP. XP to go from level L to L + 1 is
--- Config.XP_CURVE_BASE * L ^ Config.XP_CURVE_EXPONENT (100 x L^1.5), so early
--- levels come fast and later ones slow down.
+-- Levels start at 0 with 0 XP. XP to go from level L to L + 1 is
+-- Config.XP_CURVE_BASE * (L + 1) ^ Config.XP_CURVE_EXPONENT (100 x (L+1)^1.5),
+-- so early levels come fast and later ones slow down.
 --
 -- Stats are worked out in Shared/Progression/StatMath.
 

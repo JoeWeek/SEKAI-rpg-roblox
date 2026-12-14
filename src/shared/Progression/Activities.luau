@@ -3,8 +3,8 @@
 --
 -- XP for one award = base * (level) ^ Config.CHAR_REWARD_GROWTH, where level
 -- is the content's level (a quest's, boss's, dungeon's or region's) or, for
--- dailies, the player's own level. So a level 100 dungeon pays 10x a level 1
--- dungeon. Then the rules in Config.CHAR_XP_RULES apply (outlevelled
+-- dailies, the player's own level (level 0 counts as 1). So a level 100
+-- dungeon pays 10x a level 1 dungeon. Then the rules in Config.CHAR_XP_RULES apply (outlevelled
 -- content pays less, parties pay more), plus each activity's limit:
 --
 --   Once   pays one time per key (a quest id, a landmark id, ...)

@@ -37,8 +37,8 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | System | What it does |
 |---|---|
 | `PlayerDataService` | Loads and saves each account: character slots, and per character its class, skill XP, character XP, class AP spent, claimed activity rewards, coins, inventory and bank. Session locking, retries, autosave every 60s, saves on leave and shutdown. |
-| `SkillsService` | Skill XP and levels (Combat, Farming, Mining, Foraging, Artisanry). XP for next level = 100 × level^1.5, max 100. Each skill level adds 2.5% to its stat. |
-| `CharacterLevelService` | Character level 1–200, separate from skills (XP for next level = 100 × level^1.5). XP comes from activities (quests, bosses, dungeons, exploration, collection log; rewards in `src/shared/Progression/Activities.luau`) and skill level-ups, never from regular mobs. Each level gives +5 flat HP, class AP up to 50, and unlocks features and regions (`Config.UNLOCK_LEVELS`, `Config.REGION_LEVELS`). |
+| `SkillsService` | Skill XP and levels (Combat, Farming, Mining, Foraging, Artisanry). Levels 0–100; XP from level L to L+1 = 100 × (L+1)^1.5. Each skill level adds 2.5% to its stat. |
+| `CharacterLevelService` | Character level 0–200, separate from skills (XP from level L to L+1 = 100 × (L+1)^1.5). XP comes from activities (quests, bosses, dungeons, exploration, collection log; rewards in `src/shared/Progression/Activities.luau`) and skill level-ups, never from regular mobs. Each level gives +5 flat HP, class AP up to 50, and unlocks features and regions (`Config.UNLOCK_LEVELS`, `Config.REGION_LEVELS`). |
 | `StatsService` | Every stat = flat value × stat% / 100. Flat values come from the class, the weapon's damage and character level HP; every % bonus (skills now, gear later) is added into stat%. Health and Speed are applied to your character; Damage and Defense are used by combat. |
 | `CombatService` | Server side of combat: checks every action, finds hits, decides damage. |
 | `EquipmentService` | Gives each player their weapon and its sheath on the left hip, keeps track of whether it's drawn, and rebuilds both if Roblox swaps body parts when the avatar loads. |
@@ -59,7 +59,7 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
 ```
 /xp combat 5000      add XP to a skill
 /level mining 30     set a skill to a level
-/resetskills         every skill back to level 1
+/resetskills         every skill back to level 0
 /newchar             make a new Warrior in a free slot and switch to it
 /char 1              switch to the character in slot 1
 /whoami              print your account and characters to Output

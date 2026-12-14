@@ -65,7 +65,7 @@ local headerLevel: TextLabel
 local charXpLabel: TextLabel
 local apLabel: TextLabel
 local charFill: Frame
-local lastCharLevel = 1
+local lastCharLevel = 0
 local statsLabel: TextLabel
 local popupList: Frame
 local rows: { [SkillName]: SkillRow } = {}
@@ -125,7 +125,7 @@ local function buildSkillRow(skill: SkillName, order: number): SkillRow
 	local name = label(row, skill, 14, TEXT)
 	name.Size = UDim2.new(0.5, 0, 0, 16)
 
-	local level = label(row, "Lv 1", 14, SKILL_COLORS[skill], FONT_BOLD)
+	local level = label(row, "Lv 0", 14, SKILL_COLORS[skill], FONT_BOLD)
 	level.Size = UDim2.new(0.5, 0, 0, 16)
 	level.Position = UDim2.fromScale(0.5, 0)
 	level.TextXAlignment = Enum.TextXAlignment.Right
@@ -152,7 +152,7 @@ local function buildSkillRow(skill: SkillName, order: number): SkillRow
 	fill.Parent = bar
 	corner(fill, 3)
 
-	return { level = level, xp = xp, fill = fill, lastLevel = 1 }
+	return { level = level, xp = xp, fill = fill, lastLevel = 0 }
 end
 
 local function setCollapsed(value: boolean)

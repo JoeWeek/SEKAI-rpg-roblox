@@ -76,7 +76,7 @@ function Schema.newCharacter(
 	local skillLevelsPaid: { [Types.SkillName]: number } = {}
 	for _, skill: Types.SkillName in Config.SKILLS do
 		skillXp[skill] = 0
-		skillLevelsPaid[skill] = 1
+		skillLevelsPaid[skill] = 0
 	end
 	return {
 		id = id,
@@ -164,7 +164,7 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 					-- Saves from before character level have no record, so
 					-- their skill levels pay out character XP on next load.
 					character.skillLevelsPaid[skill] =
-						math.clamp(cleanCount(rawPaid[skill], 1), 1, SkillMath.MAX_LEVEL)
+						math.clamp(cleanCount(rawPaid[skill], 0), 0, SkillMath.MAX_LEVEL)
 				end
 				character.charXp = math.min(cleanCount(raw.charXp, 0), CharLevel.MAX_XP)
 				character.apSpent = cleanCount(raw.apSpent, 0)
