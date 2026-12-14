@@ -21,6 +21,9 @@ export type MobType = {
 	-- Heals to full after this many seconds without being hit (nil = never).
 	regenDelay: number?,
 	attack: MobAttack?,
+	-- Bosses also pay character XP (BossKill, and BossFirstKill once) to
+	-- everyone who damaged them. Regular mobs (nil) give none.
+	boss: { id: string, level: number }?,
 }
 
 local MobTypes: { [string]: MobType } = {

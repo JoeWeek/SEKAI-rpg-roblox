@@ -22,6 +22,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Signal = require(ReplicatedStorage.Shared.Signal)
 local WeaponHold = require(ReplicatedStorage.Shared.Items.WeaponHold)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -42,6 +43,9 @@ local RIG_PARTS = {
 }
 
 local EquipmentService = {}
+
+-- (player) Fires when the weapon a player holds (or will hold) changes.
+EquipmentService.weaponChanged = Signal.new() :: Signal.Signal<Player>
 
 local equipped: { [Player]: string } = {} -- weapon id picked this session
 local characterConnections: { [Player]: { RBXScriptConnection } } = {}
@@ -160,6 +164,7 @@ function EquipmentService.setWeapon(player: Player, weaponId: string): (boolean,
 	end
 	equipped[player] = weapon.id
 	refresh(player)
+	EquipmentService.weaponChanged:fire(player)
 	return true, nil
 end
 
@@ -192,6 +197,7 @@ function EquipmentService.init()
 		-- class's starter weapon.
 		equipped[player] = nil
 		refresh(player)
+		EquipmentService.weaponChanged:fire(player)
 	end)
 end
 

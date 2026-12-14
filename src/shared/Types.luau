@@ -2,7 +2,8 @@
 -- Shared type definitions. Anything that crosses the client/server boundary
 -- (saved data shape, remote payloads) is typed here so both sides agree.
 
--- The five skills. Total level = sum of all skill levels.
+-- The five skills. Each skill level adds a % to its linked stat. Character
+-- level is a separate progression (see Shared/Progression/CharLevel).
 export type SkillName = "Combat" | "Farming" | "Mining" | "Foraging" | "Artisanry"
 
 -- Stats that skill levels feed into.
@@ -10,7 +11,17 @@ export type StatName = "Damage" | "Health" | "Defense" | "Speed" | "Intelligence
 
 export type ClassName = "Warrior"
 
--- A character's computed stats (from class + skill levels).
+-- Features that unlock at a character level (Config.UNLOCK_LEVELS).
+export type Feature =
+	"DailyQuests"
+	| "CollectionLog"
+	| "Parties"
+	| "Bazaar"
+	| "AuctionHouse"
+	| "WorldBosses"
+	| "HardModeDungeons"
+
+-- A character's stats (final values, or the % that multiplies each).
 export type Stats = {
 	Damage: number,
 	Health: number,
@@ -32,6 +43,16 @@ export type CharacterData = {
 	createdAt: number, -- os.time()
 	lastPlayedAt: number, -- os.time()
 	skillXp: { [SkillName]: number },
+	-- Character level, saved as total XP like skills.
+	charXp: number,
+	apSpent: number, -- class AP spent (earned AP comes from the level)
+	-- Highest level of each skill that has already paid out character XP.
+	skillLevelsPaid: { [SkillName]: number },
+	-- One-time activity rewards already claimed, as "<Activity>:<key>".
+	activityDone: { [string]: boolean },
+	-- Daily-limited activity counts for day `activityDay` (UTC days since 1970).
+	activityDay: number,
+	activityCounts: { [string]: number },
 	coins: number,
 	inventory: { [string]: number }, -- itemId -> quantity carried
 	bank: { [string]: number }, -- itemId -> quantity stored (this character only)

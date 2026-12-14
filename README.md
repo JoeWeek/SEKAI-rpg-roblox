@@ -36,16 +36,19 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 
 | System | What it does |
 |---|---|
-| `PlayerDataService` | Loads and saves each account: character slots, and per character its class, skill XP, coins, inventory and bank. Session locking, retries, autosave every 60s, saves on leave and shutdown. |
-| `SkillsService` | Skill XP and levels (Combat, Farming, Mining, Foraging, Artisanry). XP for next level = 100 × level^1.5. Total level = sum. |
-| `StatsService` | Stats from class + skill levels. Health and Speed are applied to your character; Damage and Defense are used by combat. |
+| `PlayerDataService` | Loads and saves each account: character slots, and per character its class, skill XP, character XP, class AP spent, claimed activity rewards, coins, inventory and bank. Session locking, retries, autosave every 60s, saves on leave and shutdown. |
+| `SkillsService` | Skill XP and levels (Combat, Farming, Mining, Foraging, Artisanry). XP for next level = 100 × level^1.5, max 100. Each skill level adds 2.5% to its stat. |
+| `CharacterLevelService` | Character level 1–200, separate from skills (XP for next level = 100 × level^1.5). XP comes from activities (quests, bosses, dungeons, exploration, collection log; rewards in `src/shared/Progression/Activities.luau`) and skill level-ups, never from regular mobs. Each level gives +5 flat HP, class AP up to 50, and unlocks features and regions (`Config.UNLOCK_LEVELS`, `Config.REGION_LEVELS`). |
+| `StatsService` | Every stat = flat value × stat% / 100. Flat values come from the class, the weapon's damage and character level HP; every % bonus (skills now, gear later) is added into stat%. Health and Speed are applied to your character; Damage and Defense are used by combat. |
 | `CombatService` | Server side of combat: checks every action, finds hits, decides damage. |
 | `EquipmentService` | Gives each player their weapon and its sheath on the left hip, keeps track of whether it's drawn, and rebuilds both if Roblox swaps body parts when the avatar loads. |
 | `MobService` | Enemies: health, kills, Combat XP rewards, respawns, Stone Brute's slam. |
 | `TestArena` | Spawns 2 Training Dummies and a Stone Brute in front of the spawn. Turn off with `Config.TEST_ARENA`. |
 | `DevCommands` | Chat commands for testing, Studio only. |
 
-Tuning numbers live in `src/shared/Config.luau` (skills, stats, saving) and `src/shared/Combat/WarriorKit.luau` (moves).
+On the client, `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`).
+
+Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level, unlocks, saving), `src/shared/Progression/Activities.luau` (character XP rewards) and `src/shared/Combat/WarriorKit.luau` (moves).
 
 ## Playtesting
 
@@ -61,6 +64,12 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, saving) and `src
 /char 1              switch to the character in slot 1
 /whoami              print your account and characters to Output
 /weapon KnightBlade  hold a different weapon (/weapon alone lists them)
+/charlevel 50        set your character level
+/charxp 5000         add character XP
+/activity DungeonClear 20 castle
+                     award an activity's XP as if you finished it
+                     (/activity alone lists them)
+/resetchar           character level back to 1, activities forgotten
 ```
 
 **Saving in Studio:** Studio uses a separate `_Studio` DataStore so tests never touch real players. If the place isn't published or *Game Settings › Security › Enable Studio Access to API Services* is off, it uses a temporary in-memory store instead (Output says so) and nothing persists between playtests.

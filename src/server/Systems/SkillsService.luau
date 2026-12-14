@@ -1,12 +1,13 @@
 --!strict
 -- SkillsService: owns skill XP for Combat, Farming, Mining, Foraging and
--- Artisanry. Total level = sum of all skill levels.
+-- Artisanry. Each skill level adds a % to its linked stat (StatMath), and
+-- skill level-ups pay character XP (CharacterLevelService).
 --
 -- XP is only ever granted by server-side code (a kill the server saw, a
 -- harvest the server validated), never because a client asked for it.
 --
 -- Publishes to clients as Player attributes (public, read-only for them):
---   Xp_<Skill> = total XP, TotalLevel = sum of levels
+--   Xp_<Skill> = total XP
 -- and fires the XpGained remote to the owner for popups.
 --
 -- TODO later: party XP bonus (+10% per nearby member, max 4).
@@ -36,7 +37,6 @@ local function publishAll(player: Player, character: Types.CharacterData)
 	for _, skill: SkillName in Config.SKILLS do
 		player:SetAttribute(`Xp_{skill}`, character.skillXp[skill])
 	end
-	player:SetAttribute("TotalLevel", SkillMath.totalLevel(character.skillXp))
 end
 
 function SkillsService.getXp(player: Player, skill: SkillName): number
@@ -46,11 +46,6 @@ end
 
 function SkillsService.getLevel(player: Player, skill: SkillName): number
 	return SkillMath.levelFromXp(SkillsService.getXp(player, skill))
-end
-
-function SkillsService.getTotalLevel(player: Player): number
-	local character = PlayerDataService.getActiveCharacter(player)
-	return if character then SkillMath.totalLevel(character.skillXp) else 0
 end
 
 -- Adds XP to the player's active character. Server code only.
@@ -80,9 +75,6 @@ function SkillsService.grantXp(player: Player, skill: SkillName, amount: number)
 	local newLevel = SkillMath.levelFromXp(after)
 
 	player:SetAttribute(`Xp_{skill}`, after)
-	if newLevel ~= oldLevel then
-		player:SetAttribute("TotalLevel", SkillMath.totalLevel(character.skillXp))
-	end
 	xpGainedRemote:FireClient(player, skill, gained, after)
 
 	SkillsService.xpGained:fire(player, skill, gained)

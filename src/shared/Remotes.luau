@@ -4,13 +4,14 @@
 -- create remotes, and the server validates everything a client sends.
 --
 --   XpGained       server -> owner   (skill, amount, newTotalXp)
+--   CharXpGained   server -> owner   (amount, newTotalCharXp, reason)
 --   CombatRequest  client -> server  (action, ...)   see CombatService
 --   CombatEvent    server -> clients (kind, ...)     see CombatService
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-export type RemoteName = "XpGained" | "CombatRequest" | "CombatEvent"
+export type RemoteName = "XpGained" | "CharXpGained" | "CombatRequest" | "CombatEvent"
 
 local FOLDER_NAME = "Remotes"
 

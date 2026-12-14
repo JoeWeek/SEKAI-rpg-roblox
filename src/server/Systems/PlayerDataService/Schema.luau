@@ -13,6 +13,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
+local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 
 type AccountProfile = Types.AccountProfile
 type CharacterData = Types.CharacterData
@@ -71,8 +73,10 @@ function Schema.newCharacter(
 	now: number
 ): CharacterData
 	local skillXp: { [Types.SkillName]: number } = {}
+	local skillLevelsPaid: { [Types.SkillName]: number } = {}
 	for _, skill: Types.SkillName in Config.SKILLS do
 		skillXp[skill] = 0
+		skillLevelsPaid[skill] = 1
 	end
 	return {
 		id = id,
@@ -81,6 +85,12 @@ function Schema.newCharacter(
 		createdAt = now,
 		lastPlayedAt = now,
 		skillXp = skillXp,
+		charXp = 0,
+		apSpent = 0,
+		skillLevelsPaid = skillLevelsPaid,
+		activityDone = {},
+		activityDay = 0,
+		activityCounts = {},
 		coins = 0,
 		inventory = {},
 		bank = {},
@@ -145,9 +155,28 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 				character.inventory = cleanItemMap(raw.inventory)
 				character.bank = cleanItemMap(raw.bank)
 				local rawXp = if typeof(raw.skillXp) == "table" then raw.skillXp else {}
+				local rawPaid = if typeof(raw.skillLevelsPaid) == "table"
+					then raw.skillLevelsPaid
+					else {}
 				for _, skill: Types.SkillName in Config.SKILLS do
-					character.skillXp[skill] = cleanCount(rawXp[skill], 0)
+					character.skillXp[skill] =
+						math.min(cleanCount(rawXp[skill], 0), SkillMath.MAX_XP)
+					-- Saves from before character level have no record, so
+					-- their skill levels pay out character XP on next load.
+					character.skillLevelsPaid[skill] =
+						math.clamp(cleanCount(rawPaid[skill], 1), 1, SkillMath.MAX_LEVEL)
 				end
+				character.charXp = math.min(cleanCount(raw.charXp, 0), CharLevel.MAX_XP)
+				character.apSpent = cleanCount(raw.apSpent, 0)
+				if typeof(raw.activityDone) == "table" then
+					for id, done in raw.activityDone :: { [any]: any } do
+						if typeof(id) == "string" and done == true then
+							character.activityDone[id] = true
+						end
+					end
+				end
+				character.activityDay = cleanCount(raw.activityDay, 0)
+				character.activityCounts = cleanItemMap(raw.activityCounts)
 				table.insert(characters, character)
 			end
 		end

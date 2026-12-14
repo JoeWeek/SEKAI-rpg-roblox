@@ -10,6 +10,12 @@
 --   /char <slot>           switch to the character in that slot (1, 2, ...)
 --   /whoami                print account and character info to Output
 --   /weapon [id]           hold a different weapon; no id lists them
+--   /charlevel <lvl>       set character level, e.g. /charlevel 50
+--   /charxp <amount>       add character XP
+--   /activity <name> [level] [key]
+--                          award an activity's XP as if finished, e.g.
+--                          /activity DungeonClear 20 castle. No name lists them
+--   /resetchar             character level 1, AP refunded, activities forgotten
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +26,9 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
+local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
@@ -128,9 +137,9 @@ commands.whoami = function(player)
 		local marker = if character == active then "  <- playing" else ""
 		say(
 			player,
-			`slot {slot}: {character.name} ({character.class}), total level {SkillMath.totalLevel(
-				character.skillXp
-			)}, {character.coins} coins{marker}`
+			`slot {slot}: {character.name} ({character.class}), level {CharLevel.levelFromXp(
+				character.charXp
+			)} ({character.charXp} XP), {character.coins} coins{marker}`
 		)
 	end
 end
@@ -150,6 +159,63 @@ commands.weapon = function(player, args)
 	end
 	local ok, reason = EquipmentService.setWeapon(player, weapon.id)
 	say(player, if ok then `now holding {weapon.displayName}` else `can't: {reason}`)
+end
+
+commands.charlevel = function(player, args)
+	local level = parseNumber(args[2])
+	if level == nil then
+		say(player, "usage: /charlevel <level>")
+		return
+	end
+	CharacterLevelService.setXp(player, CharLevel.xpForLevel(math.floor(level)))
+	say(player, `character level set to {CharacterLevelService.getLevel(player)}`)
+end
+
+commands.charxp = function(player, args)
+	local amount = parseNumber(args[2])
+	if amount == nil then
+		say(player, "usage: /charxp <amount>")
+		return
+	end
+	local gained = CharacterLevelService.grantXp(player, amount, "Dev")
+	say(player, `+{gained} character XP (now level {CharacterLevelService.getLevel(player)})`)
+end
+
+commands.activity = function(player, args)
+	local name: Activities.ActivityName? = nil
+	for id: Activities.ActivityName in Activities.LIST do
+		if id:lower() == (args[2] or ""):lower() then
+			name = id
+		end
+	end
+	if name == nil then
+		local names = {}
+		for id: Activities.ActivityName in Activities.LIST do
+			table.insert(names, id)
+		end
+		table.sort(names)
+		say(player, `usage: /activity <name> [level] [key]. names: {table.concat(names, ", ")}`)
+		return
+	end
+	local gained = CharacterLevelService.awardActivity(player, name, {
+		contentLevel = parseNumber(args[3]),
+		key = args[4] or "dev",
+		rarity = if name == "LogEntry" then "Rare" else nil,
+	})
+	say(
+		player,
+		`{name}: +{gained} character XP (now level {CharacterLevelService.getLevel(player)})`
+	)
+end
+
+commands.resetchar = function(player)
+	local character = PlayerDataService.getActiveCharacter(player)
+	if character then
+		character.apSpent = 0
+	end
+	CharacterLevelService.resetActivities(player)
+	CharacterLevelService.setXp(player, 0)
+	say(player, "character level reset to 1 (skill level-ups already paid stay paid)")
 end
 
 local function run(player: Player, text: string)
@@ -195,7 +261,8 @@ function DevCommands.start()
 		end
 	end
 	print(
-		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon"
+		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
+			.. "/charlevel, /charxp, /activity, /resetchar"
 	)
 end
 
