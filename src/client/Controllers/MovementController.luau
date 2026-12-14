@@ -1,0 +1,191 @@
+--!strict
+-- MovementController: sprinting.
+--
+--   Sprint  hold Left Shift / click the left stick (L3) / "Run" on touch
+--
+-- Sprinting multiplies your walk speed (the Speed stat, which Foraging
+-- raises) by Config.SPRINT_SPEED_MULTIPLIER and widens the camera a little.
+-- It eases in and out over Config.SPRINT_RAMP_TIME and only runs while
+-- you're moving. Left Shift is hold-to-sprint; L3 and the touch button
+-- switch it on until you stop moving (or press again).
+--
+-- It never overrides combat (see Movement/MoveSpeed): while you aim or
+-- throw the sword you can't walk, so sprint waits and picks up again if
+-- you're still holding Shift; a swing's slow applies on top of it. Jumping
+-- and dodging still cancel swings and aiming exactly as before.
+--
+-- Also re-applies MoveSpeed every frame, so the server's own WalkSpeed
+-- writes (stat changes, respawns) can't undo a sprint or a combat lock.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
+local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
+
+local MOVING = 0.1 -- MoveDirection length that counts as moving
+local TOGGLE_STOP_GRACE = 0.25 -- seconds standing still before a switched-on sprint ends
+
+local player = Players.LocalPlayer
+
+local MovementController = {}
+
+local holdAction: InputAction
+local toggled = false -- switched on with L3 or the touch button
+local toggleMoved = false -- you've moved since switching it on
+local stillFor = 0
+local ramp = 0 -- 0 walking .. 1 full sprint (before easing)
+local restFov: number? = nil -- the camera's field of view before sprinting
+
+local function typing(): boolean
+	return UserInputService:GetFocusedTextBox() ~= nil
+end
+
+local function bind(action: InputAction, name: string, key: Enum.KeyCode)
+	local binding = Instance.new("InputBinding")
+	binding.Name = name
+	binding.KeyCode = key
+	binding.Parent = action
+end
+
+local function buildTouchButton(): TextButton
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SekaiSprintButton"
+	gui.ResetOnSpawn = false
+
+	local button = Instance.new("TextButton")
+	button.Name = "Run"
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
+	button.Position = UDim2.new(1, -150, 1, -240)
+	button.Size = UDim2.fromOffset(62, 62)
+	button.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+	button.BackgroundTransparency = 0.35
+	button.Text = "Run"
+	button.TextSize = 16
+	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
+	button.TextColor3 = Color3.fromRGB(235, 237, 245)
+	button.AutoButtonColor = false
+	button.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = Color3.fromRGB(70, 74, 95)
+	stroke.Thickness = 1.5
+	stroke.Parent = button
+
+	-- Gold ring while sprinting.
+	RunService.Heartbeat:Connect(function()
+		local on = toggled or ramp > 0
+		stroke.Color = if on then Color3.fromRGB(255, 200, 80) else Color3.fromRGB(70, 74, 95)
+	end)
+
+	local function updateVisible()
+		gui.Enabled = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateVisible)
+	updateVisible()
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return button
+end
+
+local function buildInputs()
+	local context = Instance.new("InputContext")
+	context.Name = "SekaiMovement"
+	context.Priority = 1000
+	context.Sink = false -- don't block anything else on these keys
+
+	-- Hold to sprint.
+	local hold = Instance.new("InputAction")
+	hold.Name = "SprintHold"
+	hold.Type = Enum.InputActionType.Bool
+	hold.Parent = context
+	bind(hold, "KeyboardBinding", Enum.KeyCode.LeftShift)
+
+	-- Press to switch sprint on (or off).
+	local toggle = Instance.new("InputAction")
+	toggle.Name = "SprintToggle"
+	toggle.Type = Enum.InputActionType.Bool
+	toggle.Parent = context
+	bind(toggle, "GamepadBinding", Enum.KeyCode.ButtonL3)
+	local touch = Instance.new("InputBinding")
+	touch.Name = "TouchBinding"
+	touch.UIButton = buildTouchButton()
+	touch.Parent = toggle
+
+	toggle.Pressed:Connect(function()
+		if typing() then
+			return
+		end
+		toggled = not toggled
+		toggleMoved = false
+		stillFor = 0
+	end)
+
+	context.Parent = script
+	holdAction = hold
+end
+
+local function updateCamera(amount: number)
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	if amount > 0 then
+		local rest = restFov or camera.FieldOfView
+		restFov = rest
+		camera.FieldOfView = rest + Config.SPRINT_FOV_BOOST * amount
+	elseif restFov then
+		camera.FieldOfView = restFov
+		restFov = nil
+	end
+end
+
+local function onHeartbeat(dt: number)
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local moving = humanoid ~= nil
+		and humanoid.Health > 0
+		and humanoid.MoveDirection.Magnitude > MOVING
+
+	-- A switched-on sprint ends once you stop after moving.
+	if toggled then
+		if moving then
+			toggleMoved = true
+			stillFor = 0
+		elseif toggleMoved then
+			stillFor += dt
+			if stillFor >= TOGGLE_STOP_GRACE then
+				toggled = false
+			end
+		end
+	end
+
+	local held = holdAction:GetState() == true and not typing()
+	local sprinting = (held or toggled) and moving and not MoveSpeed.isRooted()
+
+	local step = dt / math.max(Config.SPRINT_RAMP_TIME, 0.01)
+	ramp = math.clamp(ramp + (if sprinting then step else -step), 0, 1)
+	local amount = (1 - math.cos(ramp * math.pi)) / 2 -- ease in and out
+
+	-- Also applies every other multiplier and the current Speed stat.
+	MoveSpeed.set("Sprint", 1 + (Config.SPRINT_SPEED_MULTIPLIER - 1) * amount)
+	updateCamera(amount)
+end
+
+function MovementController.start()
+	buildInputs()
+	RunService.Heartbeat:Connect(onHeartbeat)
+	player.CharacterAdded:Connect(function()
+		toggled = false
+		ramp = 0
+	end)
+end
+
+return MovementController

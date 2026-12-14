@@ -52,7 +52,7 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
 
 ## Playtesting
 
-**Controls:** Left click attack (hold to combo, 3 swings) · hold Right click or F to aim the Sword Throw, let go to throw (200% damage, 10 s cooldown once the sword is back in your hand) · Space or Q cancels a swing or an aim · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge · Z draw or put away the sword. You spawn with the sword sheathed, and your first attack draws it. Gamepad and phone buttons work too.
+**Controls:** Left click attack (hold to combo, 3 swings) · hold Right click or F to aim the Sword Throw, let go to throw (200% damage, 10 s cooldown once the sword is back in your hand) · Space or Q cancels a swing or an aim · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge · Z draw or put away the sword · hold Left Shift to sprint (L3 or the Run button on gamepad and touch; 1.25× your Speed stat, tuned in `Config.luau`) · Left Alt toggles camera lock (Roblox's Shift Lock, moved off Shift). You spawn with the sword sheathed, and your first attack draws it. Gamepad and phone buttons work too.
 
 **Studio chat commands** (only work in Studio):
 
