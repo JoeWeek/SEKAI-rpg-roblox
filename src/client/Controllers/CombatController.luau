@@ -47,6 +47,8 @@ local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
 local MoveTracks = require(script.Parent.Parent.Combat.MoveTracks)
 local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
+script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
+local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
@@ -61,7 +63,8 @@ type Slot = {
 
 local player = Players.LocalPlayer
 
--- Moves that slow you down while they play (multiplier on WalkSpeed).
+-- Moves that slow you down while they play (multiplier on walk speed; see
+-- Movement/MoveSpeed, which stacks it with sprint).
 local MOVE_SLOW: { [string]: number } = {
 	Light3 = 0.6,
 	Skill = 0.3,
@@ -116,11 +119,6 @@ local function getAlive(): (Model?, Humanoid?, BasePart?)
 		return nil, nil, nil
 	end
 	return character, humanoid, root
-end
-
-local function baseWalkSpeed(): number
-	local speed = player:GetAttribute("Stat_Speed")
-	return if typeof(speed) == "number" then speed else 16
 end
 
 -- Turns the character to where the camera looks (plus `turn` degrees to
@@ -213,7 +211,7 @@ end
 -- Stops the move playing now if jumping or dodging may cancel it (the
 -- swings). Its hit won't land if it hasn't yet. Attacking again needs a
 -- fresh click. Returns true if it stopped one.
-local function cancelMove(character: Model, humanoid: Humanoid): boolean
+local function cancelMove(character: Model): boolean
 	local move = currentMove
 	local now = os.clock()
 	if move == nil or not move.cancelable or now >= busyUntil then
@@ -224,7 +222,7 @@ local function cancelMove(character: Model, humanoid: Humanoid): boolean
 	lockFacingUntil = 0
 	if slowUntil > 0 then
 		slowUntil = 0
-		humanoid.WalkSpeed = baseWalkSpeed()
+		MoveSpeed.set("Combat", nil)
 	end
 	buffered = nil
 	lightHeld = false
@@ -237,7 +235,7 @@ end
 -- Stops aiming a throw (jump, dodge, or the window losing focus): walking
 -- comes back, and letting go of the button won't throw. Returns true if
 -- you were aiming.
-local function cancelAim(character: Model, humanoid: Humanoid): boolean
+local function cancelAim(character: Model): boolean
 	if not aiming then
 		return false
 	end
@@ -245,18 +243,18 @@ local function cancelAim(character: Model, humanoid: Humanoid): boolean
 	currentMove = nil
 	busyUntil = os.clock()
 	lockFacingUntil = 0
-	humanoid.WalkSpeed = baseWalkSpeed()
+	MoveSpeed.set("Combat", nil)
 	throwTrack = nil
 	MoveTracks.stop(character)
 	return true
 end
 
 -- Your character just jumped: that cancels a swing, or aiming a throw.
-local function onJumped(character: Model, humanoid: Humanoid)
+local function onJumped(character: Model)
 	if player.Character ~= character then
 		return
 	end
-	if cancelMove(character, humanoid) or cancelAim(character, humanoid) then
+	if cancelMove(character) or cancelAim(character) then
 		requestRemote:FireServer("Cancel")
 	end
 end
@@ -344,8 +342,8 @@ local function tryAction(action: ActionName)
 	-- Dodging cuts a swing (or aiming a throw) short; the server does the
 	-- same when the dodge reaches it.
 	if action == "Dodge" and now < busyUntil and canUse(action, now) then
-		if not cancelMove(character, humanoid) then
-			cancelAim(character, humanoid)
+		if not cancelMove(character) then
+			cancelAim(character)
 		end
 	end
 	if now < busyUntil then
@@ -394,7 +392,7 @@ local function tryAction(action: ActionName)
 	local slow = MOVE_SLOW[move.id]
 	if slow then
 		slowUntil = busyUntil
-		humanoid.WalkSpeed = baseWalkSpeed() * slow
+		MoveSpeed.set("Combat", slow)
 	end
 	if move.id == "Ultimate" then
 		spinUntil = busyUntil - 0.15
@@ -435,8 +433,8 @@ end
 -- cocked-back frame; you can't walk or attack, and you turn with the
 -- camera. Jump or dodge cancels it.
 local function startAim()
-	local character, humanoid, root = getAlive()
-	if character == nil or humanoid == nil or root == nil then
+	local character, _, root = getAlive()
+	if character == nil or root == nil then
 		return
 	end
 	if player:GetAttribute("CharacterClass") ~= "Warrior" then
@@ -462,7 +460,7 @@ local function startAim()
 	currentMove = move
 	buffered = nil
 	clearHitWatch()
-	humanoid.WalkSpeed = 0
+	MoveSpeed.set("Combat", 0)
 	faceCamera(root, SwordThrow.AIM_TURN)
 	throwTrack = MoveTracks.play(character, move)
 	requestRemote:FireServer("Throw")
@@ -497,7 +495,7 @@ local function releaseAim()
 	busyUntil = backAt
 	lockFacingUntil = backAt
 	rootedUntil = backAt
-	humanoid.WalkSpeed = 0
+	MoveSpeed.set("Combat", 0)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	table.clear(throwStruck)
 	requestRemote:FireServer("ThrowRelease")
@@ -512,9 +510,6 @@ end
 local function updateThrow(character: Model, humanoid: Humanoid, root: BasePart, now: number)
 	if aiming then
 		faceCamera(root, SwordThrow.AIM_TURN)
-		if humanoid.WalkSpeed ~= 0 then
-			humanoid.WalkSpeed = 0
-		end
 		-- Wait at the end of the wind-up until the button is let go.
 		local track = throwTrack
 		if
@@ -530,12 +525,9 @@ local function updateThrow(character: Model, humanoid: Humanoid, root: BasePart,
 		if now >= rootedUntil then
 			rootedUntil = 0
 			throwTrack = nil
-			humanoid.WalkSpeed = baseWalkSpeed()
+			MoveSpeed.set("Combat", nil)
 			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 		else
-			if humanoid.WalkSpeed ~= 0 then
-				humanoid.WalkSpeed = 0
-			end
 			predictThrowHits(character)
 		end
 	end
@@ -553,7 +545,7 @@ local function onHeartbeat(dt: number)
 	-- Restore movement once the move ends.
 	if slowUntil > 0 and now >= slowUntil then
 		slowUntil = 0
-		humanoid.WalkSpeed = baseWalkSpeed()
+		MoveSpeed.set("Combat", nil)
 	end
 	if now < lockFacingUntil then
 		humanoid.AutoRotate = false
@@ -930,7 +922,7 @@ function CombatController.start()
 		if humanoid and humanoid:IsA("Humanoid") then
 			humanoid.StateChanged:Connect(function(_, new)
 				if new == Enum.HumanoidStateType.Jumping then
-					onJumped(character, humanoid)
+					onJumped(character)
 				end
 			end)
 		end
@@ -943,6 +935,7 @@ function CombatController.start()
 		aiming = false
 		throwTrack = nil
 		rootedUntil = 0
+		MoveSpeed.set("Combat", nil)
 		clearHitWatch()
 		setUpCharacter(character)
 	end)
@@ -953,8 +946,8 @@ function CombatController.start()
 	-- Don't swing (or throw) when the window loses focus mid-hold.
 	UserInputService.WindowFocusReleased:Connect(function()
 		lightHeld = false
-		local character, humanoid = getAlive()
-		if character and humanoid and cancelAim(character, humanoid) then
+		local character = getAlive()
+		if character and cancelAim(character) then
 			requestRemote:FireServer("Cancel")
 		end
 	end)

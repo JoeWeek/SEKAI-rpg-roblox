@@ -132,6 +132,12 @@ local Config = {
 	UNLOCK_LEVELS = UNLOCK_LEVELS,
 	REGION_LEVELS = REGION_LEVELS,
 
+	-- Sprint (Left Shift). Multiplies the Speed stat's walk speed, so it
+	-- grows with Foraging: 16 -> 20 at Foraging 0, 56 -> 70 at Foraging 100.
+	SPRINT_SPEED_MULTIPLIER = 1.25,
+	SPRINT_FOV_BOOST = 10, -- the camera widens by this many degrees (70 -> 80)
+	SPRINT_RAMP_TIME = 0.5, -- seconds to speed up to a sprint, and to slow back down
+
 	-- true: spawn practice enemies in front of the spawn point every
 	-- playtest (see TestArena). Off so the world stays clear for building;
 	-- in Studio, type /arena in chat to spawn them on demand.
