@@ -129,52 +129,6 @@ local function modelled(spec: {
 end
 
 local CATALOG: { [string]: Weapon } = {
-	-- The Warrior's starting sword.
-	IronSword = {
-		id = "IronSword",
-		displayName = "Iron Sword",
-		class = "Warrior",
-		parts = {
-			{
-				name = "Handle",
-				size = Vector3.new(0.22, 1, 0.22),
-				offset = CFrame.identity,
-				color = WOOD,
-				material = Enum.Material.Wood,
-			},
-			{
-				name = "Pommel",
-				size = Vector3.new(0.34, 0.34, 0.34),
-				offset = CFrame.new(0, -0.6, 0),
-				color = GOLD,
-				material = Enum.Material.Metal,
-				shape = "Ball",
-			},
-			{
-				name = "Guard",
-				size = Vector3.new(1.2, 0.18, 0.32),
-				offset = CFrame.new(0, 0.58, 0),
-				color = GOLD,
-				material = Enum.Material.Metal,
-			},
-			{
-				name = "Blade",
-				size = Vector3.new(0.32, 3.5, 0.08),
-				offset = CFrame.new(0, 2.42, 0),
-				color = METAL,
-				material = Enum.Material.Metal,
-				reflectance = 0.15,
-			},
-		},
-		trail = {
-			part = "Blade",
-			base = Vector3.new(0, -1.4, 0),
-			tip = Vector3.new(0, 1.75, 0),
-			color = Color3.fromRGB(150, 200, 255),
-		},
-		sheath = { color = Color3.fromRGB(92, 58, 36), trim = GOLD },
-	},
-
 	-- A bigger second sword, mainly to test swapping (/weapon KnightBlade).
 	KnightBlade = {
 		id = "KnightBlade",
@@ -239,7 +193,8 @@ local CATALOG: { [string]: Weapon } = {
 	-- Part-built models from the ModelBank place (assets/Weapons and
 	-- assets/Sheaths). Try one with /weapon <id>.
 
-	-- Beech practice sword: disc guard, ball pommel, rounded tip.
+	-- Beech practice sword: disc guard, ball pommel, rounded tip. The
+	-- Warrior's starting sword.
 	TrainingSword = modelled({
 		id = "TrainingSword",
 		displayName = "Training Stick",
@@ -420,7 +375,7 @@ table.freeze(CATALOG)
 
 -- Weapon each class starts with.
 local STARTER: { [Types.ClassName]: string } = {
-	Warrior = "IronSword",
+	Warrior = "TrainingSword",
 }
 table.freeze(STARTER)
 
