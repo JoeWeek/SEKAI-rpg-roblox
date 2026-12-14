@@ -1,8 +1,9 @@
 --!strict
--- HudController: the skills panel (levels, XP bars, stats) and the XP and
--- level-up popups. Display only: it reads what the server publishes
--- (Player attributes Xp_*, Stat_*, TotalLevel, CharacterName/Class, and the
--- XpGained remote) and never changes game state.
+-- HudController: the character panel (character level and XP bar, class
+-- AP, skill levels and XP bars, stats) and the XP and level-up popups.
+-- Display only: it reads what the server publishes (Player attributes
+-- CharXp, CharLevel, ClassAP, Xp_*, Stat_*, CharacterName/Class, and the
+-- XpGained and CharXpGained remotes) and never changes game state.
 --
 -- Click/tap the panel header to collapse it.
 
@@ -16,6 +17,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
+local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 
 type SkillName = Types.SkillName
 type StatName = Types.StatName
@@ -58,7 +61,11 @@ local screenGui: ScreenGui
 local panel: Frame
 local body: Frame
 local headerName: TextLabel
-local headerTotal: TextLabel
+local headerLevel: TextLabel
+local charXpLabel: TextLabel
+local apLabel: TextLabel
+local charFill: Frame
+local lastCharLevel = 1
 local statsLabel: TextLabel
 local popupList: Frame
 local rows: { [SkillName]: SkillRow } = {}
@@ -219,17 +226,50 @@ local function buildPanel()
 	headerName.Size = UDim2.fromScale(0.6, 1)
 	headerName.TextTruncate = Enum.TextTruncate.AtEnd
 
-	headerTotal = label(header, "", 14, GOLD, FONT_BOLD)
-	headerTotal.Size = UDim2.fromScale(0.4, 1)
-	headerTotal.Position = UDim2.fromScale(0.6, 0)
-	headerTotal.TextXAlignment = Enum.TextXAlignment.Right
+	headerLevel = label(header, "", 15, GOLD, FONT_BOLD)
+	headerLevel.Size = UDim2.fromScale(0.4, 1)
+	headerLevel.Position = UDim2.fromScale(0.6, 0)
+	headerLevel.TextXAlignment = Enum.TextXAlignment.Right
+
+	-- Character XP bar, with unspent class AP on the right.
+	local charRow = Instance.new("Frame")
+	charRow.Name = "CharacterXp"
+	charRow.BackgroundTransparency = 1
+	charRow.Size = UDim2.new(1, 0, 0, 26)
+	charRow.LayoutOrder = 2
+	charRow.Parent = panel
+
+	charXpLabel = label(charRow, "", 11, MUTED)
+	charXpLabel.Size = UDim2.new(0.7, 0, 0, 14)
+
+	apLabel = label(charRow, "", 11, MUTED, FONT_BOLD)
+	apLabel.Size = UDim2.new(0.3, 0, 0, 14)
+	apLabel.Position = UDim2.fromScale(0.7, 0)
+	apLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+	local charBar = Instance.new("Frame")
+	charBar.Name = "Bar"
+	charBar.BackgroundColor3 = Color3.fromRGB(45, 48, 62)
+	charBar.BorderSizePixel = 0
+	charBar.Position = UDim2.fromOffset(0, 17)
+	charBar.Size = UDim2.new(1, 0, 0, 8)
+	charBar.Parent = charRow
+	corner(charBar, 4)
+
+	charFill = Instance.new("Frame")
+	charFill.Name = "Fill"
+	charFill.BackgroundColor3 = GOLD
+	charFill.BorderSizePixel = 0
+	charFill.Size = UDim2.fromScale(0, 1)
+	charFill.Parent = charBar
+	corner(charFill, 4)
 
 	body = Instance.new("Frame")
 	body.Name = "Skills"
 	body.BackgroundTransparency = 1
 	body.Size = UDim2.fromScale(1, 0)
 	body.AutomaticSize = Enum.AutomaticSize.Y
-	body.LayoutOrder = 2
+	body.LayoutOrder = 3
 	body.Parent = panel
 
 	local bodyLayout = Instance.new("UIListLayout")
@@ -246,7 +286,7 @@ local function buildPanel()
 	statsLabel.TextWrapped = true
 	statsLabel.Size = UDim2.fromScale(1, 0)
 	statsLabel.AutomaticSize = Enum.AutomaticSize.Y
-	statsLabel.LayoutOrder = 3
+	statsLabel.LayoutOrder = 4
 
 	-- XP popups stack to the right of the panel.
 	popupList = Instance.new("Frame")
@@ -277,7 +317,23 @@ local function refresh()
 			== "string"
 		then class
 		else ""}`
-	headerTotal.Text = `Total Lv {getNumber("TotalLevel")}`
+	local charLevel, charInto, charNeeded = CharLevel.progress(getNumber("CharXp"))
+	headerLevel.Text = `Lv {charLevel}`
+	charXpLabel.Text = if charNeeded > 0
+		then `XP {formatNumber(charInto)} / {formatNumber(charNeeded)}`
+		else "XP MAX"
+	local ap = getNumber("ClassAP")
+	apLabel.Text = `AP {ap}`
+	apLabel.TextColor3 = if ap > 0 then GOLD else MUTED
+	local charTarget = UDim2.fromScale(if charNeeded > 0 then charInto / charNeeded else 1, 1)
+	if charLevel ~= lastCharLevel then
+		charFill.Size = charTarget
+		lastCharLevel = charLevel
+	else
+		TweenService
+			:Create(charFill, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Size = charTarget })
+			:Play()
+	end
 
 	for _, skill: SkillName in Config.SKILLS do
 		local row = rows[skill]
@@ -314,9 +370,8 @@ local function queueRefresh()
 	end
 end
 
-local function showXpPopup(skill: SkillName, amount: number)
-	local popup =
-		label(popupList, `+{formatNumber(amount)} {skill} XP`, 15, SKILL_COLORS[skill], FONT_BOLD)
+local function showXpPopup(text: string, color: Color3)
+	local popup = label(popupList, text, 15, color, FONT_BOLD)
 	popup.Size = UDim2.new(1, 0, 0, 18)
 	popup.TextStrokeTransparency = 0.6
 	popup.LayoutOrder = os.clock() * 1000 // 1
@@ -342,29 +397,34 @@ local function showXpPopup(skill: SkillName, amount: number)
 	end
 end
 
-local function showLevelUp(skill: SkillName, newLevel: number, levelsGained: number)
-	local stat: StatName = Config.SKILL_STATS[skill]
-	local gain = levelsGained * Config.STAT_PER_LEVEL[stat]
-
+-- A big title with up to two lines under it, popping in at `height`
+-- (fraction of the screen) and fading out.
+local function showBanner(titleText: string, color: Color3, lines: { string }, height: number)
 	local banner = Instance.new("Frame")
 	banner.Name = "LevelUp"
 	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, 0.2)
-	banner.Size = UDim2.fromOffset(360, 70)
+	banner.Position = UDim2.fromScale(0.5, height)
+	banner.Size = UDim2.fromOffset(420, 92)
 	banner.BackgroundTransparency = 1
 	banner.Parent = screenGui
 
-	local title =
-		label(banner, `{skill:upper()} LEVEL {newLevel}`, 30, SKILL_COLORS[skill], FONT_BOLD)
+	local title = label(banner, titleText, 30, color, FONT_BOLD)
 	title.Size = UDim2.new(1, 0, 0, 36)
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	title.TextStrokeTransparency = 0.4
 
-	local sub = label(banner, `+{formatStat(gain)} {stat}`, 16, GOLD, FONT_BOLD)
-	sub.Size = UDim2.new(1, 0, 0, 20)
-	sub.Position = UDim2.fromOffset(0, 40)
-	sub.TextXAlignment = Enum.TextXAlignment.Center
-	sub.TextStrokeTransparency = 0.6
+	local subs = {}
+	for index, text in lines do
+		if index > 2 then
+			break
+		end
+		local sub = label(banner, text, 16, GOLD, FONT_BOLD)
+		sub.Size = UDim2.new(1, 0, 0, 20)
+		sub.Position = UDim2.fromOffset(0, 18 + 22 * index)
+		sub.TextXAlignment = Enum.TextXAlignment.Center
+		sub.TextStrokeTransparency = 0.6
+		table.insert(subs, sub)
+	end
 
 	local pop = Instance.new("UIScale")
 	pop.Scale = 0.4
@@ -375,16 +435,54 @@ local function showLevelUp(skill: SkillName, newLevel: number, levelsGained: num
 		{ Scale = 1 }
 	):Play()
 
-	task.delay(2.2, function()
+	task.delay(2.4, function()
 		local info = TweenInfo.new(0.6)
-		TweenService:Create(title, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
-			:Play()
 		local fade =
-			TweenService:Create(sub, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
+			TweenService:Create(title, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
 		fade:Play()
+		for _, sub in subs do
+			TweenService:Create(sub, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
+				:Play()
+		end
 		fade.Completed:Wait()
 		banner:Destroy()
 	end)
+end
+
+local function showSkillLevelUp(skill: SkillName, newLevel: number, levelsGained: number)
+	local stat: StatName = Config.SKILL_STATS[skill]
+	local gain = levelsGained * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
+	showBanner(
+		`{skill:upper()} LEVEL {newLevel}`,
+		SKILL_COLORS[skill],
+		{ `+{formatStat(gain)}% {stat}` },
+		0.24
+	)
+end
+
+local function showCharLevelUp(newLevel: number, oldLevel: number)
+	local gained = newLevel - oldLevel
+	local rewards = { `+{formatNumber(gained * Config.CHAR_HP_PER_LEVEL)} HP` }
+	local ap = CharLevel.apEarned(newLevel) - CharLevel.apEarned(oldLevel)
+	if ap > 0 then
+		table.insert(rewards, `+{ap} AP`)
+	end
+
+	local news = {}
+	for level = oldLevel + 1, newLevel do
+		for _, unlock in CharLevel.unlocksAt(level) do
+			table.insert(news, `{unlock} unlocked`)
+		end
+	end
+	if LevelTags.forLevel(newLevel).from > oldLevel then
+		table.insert(news, `New level tag: {LevelTags.forLevel(newLevel).name}`)
+	end
+
+	local lines = { table.concat(rewards, "  ·  ") }
+	if #news > 0 then
+		table.insert(lines, table.concat(news, "  ·  "))
+	end
+	showBanner(`LEVEL {newLevel}`, GOLD, lines, 0.12)
 end
 
 local function onXpGained(rawSkill: unknown, rawAmount: unknown, rawTotal: unknown)
@@ -399,11 +497,27 @@ local function onXpGained(rawSkill: unknown, rawAmount: unknown, rawTotal: unkno
 		return
 	end
 	local skill: SkillName = rawSkill :: any
-	showXpPopup(skill, rawAmount)
+	showXpPopup(`+{formatNumber(rawAmount)} {skill} XP`, SKILL_COLORS[skill])
 	local oldLevel = SkillMath.levelFromXp(rawTotal - rawAmount)
 	local newLevel = SkillMath.levelFromXp(rawTotal)
 	if newLevel > oldLevel then
-		showLevelUp(skill, newLevel, newLevel - oldLevel)
+		showSkillLevelUp(skill, newLevel, newLevel - oldLevel)
+	end
+end
+
+local function onCharXpGained(rawAmount: unknown, rawTotal: unknown, rawReason: unknown)
+	if typeof(rawAmount) ~= "number" or typeof(rawTotal) ~= "number" then
+		return
+	end
+	-- "DungeonClear" -> "Dungeon Clear"
+	local reason = if typeof(rawReason) == "string"
+		then (rawReason:gsub("(%l)(%u)", "%1 %2"))
+		else ""
+	showXpPopup(`+{formatNumber(rawAmount)} XP  {reason}`, GOLD)
+	local oldLevel = CharLevel.levelFromXp(rawTotal - rawAmount)
+	local newLevel = CharLevel.levelFromXp(rawTotal)
+	if newLevel > oldLevel then
+		showCharLevelUp(newLevel, oldLevel)
 	end
 end
 
@@ -412,6 +526,7 @@ function HudController.start()
 	player.AttributeChanged:Connect(queueRefresh)
 	refresh()
 	Remotes.get("XpGained").OnClientEvent:Connect(onXpGained)
+	Remotes.get("CharXpGained").OnClientEvent:Connect(onCharXpGained)
 end
 
 return HudController

@@ -1,0 +1,67 @@
+--!strict
+-- Works out a character's stats. Every stat follows one rule:
+--
+--   stat = flat value * stat% / 100
+--
+-- stat% starts at 100 and every % bonus is added to it (never multiplied):
+-- each level of the linked skill adds Config.STAT_PERCENT_PER_SKILL_LEVEL,
+-- and gear or buffs will add theirs the same way. Example: a 50-damage
+-- weapon with Combat 50 (ATK% = 100 + 125 = 225) deals 50 * 225 / 100.
+--
+-- Flat values: the class's base stats, the held weapon's damage (instead
+-- of the class's base Damage), and Config.CHAR_HP_PER_LEVEL Health per
+-- character level.
+
+local Config = require(script.Parent.Parent.Config)
+local SkillMath = require(script.Parent.Parent.SkillMath)
+local Types = require(script.Parent.Parent.Types)
+local CharLevel = require(script.Parent.CharLevel)
+
+type Stats = Types.Stats
+type StatName = Types.StatName
+type SkillName = Types.SkillName
+
+export type StatInput = {
+	class: Types.ClassName,
+	skillXp: { [SkillName]: number },
+	charLevel: number,
+	weaponDamage: number?, -- nil = no weapon
+	-- Extra % per stat from gear, buffs, ... (added to stat%).
+	bonusPercent: { [StatName]: number }?,
+}
+
+local StatMath = {}
+
+-- Returns the final stats, the flat values and each stat%.
+function StatMath.compute(input: StatInput): (Stats, Stats, Stats)
+	local base = Config.CLASS_BASE_STATS[input.class]
+
+	local flat: { [StatName]: number } = {}
+	for _, stat: StatName in Config.STATS do
+		flat[stat] = (base :: any)[stat]
+	end
+	local damage: StatName = "Damage"
+	local health: StatName = "Health"
+	if input.weaponDamage then
+		flat[damage] = input.weaponDamage
+	end
+	flat[health] += CharLevel.flatHp(input.charLevel)
+
+	local percent: { [StatName]: number } = {}
+	for _, stat: StatName in Config.STATS do
+		percent[stat] = 100 + (if input.bonusPercent then input.bonusPercent[stat] or 0 else 0)
+	end
+	for _, skill: SkillName in Config.SKILLS do
+		local stat: StatName = Config.SKILL_STATS[skill]
+		local level = SkillMath.levelFromXp(input.skillXp[skill] or 0)
+		percent[stat] += level * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
+	end
+
+	local final: { [StatName]: number } = {}
+	for _, stat: StatName in Config.STATS do
+		final[stat] = flat[stat] * percent[stat] / 100
+	end
+	return (final :: any) :: Stats, (flat :: any) :: Stats, (percent :: any) :: Stats
+end
+
+return StatMath

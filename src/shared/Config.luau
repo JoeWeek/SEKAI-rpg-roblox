@@ -29,22 +29,72 @@ table.freeze(STATS)
 local CLASSES: { ClassName } = { "Warrior" }
 table.freeze(CLASSES)
 
--- Stats a fresh level-1 character of each class starts with.
+-- Flat stats each class starts with. Every stat is worked out as
+--   flat value * stat% / 100
+-- where stat% starts at 100 and every % bonus (skills, gear, buffs) is
+-- added to it. Damage's flat value comes from the weapon held (this one is
+-- only used with no weapon); Health also gets CHAR_HP_PER_LEVEL per
+-- character level.
 local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
 	Warrior = { Damage = 10, Health = 100, Defense = 0, Speed = 16, Intelligence = 0 },
 }
 table.freeze(CLASS_BASE_STATS)
 
--- How much each level above 1 of the linked skill adds to a stat.
--- Example: Combat level 11 adds 10 x 1 = +10 Damage.
-local STAT_PER_LEVEL: { [StatName]: number } = {
-	Damage = 1, -- from Combat
-	Health = 5, -- from Farming
-	Defense = 1, -- from Mining; each point cuts damage taken (see CombatMath)
-	Speed = 0.04, -- from Foraging; WalkSpeed, so level 100 = about +4
-	Intelligence = 1, -- from Artisanry (provisional, no effect yet)
+-- % added to a stat for each level of its linked skill (level 1 = +2.5%,
+-- level 100 = +250%).
+local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
+	Damage = 2.5, -- from Combat
+	Health = 2.5, -- from Farming
+	Defense = 2.5, -- from Mining; each Defense point cuts damage taken (see CombatMath)
+	Speed = 2.5, -- from Foraging; WalkSpeed, so Foraging 100 = 16 * 3.5 = 56
+	Intelligence = 2.5, -- from Artisanry (provisional, no effect yet)
 }
-table.freeze(STAT_PER_LEVEL)
+table.freeze(STAT_PERCENT_PER_SKILL_LEVEL)
+
+-- Class AP from character levels: +1 every level up to PER_LEVEL_UNTIL,
+-- plus 1 bonus AP at each BONUS_AT level (54 AP by level 50).
+local CHAR_AP: { PER_LEVEL_UNTIL: number, BONUS_AT: { number } } = {
+	PER_LEVEL_UNTIL = 50,
+	BONUS_AT = { 10, 20, 30, 40, 50 },
+}
+table.freeze(CHAR_AP.BONUS_AT)
+table.freeze(CHAR_AP)
+
+-- Rules for activity XP (see Shared/Progression/Activities).
+local CHAR_XP_RULES: {
+	OUTLEVEL_GAP: number,
+	OUTLEVEL_PENALTY_PER_LEVEL: number,
+	OUTLEVEL_FLOOR: number,
+	PARTY_BONUS_PER_MEMBER: number,
+	PARTY_BONUS_MAX: number,
+} =
+	{
+		-- Content more than OUTLEVEL_GAP levels below the player loses
+		-- OUTLEVEL_PENALTY_PER_LEVEL of its XP per extra level, down to OUTLEVEL_FLOOR.
+		OUTLEVEL_GAP = 10,
+		OUTLEVEL_PENALTY_PER_LEVEL = 0.1,
+		OUTLEVEL_FLOOR = 0.1,
+		-- +10% per extra party member, at most +30% (a party of 4).
+		PARTY_BONUS_PER_MEMBER = 0.1,
+		PARTY_BONUS_MAX = 0.3,
+	}
+table.freeze(CHAR_XP_RULES)
+
+-- Character level each feature unlocks at.
+local UNLOCK_LEVELS: { [Types.Feature]: number } = {
+	DailyQuests = 5,
+	CollectionLog = 5,
+	Parties = 8,
+	Bazaar = 10,
+	AuctionHouse = 15,
+	WorldBosses = 35,
+	HardModeDungeons = 50,
+}
+table.freeze(UNLOCK_LEVELS)
+
+-- Character level each region opens at. Region 1 is the starting village.
+local REGION_LEVELS: { number } = { 1, 15, 30, 45, 60, 75 }
+table.freeze(REGION_LEVELS)
 
 local Config = {
 	SKILLS = SKILLS,
@@ -59,7 +109,26 @@ local Config = {
 	XP_CURVE_BASE = 100,
 	XP_CURVE_EXPONENT = 1.5,
 	CLASS_BASE_STATS = CLASS_BASE_STATS,
-	STAT_PER_LEVEL = STAT_PER_LEVEL,
+	STAT_PERCENT_PER_SKILL_LEVEL = STAT_PERCENT_PER_SKILL_LEVEL,
+
+	-- Character level: its own progression, separate from skills.
+	MAX_CHAR_LEVEL = 200, -- for now; may rise if the game turns out too easy
+	-- XP to go from level L to L + 1 = CHAR_XP_BASE * L ^ CHAR_XP_EXPONENT
+	CHAR_XP_BASE = 100,
+	CHAR_XP_EXPONENT = 1.5,
+	-- Activity XP = activity base * (content level) ^ CHAR_REWARD_GROWTH
+	CHAR_REWARD_GROWTH = 0.5,
+	CHAR_XP_RULES = CHAR_XP_RULES,
+	-- Each skill level-up gives SKILL_LEVEL_UP_CHAR_XP * sqrt(new skill level)
+	-- character XP. Reaching the max skill level also gives
+	-- SKILL_MASTERY_CHAR_LEVELS whole levels' worth, so maxing a skill
+	-- always levels the character up.
+	SKILL_LEVEL_UP_CHAR_XP = 400,
+	SKILL_MASTERY_CHAR_LEVELS = 1,
+	CHAR_HP_PER_LEVEL = 5, -- flat HP per level above 1
+	CHAR_AP = CHAR_AP,
+	UNLOCK_LEVELS = UNLOCK_LEVELS,
+	REGION_LEVELS = REGION_LEVELS,
 
 	-- Spawn practice enemies near the spawn point (see TestArena).
 	TEST_ARENA = true,

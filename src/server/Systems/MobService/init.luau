@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Signal)
+local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local SkillsService = require(script.Parent.SkillsService)
 local MobBuilder = require(script.MobBuilder)
 local MobTypes = require(script.MobTypes)
@@ -80,6 +81,17 @@ local function kill(state: MobState)
 				"Combat",
 				math.max(1, math.floor(state.def.combatXp * amount / total))
 			)
+		end
+	end
+
+	local boss = state.def.boss
+	if boss then
+		local options = { key = boss.id, contentLevel = boss.level }
+		for player in state.damageBy do
+			if player.Parent == Players then
+				CharacterLevelService.awardActivity(player, "BossFirstKill", options)
+				CharacterLevelService.awardActivity(player, "BossKill", options)
+			end
 		end
 	end
 

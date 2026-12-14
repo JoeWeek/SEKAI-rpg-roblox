@@ -63,6 +63,8 @@ export type Weapon = {
 	id: string,
 	displayName: string,
 	class: Types.ClassName, -- only this class can hold it
+	-- Base (flat) damage. Damage dealt = damage * ATK% / 100 (see StatMath).
+	damage: number,
 	parts: { WeaponPart }, -- must include one named "Handle"
 	trail: WeaponTrail?,
 	-- Where the Handle sits relative to the grip part in the hand. Leave
@@ -91,6 +93,7 @@ type Look =
 local function modelled(spec: {
 	id: string,
 	displayName: string,
+	damage: number,
 	handle: Look,
 	guard: Look,
 	blade: Look,
@@ -112,6 +115,7 @@ local function modelled(spec: {
 		id = spec.id,
 		displayName = spec.displayName,
 		class = "Warrior",
+		damage = spec.damage,
 		parts = {
 			part("Handle", spec.handle),
 			part("Guard", spec.guard),
@@ -134,6 +138,7 @@ local CATALOG: { [string]: Weapon } = {
 		id = "KnightBlade",
 		displayName = "Knight's Blade",
 		class = "Warrior",
+		damage = 18,
 		parts = {
 			{
 				name = "Handle",
@@ -198,6 +203,7 @@ local CATALOG: { [string]: Weapon } = {
 	TrainingSword = modelled({
 		id = "TrainingSword",
 		displayName = "Training Stick",
+		damage = 10,
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -225,6 +231,7 @@ local CATALOG: { [string]: Weapon } = {
 	CopperSword = modelled({
 		id = "CopperSword",
 		displayName = "Copper Sword",
+		damage = 15,
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
@@ -253,6 +260,7 @@ local CATALOG: { [string]: Weapon } = {
 	SteelLongsword = modelled({
 		id = "SteelLongsword",
 		displayName = "Iron Sword",
+		damage = 22,
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -281,6 +289,7 @@ local CATALOG: { [string]: Weapon } = {
 	GoldTrimSword = modelled({
 		id = "GoldTrimSword",
 		displayName = "Sir Lupus' Broadsword",
+		damage = 32,
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -309,6 +318,7 @@ local CATALOG: { [string]: Weapon } = {
 	AzureSword = modelled({
 		id = "AzureSword",
 		displayName = "Duchess Lyra's Claymore",
+		damage = 45,
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
@@ -337,6 +347,7 @@ local CATALOG: { [string]: Weapon } = {
 	GoldenSword = modelled({
 		id = "GoldenSword",
 		displayName = "Orion's Blade",
+		damage = 60,
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
