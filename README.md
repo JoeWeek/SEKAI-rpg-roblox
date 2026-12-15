@@ -52,7 +52,7 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
 
 ## Playtesting
 
-**Controls:** Left click attack (hold to combo, 3 swings) · hold Right click or F to aim the Sword Throw, let go to throw (200% damage, 10 s cooldown once the sword is back in your hand) · Space or Q cancels a swing or an aim · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge · Z draw or put away the sword · hold Left Shift to sprint (L3 or the Run button on gamepad and touch; 1.25× your Speed stat, tuned in `Config.luau`) · Left Alt toggles camera lock (Roblox's Shift Lock, moved off Shift). You spawn with the sword sheathed, and your first attack draws it. Gamepad and phone buttons work too.
+**Controls:** Left click attack (hold to combo, 3 swings) · hold Right click or F to aim the Sword Throw, let go to throw (200% damage, 10 s cooldown once the sword is back in your hand) · Space or Q cancels a swing or an aim · E Ground Slam · R Whirlwind (ultimate, charges as you land hits) · Q dodge · Z draw or put away the sword · hold Left Shift to sprint (L3 or the Run button on gamepad and touch; walk 24 → sprint 40 at Foraging 0, costs stamina, tuned in `Config.luau`) · Left Alt toggles camera lock (Roblox's Shift Lock, moved off Shift). You spawn with the sword sheathed, and your first attack draws it. Gamepad and phone buttons work too.
 
 **Studio chat commands** (only work in Studio):
 
@@ -85,6 +85,8 @@ In game, the weapon is a model named `Weapon` inside the character. It has an in
 **Drawing the sword.** The sword starts in a sheath on the left hip. Drawing plays the animation in `src/shared/Combat/SwordDraw.luau` (made in Moon Animator 2, used as uploaded). At its `drawsword` marker the sword moves from the sheath into the hand. The server reads that animation at startup and places the sheath so the hilt sits exactly where the hand is at that marker, so re-uploading the animation to the same ID moves the sheath to match.
 
 **Swings and the Sword Throw.** The three swings and the throw are Moon Animator 2 animations, used as uploaded; their IDs are in `WarriorKit.luau` and `SwordThrow.luau`. Each swing deals damage at its `hit` keyframe, in a box 10 studs wide and 10 deep in front of you. In the throw, the sword is posed on a joint called `Sword`, so the weapon has a second invisible part with that name (joint `ThrowGrip`). Between the `SwordThrowStart` and `SwordThrowHandEnd` keyframes the weapon follows that part instead of the hand. The server reads the throw animation at startup, follows the same path, and hits anything whose hitbox comes within 2 studs of the blade, once per throw.
+
+**Running and sprinting.** Moving on the ground plays the running animation, and it blends into the sprinting animation as a sprint speeds up (both Moon Animator 2, used as uploaded). Their IDs and tuning are in `RUN_ANIMATIONS` in `Config.luau`: each plays at its normal speed at walk 24 and sprint 40, and a bit faster or slower when you're faster or slower (Foraging, swing slows), between 0.5x and 1.5x. Jumping, falling, climbing, swimming and standing still use Roblox's own animations. The sprint doesn't key the forearms, shins or feet, so the code makes Roblox's walk and run play the running animation underneath, which keeps those almost straight, as in Moon Animator.
 
 ## Checks
 
