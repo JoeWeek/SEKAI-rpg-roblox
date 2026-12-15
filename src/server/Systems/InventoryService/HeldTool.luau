@@ -75,6 +75,9 @@ function HeldTool.attach(character: Model, def: ItemTypes.ItemDef): boolean
 	joint.C0 = Weapons.HOLD
 	joint.C1 = GRIP_FROM_CENTRE
 	joint.Parent = handle
+	-- Start the model where the joint will hold it, so nothing jumps.
+	local target = hand.CFrame * Weapons.HOLD * GRIP_FROM_CENTRE:Inverse()
+	model:PivotTo(target * handle.CFrame:ToObjectSpace(model:GetPivot()))
 	model.Parent = character
 	return true
 end

@@ -528,6 +528,19 @@ Widgets.HUD_DESIGN_HEIGHT = 900
 Widgets.HUD_MIN_SCALE = 0.6
 
 -- Short "pop" on press.
+-- Grows `gui` a little with a springy bounce while the mouse is over it,
+-- and eases it back after.
+function Widgets.hoverBounce(gui: GuiObject, grow: number?)
+	local scale = make("UIScale", { Name = "HoverScale", Parent = gui })
+	local bigger = grow or 1.08
+	gui.MouseEnter:Connect(function()
+		TweenService:Create(scale, Theme.POP, { Scale = bigger }):Play()
+	end)
+	gui.MouseLeave:Connect(function()
+		TweenService:Create(scale, Theme.SMOOTH, { Scale = 1 }):Play()
+	end)
+end
+
 function Widgets.pop(gui: GuiObject)
 	local scale = gui:FindFirstChild("PopScale")
 	if scale == nil then
