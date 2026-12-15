@@ -108,11 +108,15 @@ local VITALS = {
 }
 table.freeze(VITALS)
 
--- Joseph's running and sprinting animations (Moon Animator 2), played while
--- you move on the ground (see Client/Movement/RunAnimations).
-local RUN_ANIMATIONS = {
+-- Joseph's running, sprinting and sword idle animations (Moon Animator 2),
+-- played on your own character (see Client/Movement/Locomotion).
+local LOCOMOTION_ANIMATIONS = {
 	RUN_ID = "rbxassetid://73216431558542",
 	SPRINT_ID = "rbxassetid://106260198067641",
+	-- Pose held while you stand still with the sword drawn. Export it with
+	-- Looped on: Roblox doesn't send a Looped change made in code to other
+	-- players, so a one-shot pose would snap back to Roblox's idle for them.
+	SWORD_IDLE_ID = "rbxassetid://118039052263965",
 	-- The walk speed each one plays at its normal speed at: SEKAI's walk and
 	-- sprint at Foraging 0. Faster or slower than that (Foraging, a swing's
 	-- slow, a half-tilted thumbstick) it plays faster or slower to match,
@@ -125,11 +129,11 @@ local RUN_ANIMATIONS = {
 	-- the legs line up while one blends into the other. Both lift the left
 	-- knee highest there: the run at the start, the sprint halfway through.
 	SPRINT_PHASE_OFFSET = 0.5,
-	-- Seconds to blend in when you start moving, and out when you stop or
-	-- leave the ground.
+	-- Seconds to blend between standing, moving and the air: the run in
+	-- and out, and the sword idle pose in and out.
 	FADE_TIME = 0.15,
 }
-table.freeze(RUN_ANIMATIONS)
+table.freeze(LOCOMOTION_ANIMATIONS)
 
 -- Character level each region opens at. Region 1 is the starting village.
 local REGION_LEVELS: { number } = { 0, 15, 30, 45, 60, 75 }
@@ -178,9 +182,9 @@ local Config = {
 	SPRINT_SPEED_MULTIPLIER = 2.5 / 1.5,
 	SPRINT_FOV_BOOST = 10, -- the camera widens by this many degrees (70 -> 80)
 	SPRINT_RAMP_TIME = 0.5, -- seconds to speed up to a sprint, and to slow back down
-	-- Running and sprinting animations. The run blends into the sprint over
-	-- SPRINT_RAMP_TIME as you speed up, and back as you slow down.
-	RUN_ANIMATIONS = RUN_ANIMATIONS,
+	-- Running, sprinting and sword idle animations. The run blends into the
+	-- sprint over SPRINT_RAMP_TIME as you speed up, and back as you slow down.
+	LOCOMOTION_ANIMATIONS = LOCOMOTION_ANIMATIONS,
 
 	-- Stamina and mana (VitalsService). Both refill on their own. Stamina
 	-- pays for sprinting and dodging; nothing spends mana yet.

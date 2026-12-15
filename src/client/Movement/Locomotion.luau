@@ -1,6 +1,6 @@
 --!strict
--- RunAnimations: Joseph's running and sprinting animations (made in Moon
--- Animator 2, used as uploaded) on your own character.
+-- Locomotion: Joseph's running, sprinting and sword idle animations (made
+-- in Moon Animator 2, used as uploaded) on your own character.
 --
 -- While you move on the ground the running animation plays, and it blends
 -- into the sprinting one as a sprint speeds up (and back as it slows down);
@@ -11,7 +11,12 @@
 --
 -- Each plays at its normal speed at the walk speed it was made for, and
 -- faster or slower to match how fast you're really going, within the
--- limits in Config.RUN_ANIMATIONS.
+-- limits in Config.LOCOMOTION_ANIMATIONS.
+--
+-- Standing still on the ground with the sword drawn holds the sword idle
+-- pose (Idle priority: over Roblox's idle, under the run and the swings).
+-- It blends with the run as you start and stop, and fades out when you
+-- jump, fall, climb, swim, sit or put the sword away.
 --
 -- The sprint doesn't key the forearms, shins or feet, so those follow
 -- whatever plays underneath: the Animate script Roblox puts in every
@@ -27,8 +32,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+script.Parent.Parent:WaitForChild("Combat"):WaitForChild("SwordSheath")
+local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 
-local SETTINGS = Config.RUN_ANIMATIONS
+local SETTINGS = Config.LOCOMOTION_ANIMATIONS
 local MIN_SPEED = 0.75 -- studs per second; slower counts as standing (as in Roblox's Animate)
 local MIN_INPUT = 0.1 -- MoveDirection length that counts as trying to move
 -- Each weight or speed change is sent to the other players, so skip ones
@@ -55,6 +62,7 @@ end
 
 local runAnimation = newAnimation("SekaiRun", SETTINGS.RUN_ID)
 local sprintAnimation = newAnimation("SekaiSprint", SETTINGS.SPRINT_ID)
+local swordIdleAnimation = newAnimation("SekaiSwordIdle", SETTINGS.SWORD_IDLE_ID)
 
 type Layer = {
 	track: AnimationTrack,
@@ -65,19 +73,21 @@ type Layer = {
 type State = {
 	run: Layer?,
 	sprint: Layer?,
+	swordIdle: Layer?,
 	underlay: boolean, -- the Animate script plays the running animation
-	presence: number, -- 0..1: how much these show over Roblox's own animations
+	presence: number, -- 0..1: how much the run and sprint show over Roblox's own animations
+	stance: number, -- 0..1: same for the sword idle pose
 	speed: number, -- how fast you were last going while moving
 }
 
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
 
-local RunAnimations = {}
+local Locomotion = {}
 
 local function stateFor(character: Model): State
 	local state = states[character]
 	if state == nil then
-		state = { underlay = false, presence = 0, speed = SETTINGS.RUN_SPEED }
+		state = { underlay = false, presence = 0, stance = 0, speed = SETTINGS.RUN_SPEED }
 		states[character] = state
 	end
 	return state
@@ -125,10 +135,14 @@ local function swapUnderlay(character: Model): boolean
 	return true
 end
 
-local function load(animator: Animator, animation: Animation): Layer
+local function load(
+	animator: Animator,
+	animation: Animation,
+	priority: Enum.AnimationPriority
+): Layer
 	local track = animator:LoadAnimation(animation)
-	track.Priority = Enum.AnimationPriority.Movement
-	track.Looped = true
+	track.Priority = priority
+	track.Looped = true -- on your screen; others go by the uploaded animation
 	return { track = track, weight = 0, rate = 1 }
 end
 
@@ -175,7 +189,7 @@ end
 
 -- Called every frame. `sprint` is how far into a sprint you are, 0 (walking)
 -- to 1 (full sprint).
-function RunAnimations.update(dt: number, sprint: number)
+function Locomotion.update(dt: number, sprint: number)
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local root = if humanoid then humanoid.RootPart else nil
@@ -187,32 +201,35 @@ function RunAnimations.update(dt: number, sprint: number)
 	if not state.underlay then
 		state.underlay = swapUnderlay(character)
 	end
-	local run, sprintLayer = state.run, state.sprint
-	if run == nil or sprintLayer == nil then
+	local run, sprintLayer, swordIdle = state.run, state.sprint, state.swordIdle
+	if run == nil or sprintLayer == nil or swordIdle == nil then
 		local animator = humanoid:FindFirstChildOfClass("Animator")
 		if animator == nil then
 			return
 		end
-		run = load(animator, runAnimation)
-		sprintLayer = load(animator, sprintAnimation)
+		run = load(animator, runAnimation, Enum.AnimationPriority.Movement)
+		sprintLayer = load(animator, sprintAnimation, Enum.AnimationPriority.Movement)
+		swordIdle = load(animator, swordIdleAnimation, Enum.AnimationPriority.Idle)
 		state.run = run
 		state.sprint = sprintLayer
+		state.swordIdle = swordIdle
 	end
-	assert(run and sprintLayer, "run animations failed to load")
+	assert(run and sprintLayer and swordIdle, "locomotion animations failed to load")
 
 	-- Your real speed over the ground, but no more than you can walk (so a
 	-- dodge's dash doesn't speed the legs up).
 	local velocity = root.AssemblyLinearVelocity
 	local speed = math.min(Vector3.new(velocity.X, 0, velocity.Z).Magnitude, humanoid.WalkSpeed)
-	local moving = humanoid.Health > 0
-		and GROUNDED[humanoid:GetState()] == true
-		and humanoid.MoveDirection.Magnitude > MIN_INPUT
-		and speed > MIN_SPEED
+	local onGround = humanoid.Health > 0 and GROUNDED[humanoid:GetState()] == true
+	local moving = onGround and humanoid.MoveDirection.Magnitude > MIN_INPUT and speed > MIN_SPEED
+	local holdingStill = onGround and not moving and SwordSheath.isDrawn(character)
 	if moving then
 		state.speed = speed -- fading out keeps the last pace
 	end
 	local step = dt / math.max(SETTINGS.FADE_TIME, 0.01)
 	state.presence = math.clamp(state.presence + (if moving then step else -step), 0, 1)
+	state.stance = math.clamp(state.stance + (if holdingStill then step else -step), 0, 1)
+	drive(swordIdle, state.stance, 1, 0)
 
 	local runRate =
 		math.clamp(state.speed / SETTINGS.RUN_SPEED, SETTINGS.MIN_RATE, SETTINGS.MAX_RATE)
@@ -238,4 +255,4 @@ function RunAnimations.update(dt: number, sprint: number)
 	)
 end
 
-return RunAnimations
+return Locomotion
