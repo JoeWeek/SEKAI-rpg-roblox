@@ -14,6 +14,12 @@
 -- you're still holding Shift; a swing's slow applies on top of it. Jumping
 -- and dodging still cancel swings and aiming exactly as before.
 --
+-- Sprinting costs stamina (the server's VitalsService drains it while you
+-- move and publishes the Stamina attribute). This tells the server when a
+-- sprint starts and stops. Run dry and the sprint ends (a switched-on one
+-- too); it can't start again until stamina is back up to
+-- Config.VITALS.SPRINT_RESTART_STAMINA, and trying flashes the stamina bar.
+--
 -- Also re-applies MoveSpeed every frame, so the server's own WalkSpeed
 -- writes (stat changes, respawns) can't undo a sprint or a combat lock.
 
@@ -24,8 +30,14 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
+local uiFolder = script.Parent.Parent:WaitForChild("UI")
+uiFolder:WaitForChild("HudEvents")
+uiFolder:WaitForChild("Theme")
+local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 local MOVING = 0.1 -- MoveDirection length that counts as moving
 local TOGGLE_STOP_GRACE = 0.25 -- seconds standing still before a switched-on sprint ends
@@ -40,9 +52,27 @@ local toggleMoved = false -- you've moved since switching it on
 local stillFor = 0
 local ramp = 0 -- 0 walking .. 1 full sprint (before easing)
 local restFov: number? = nil -- the camera's field of view before sprinting
+local exhausted = false -- ran out of stamina; waiting for it to refill a bit
+local wanted = false -- last frame you were trying to sprint
+local sprintSent = false -- what the server was last told
+local sprintRemote: RemoteEvent
 
 local function typing(): boolean
 	return UserInputService:GetFocusedTextBox() ~= nil
+end
+
+local function stamina(): number
+	local value = player:GetAttribute("Stamina")
+	return if typeof(value) == "number" then value else Config.VITALS.MAX_STAMINA
+end
+
+local function updateExhausted()
+	local value = stamina()
+	if value <= 0 then
+		exhausted = true
+	elseif value >= Config.VITALS.SPRINT_RESTART_STAMINA then
+		exhausted = false
+	end
 end
 
 local function bind(action: InputAction, name: string, key: Enum.KeyCode)
@@ -62,12 +92,12 @@ local function buildTouchButton(): TextButton
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.Position = UDim2.new(1, -150, 1, -240)
 	button.Size = UDim2.fromOffset(62, 62)
-	button.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
-	button.BackgroundTransparency = 0.35
+	button.BackgroundColor3 = Theme.PANEL_BOTTOM
+	button.BackgroundTransparency = 0.25
 	button.Text = "Run"
 	button.TextSize = 16
-	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
-	button.TextColor3 = Color3.fromRGB(235, 237, 245)
+	button.FontFace = Theme.FONT_BOLD
+	button.TextColor3 = Theme.TEXT
 	button.AutoButtonColor = false
 	button.Parent = gui
 	local corner = Instance.new("UICorner")
@@ -75,14 +105,16 @@ local function buildTouchButton(): TextButton
 	corner.Parent = button
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = Color3.fromRGB(70, 74, 95)
+	stroke.Color = Theme.SILVER
+	stroke.Transparency = 0.5
 	stroke.Thickness = 1.5
 	stroke.Parent = button
 
-	-- Gold ring while sprinting.
+	-- Accent ring while sprinting.
 	RunService.Heartbeat:Connect(function()
 		local on = toggled or ramp > 0
-		stroke.Color = if on then Color3.fromRGB(255, 200, 80) else Color3.fromRGB(70, 74, 95)
+		stroke.Color = if on then Theme.ACCENT else Theme.SILVER
+		stroke.Transparency = if on then 0 else 0.5
 	end)
 
 	local function updateVisible()
@@ -121,6 +153,10 @@ local function buildInputs()
 
 	toggle.Pressed:Connect(function()
 		if typing() then
+			return
+		end
+		if not toggled and exhausted then
+			HudEvents.notEnough:fire("Stamina")
 			return
 		end
 		toggled = not toggled
@@ -168,7 +204,20 @@ local function onHeartbeat(dt: number)
 	end
 
 	local held = holdAction:GetState() == true and not typing()
-	local sprinting = (held or toggled) and moving and not MoveSpeed.isRooted()
+	local wants = (held or toggled) and moving and not MoveSpeed.isRooted()
+	local wasExhausted = exhausted
+	updateExhausted()
+	if wants and exhausted and (not wanted or not wasExhausted) then
+		-- Ran dry mid-sprint, or tried to sprint with too little stamina.
+		toggled = false
+		HudEvents.notEnough:fire("Stamina")
+	end
+	wanted = wants
+	local sprinting = wants and not exhausted
+	if sprinting ~= sprintSent then
+		sprintSent = sprinting
+		sprintRemote:FireServer(sprinting)
+	end
 
 	local step = dt / math.max(Config.SPRINT_RAMP_TIME, 0.01)
 	ramp = math.clamp(ramp + (if sprinting then step else -step), 0, 1)
@@ -180,6 +229,7 @@ local function onHeartbeat(dt: number)
 end
 
 function MovementController.start()
+	sprintRemote = Remotes.get("SprintState")
 	buildInputs()
 	RunService.Heartbeat:Connect(onHeartbeat)
 	player.CharacterAdded:Connect(function()

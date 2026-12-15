@@ -34,9 +34,10 @@ table.freeze(CLASSES)
 -- where stat% starts at 100 and every % bonus (skills, gear, buffs) is
 -- added to it. Damage's flat value comes from the weapon held (this one is
 -- only used with no weapon); Health also gets CHAR_HP_PER_LEVEL per
--- character level.
+-- character level. Speed is the walk speed (Roblox's default is 16; SEKAI
+-- walks 1.5x faster).
 local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
-	Warrior = { Damage = 10, Health = 100, Defense = 0, Speed = 16, Intelligence = 0 },
+	Warrior = { Damage = 10, Health = 100, Defense = 0, Speed = 24, Intelligence = 0 },
 }
 table.freeze(CLASS_BASE_STATS)
 
@@ -46,7 +47,7 @@ local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
 	Damage = 2.5, -- from Combat
 	Health = 2.5, -- from Farming
 	Defense = 2.5, -- from Mining; each Defense point cuts damage taken (see CombatMath)
-	Speed = 2.5, -- from Foraging; WalkSpeed, so Foraging 100 = 16 * 3.5 = 56
+	Speed = 2.5, -- from Foraging; WalkSpeed, so Foraging 100 = 24 * 3.5 = 84
 	Intelligence = 2.5, -- from Artisanry (provisional, no effect yet)
 }
 table.freeze(STAT_PERCENT_PER_SKILL_LEVEL)
@@ -92,6 +93,21 @@ local UNLOCK_LEVELS: { [Types.Feature]: number } = {
 }
 table.freeze(UNLOCK_LEVELS)
 
+-- Stamina and mana. Max values are flat for now (gear or levels may raise
+-- them later).
+local VITALS = {
+	MAX_STAMINA = 100,
+	STAMINA_REGEN = 25, -- per second, once STAMINA_REGEN_DELAY has passed
+	STAMINA_REGEN_DELAY = 0.8, -- seconds after spending any stamina
+	SPRINT_STAMINA_PER_SECOND = 12, -- a full bar lasts about 8 seconds
+	-- Run dry and you can't sprint again until stamina is back up to this.
+	SPRINT_RESTART_STAMINA = 20,
+	DODGE_STAMINA_COST = 25,
+	MAX_MANA = 100,
+	MANA_REGEN = 4, -- per second
+}
+table.freeze(VITALS)
+
 -- Character level each region opens at. Region 1 is the starting village.
 local REGION_LEVELS: { number } = { 0, 15, 30, 45, 60, 75 }
 table.freeze(REGION_LEVELS)
@@ -133,10 +149,16 @@ local Config = {
 	REGION_LEVELS = REGION_LEVELS,
 
 	-- Sprint (Left Shift). Multiplies the Speed stat's walk speed, so it
-	-- grows with Foraging: 16 -> 20 at Foraging 0, 56 -> 70 at Foraging 100.
-	SPRINT_SPEED_MULTIPLIER = 1.25,
+	-- grows with Foraging. Sprint = 2.5x Roblox's default walk (16), which
+	-- is 2.5 / 1.5 of SEKAI's walk: 24 -> 40 at Foraging 0, 84 -> 140 at
+	-- Foraging 100. Sprinting costs stamina (see VITALS).
+	SPRINT_SPEED_MULTIPLIER = 2.5 / 1.5,
 	SPRINT_FOV_BOOST = 10, -- the camera widens by this many degrees (70 -> 80)
 	SPRINT_RAMP_TIME = 0.5, -- seconds to speed up to a sprint, and to slow back down
+
+	-- Stamina and mana (VitalsService). Both refill on their own. Stamina
+	-- pays for sprinting and dodging; nothing spends mana yet.
+	VITALS = VITALS,
 
 	-- true: spawn practice enemies in front of the spawn point every
 	-- playtest (see TestArena). Off so the world stays clear for building;

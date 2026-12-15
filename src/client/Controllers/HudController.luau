@@ -1,76 +1,97 @@
 --!strict
--- HudController: the character panel (character level and XP bar, class
--- AP, skill levels and XP bars, stats) and the XP and level-up popups.
--- Display only: it reads what the server publishes (Player attributes
--- CharXp, CharLevel, ClassAP, Xp_*, Stat_*, CharacterName/Class, and the
--- XpGained and CharXpGained remotes) and never changes game state.
+-- HudController: the in-game HUD along the bottom of the screen, plus XP
+-- popups and level-up banners.
 --
--- Click/tap the panel header to collapse it.
+--   * Health, mana and stamina bars (health from your Humanoid; mana and
+--     stamina from the Mana/MaxMana and Stamina/MaxStamina attributes that
+--     VitalsService publishes). A bar flashes when something needs more
+--     than you have.
+--   * The hotbar: slot 1 is always your primary weapon; the other slots
+--     (keys 2-9 and 0) show only once you bind an item to them in the
+--     Inventory (UI/Hotbar), so empty slots don't take room. Hovering a
+--     slot names the item above it. Pressing slot 1's key (or clicking it)
+--     draws or sheathes the weapon.
+--   * A small character XP bar with your level, above the health bar. It
+--     only shows for a few seconds after your XP changes.
+--
+-- Skill levels and stats are in the Profile window, the Warrior's moves in
+-- the Skills window (MenuController). The skill keys are CombatController's
+-- list in the bottom right.
+--
+-- Display only: reads what the server publishes and never changes game
+-- state.
 
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
+local uiFolder = script.Parent.Parent:WaitForChild("UI")
+for _, name in { "Theme", "Widgets", "HudEvents", "Hotbar", "Settings", "UiSounds", "ItemIcon" } do
+	uiFolder:WaitForChild(name)
+end
+local Hotbar = require(script.Parent.Parent.UI.Hotbar)
+local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local ItemIcon = require(script.Parent.Parent.UI.ItemIcon)
+local Settings = require(script.Parent.Parent.UI.Settings)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local UiSounds = require(script.Parent.Parent.UI.UiSounds)
+local Widgets = require(script.Parent.Parent.UI.Widgets)
 
 type SkillName = Types.SkillName
 type StatName = Types.StatName
 
-type SkillRow = {
-	level: TextLabel,
-	xp: TextLabel,
-	fill: Frame,
-	lastLevel: number,
+type HotbarItem = {
+	name: string,
+	rarity: string,
+	weapon: boolean,
+	count: number?,
 }
 
-local SKILL_COLORS: { [SkillName]: Color3 } = {
-	Combat = Color3.fromRGB(229, 83, 75),
-	Farming = Color3.fromRGB(87, 171, 90),
-	Mining = Color3.fromRGB(108, 182, 255),
-	Foraging = Color3.fromRGB(218, 170, 63),
-	Artisanry = Color3.fromRGB(176, 131, 240),
+type SlotView = {
+	button: TextButton,
+	stroke: UIStroke,
+	glow: Frame?,
 }
 
-local STAT_SHORT: { [StatName]: string } = {
-	Damage = "DMG",
-	Health = "HP",
-	Defense = "DEF",
-	Speed = "SPD",
-	Intelligence = "INT",
-}
-
-local PANEL_BG = Color3.fromRGB(18, 20, 28)
-local TEXT = Color3.fromRGB(235, 237, 245)
-local MUTED = Color3.fromRGB(150, 156, 175)
-local GOLD = Color3.fromRGB(255, 209, 102)
-local FONT = Font.fromEnum(Enum.Font.GothamMedium)
-local FONT_BOLD = Font.fromEnum(Enum.Font.GothamBold)
+local SLOT_SIZE = 54
+local SLOT_GAP = 6
+local BAR_WIDTH = 470
+local HOTBAR_HEIGHT = SLOT_SIZE + 20
+local XP_SHOW_TIME = 4 -- seconds the XP bar stays up after a change
 
 local player = Players.LocalPlayer
 
 local HudController = {}
 
 local screenGui: ScreenGui
-local panel: Frame
-local body: Frame
-local headerName: TextLabel
-local headerLevel: TextLabel
-local charXpLabel: TextLabel
-local apLabel: TextLabel
-local charFill: Frame
-local lastCharLevel = 0
-local statsLabel: TextLabel
+local bottom: Frame
+local healthBar: Widgets.Bar
+local manaBar: Widgets.Bar
+local staminaBar: Widgets.Bar
+local xpBar: Widgets.Bar
+local xpRow: CanvasGroup
+local xpToken = 0
+local lastCharXp: number? = nil
+local levelLabel: TextLabel
+local xpLabel: TextLabel
+local hotbarBox: Frame
+local hotbarContent: Frame
 local popupList: Frame
-local rows: { [SkillName]: SkillRow } = {}
-local collapsed = false
+local slotViews: { [number]: SlotView } = {}
+local slotItems: { [number]: HotbarItem } = {}
+local lastCharLevel = -1
 local refreshQueued = false
+local hotbarQueued = false
+local characterConnections: { RBXScriptConnection } = {}
 
 local function formatNumber(value: number): string
 	local text = tostring(math.floor(value))
@@ -85,281 +106,382 @@ local function formatStat(value: number): string
 	return string.format("%.1f", value)
 end
 
-local function corner(parent: GuiObject, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-end
-
-local function label(
-	parent: Instance,
-	text: string,
-	size: number,
-	color: Color3,
-	font: Font?
-): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextSize = size
-	l.TextColor3 = color
-	l.FontFace = font or FONT
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.Parent = parent
-	return l
-end
-
-local function getNumber(name: string): number
+local function getNumber(name: string, default: number?): number
 	local value = player:GetAttribute(name)
-	return if typeof(value) == "number" then value else 0
+	return if typeof(value) == "number" then value else default or 0
 end
 
-local function buildSkillRow(skill: SkillName, order: number): SkillRow
-	local row = Instance.new("Frame")
-	row.Name = skill
-	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 30)
-	row.LayoutOrder = order
-	row.Parent = body
-
-	local name = label(row, skill, 14, TEXT)
-	name.Size = UDim2.new(0.5, 0, 0, 16)
-
-	local level = label(row, "Lv 0", 14, SKILL_COLORS[skill], FONT_BOLD)
-	level.Size = UDim2.new(0.5, 0, 0, 16)
-	level.Position = UDim2.fromScale(0.5, 0)
-	level.TextXAlignment = Enum.TextXAlignment.Right
-
-	-- XP numbers sit right-aligned, just left of the level.
-	local xp = label(row, "", 11, MUTED)
-	xp.Size = UDim2.new(1, -52, 0, 16)
-	xp.TextXAlignment = Enum.TextXAlignment.Right
-
-	local bar = Instance.new("Frame")
-	bar.Name = "Bar"
-	bar.BackgroundColor3 = Color3.fromRGB(45, 48, 62)
-	bar.BorderSizePixel = 0
-	bar.Position = UDim2.fromOffset(0, 20)
-	bar.Size = UDim2.new(1, 0, 0, 6)
-	bar.Parent = row
-	corner(bar, 3)
-
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BackgroundColor3 = SKILL_COLORS[skill]
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.Parent = bar
-	corner(fill, 3)
-
-	return { level = level, xp = xp, fill = fill, lastLevel = 0 }
+local function weaponDrawn(): boolean
+	local character = player.Character
+	return character ~= nil and character:GetAttribute("WeaponDrawn") == true
 end
 
-local function setCollapsed(value: boolean)
-	collapsed = value
-	body.Visible = not value
-	statsLabel.Visible = not value
-end
+-- Vitals ---------------------------------------------------------------------
 
-local function buildPanel()
-	screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "SekaiHud"
-	screenGui.ResetOnSpawn = false
-	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	screenGui.Enabled = false
-
-	panel = Instance.new("Frame")
-	panel.Name = "SkillsPanel"
-	panel.AnchorPoint = Vector2.new(0, 0.5)
-	panel.Position = UDim2.new(0, 12, 0.5, 0)
-	panel.Size = UDim2.fromOffset(260, 0)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
-	panel.BackgroundColor3 = PANEL_BG
-	panel.BackgroundTransparency = 0.15
-	panel.Parent = screenGui
-	corner(panel, 10)
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.fromRGB(70, 74, 95)
-	stroke.Transparency = 0.4
-	stroke.Parent = panel
-
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 10)
-	padding.PaddingBottom = UDim.new(0, 10)
-	padding.PaddingLeft = UDim.new(0, 12)
-	padding.PaddingRight = UDim.new(0, 12)
-	padding.Parent = panel
-
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 8)
-	layout.Parent = panel
-
-	-- Scale the whole panel down on small screens.
-	local scale = Instance.new("UIScale")
-	scale.Parent = panel
-	local function rescale()
-		local camera = Workspace.CurrentCamera
-		local height = if camera then camera.ViewportSize.Y else 900
-		scale.Scale = math.clamp(height / 900, 0.65, 1)
+local function refreshHealth()
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil then
+		return
 	end
-	rescale()
-	if Workspace.CurrentCamera then
-		Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	local max = math.max(humanoid.MaxHealth, 1)
+	local health = math.max(humanoid.Health, 0)
+	healthBar.set(
+		health / max,
+		`{formatNumber(math.ceil(health))} / {formatNumber(math.floor(max + 0.5))}`
+	)
+end
+
+local function refreshVitals()
+	manaBar.set(getNumber("Mana") / math.max(getNumber("MaxMana", 1), 1))
+	staminaBar.set(getNumber("Stamina") / math.max(getNumber("MaxStamina", 1), 1))
+end
+
+-- Hotbar ---------------------------------------------------------------------
+
+-- Slot 1 (the weapon) and every bound slot, by slot number.
+local function currentItems(): { [number]: HotbarItem }
+	local list: { [number]: HotbarItem } = {}
+	local weaponId = player:GetAttribute("Weapon")
+	local weapon = if typeof(weaponId) == "string" then Weapons.get(weaponId) else nil
+	if weapon then
+		list[1] = { name = weapon.displayName, rarity = "Common", weapon = true }
+	end
+	for slot = 2, Hotbar.SLOTS do
+		local item = Hotbar.get(slot)
+		if item then
+			list[slot] =
+				{ name = item.name, rarity = item.rarity, weapon = false, count = item.count }
+		end
+	end
+	return list
+end
+
+local function setHover(view: SlotView, item: HotbarItem, on: boolean)
+	local plate = view.button:FindFirstChild("NamePlate")
+	if plate and plate:IsA("Frame") then
+		plate.Visible = on
+	end
+	view.button.BackgroundColor3 = if on then Theme.SLOT_HOVER else Theme.SLOT
+	local drawn = item.weapon and weaponDrawn()
+	view.stroke.Color = if on or drawn then Theme.ACCENT else Theme.SILVER
+	view.stroke.Transparency = if on or drawn then 0 elseif item.weapon then 0.4 else 0.7
+end
+
+local function refreshDrawn()
+	local view = slotViews[1]
+	local item = slotItems[1]
+	if view and item and item.weapon then
+		local drawn = weaponDrawn()
+		if view.glow then
+			view.glow.Visible = drawn
+		end
+		setHover(view, item, false)
+	end
+end
+
+local function drawWeaponIcon(view: SlotView)
+	local viewport = view.button:FindFirstChild("Icon")
+	local character = player.Character
+	local model = if character then character:FindFirstChild("Weapon") else nil
+	if viewport and viewport:IsA("ViewportFrame") and model and model:IsA("Model") then
+		local fallback = view.button:FindFirstChild("Fallback")
+		local ok = ItemIcon.weapon(viewport, model)
+		if fallback and fallback:IsA("TextLabel") then
+			fallback.Visible = not ok
+		end
+	end
+end
+
+local function buildSlot(index: number, item: HotbarItem): SlotView
+	local button, stroke = Widgets.slot(hotbarContent, `Slot{index}`, SLOT_SIZE)
+	button.LayoutOrder = index * 2
+	local color = Theme.RARITY_COLORS[item.rarity] or Theme.TEXT
+
+	local glow: Frame? = nil
+	if item.weapon then
+		-- Accent glow along the bottom while the weapon is drawn.
+		local g = Widgets.make("Frame", {
+			Name = "Glow",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.fromScale(1, 0.5),
+			BackgroundColor3 = Theme.ACCENT,
+			BorderSizePixel = 0,
+			Visible = false,
+			Parent = button,
+		})
+		Widgets.corner(g, Theme.SLOT_RADIUS)
+		Widgets.make("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new(1, 0.45),
+			Parent = g,
+		})
+		glow = g
+		Widgets.make("ViewportFrame", {
+			Name = "Icon",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(170, 160, 150),
+			LightColor = Color3.fromRGB(255, 244, 228),
+			Parent = button,
+		})
+		local fallback =
+			Widgets.label(button, item.name:sub(1, 1):upper(), 22, color, Theme.FONT_TITLE)
+		fallback.Name = "Fallback"
+		fallback.Size = UDim2.fromScale(1, 1)
+		fallback.TextXAlignment = Enum.TextXAlignment.Center
+	else
+		-- No item art yet: a rarity-coloured gem stands in.
+		local gem = Widgets.diamond(button, 18, color, Theme.SILVER)
+		gem.AnchorPoint = Vector2.new(0.5, 0.5)
+		gem.Position = UDim2.fromScale(0.5, 0.5)
+		gem.BackgroundTransparency = 0.15
 	end
 
-	-- Header (click to collapse).
-	local header = Instance.new("TextButton")
-	header.Name = "Header"
-	header.Text = ""
-	header.AutoButtonColor = false
-	header.BackgroundTransparency = 1
-	header.Size = UDim2.new(1, 0, 0, 20)
-	header.LayoutOrder = 1
-	header.Parent = panel
-	header.Activated:Connect(function()
-		setCollapsed(not collapsed)
+	local key = Widgets.label(button, Hotbar.KEY_LABELS[index], 12, Theme.MUTED, Theme.FONT_BOLD)
+	key.Position = UDim2.fromOffset(5, 2)
+	key.Size = UDim2.fromOffset(16, 14)
+	key.ZIndex = 4
+	if item.count and item.count > 1 then
+		local count = Widgets.label(button, tostring(item.count), 12, Theme.TEXT, Theme.FONT_BOLD)
+		count.AnchorPoint = Vector2.new(1, 1)
+		count.Position = UDim2.new(1, -5, 1, -2)
+		count.Size = UDim2.fromOffset(30, 14)
+		count.TextXAlignment = Enum.TextXAlignment.Right
+		count.TextStrokeTransparency = 0.6
+		count.ZIndex = 4
+	end
+
+	local plate = Widgets.namePlate(button)
+	plate.set(item.name, color)
+
+	local view: SlotView = { button = button, stroke = stroke, glow = glow }
+	button.MouseEnter:Connect(function()
+		setHover(view, item, true)
+		UiSounds.play("Hover")
 	end)
+	button.MouseLeave:Connect(function()
+		setHover(view, item, false)
+	end)
+	button.Activated:Connect(function()
+		Widgets.pop(button)
+		HudEvents.hotbarUsed:fire(index)
+	end)
+	setHover(view, item, false)
+	return view
+end
 
-	headerName = label(header, "", 15, TEXT, FONT_BOLD)
-	headerName.Size = UDim2.fromScale(0.6, 1)
-	headerName.TextTruncate = Enum.TextTruncate.AtEnd
-
-	headerLevel = label(header, "", 15, GOLD, FONT_BOLD)
-	headerLevel.Size = UDim2.fromScale(0.4, 1)
-	headerLevel.Position = UDim2.fromScale(0.6, 0)
-	headerLevel.TextXAlignment = Enum.TextXAlignment.Right
-
-	-- Character XP bar, with unspent class AP on the right.
-	local charRow = Instance.new("Frame")
-	charRow.Name = "CharacterXp"
-	charRow.BackgroundTransparency = 1
-	charRow.Size = UDim2.new(1, 0, 0, 26)
-	charRow.LayoutOrder = 2
-	charRow.Parent = panel
-
-	charXpLabel = label(charRow, "", 11, MUTED)
-	charXpLabel.Size = UDim2.new(0.7, 0, 0, 14)
-
-	apLabel = label(charRow, "", 11, MUTED, FONT_BOLD)
-	apLabel.Size = UDim2.new(0.3, 0, 0, 14)
-	apLabel.Position = UDim2.fromScale(0.7, 0)
-	apLabel.TextXAlignment = Enum.TextXAlignment.Right
-
-	local charBar = Instance.new("Frame")
-	charBar.Name = "Bar"
-	charBar.BackgroundColor3 = Color3.fromRGB(45, 48, 62)
-	charBar.BorderSizePixel = 0
-	charBar.Position = UDim2.fromOffset(0, 17)
-	charBar.Size = UDim2.new(1, 0, 0, 8)
-	charBar.Parent = charRow
-	corner(charBar, 4)
-
-	charFill = Instance.new("Frame")
-	charFill.Name = "Fill"
-	charFill.BackgroundColor3 = GOLD
-	charFill.BorderSizePixel = 0
-	charFill.Size = UDim2.fromScale(0, 1)
-	charFill.Parent = charBar
-	corner(charFill, 4)
-
-	body = Instance.new("Frame")
-	body.Name = "Skills"
-	body.BackgroundTransparency = 1
-	body.Size = UDim2.fromScale(1, 0)
-	body.AutomaticSize = Enum.AutomaticSize.Y
-	body.LayoutOrder = 3
-	body.Parent = panel
-
-	local bodyLayout = Instance.new("UIListLayout")
-	bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	bodyLayout.Padding = UDim.new(0, 4)
-	bodyLayout.Parent = body
-
-	for index, skill: SkillName in Config.SKILLS do
-		rows[skill] = buildSkillRow(skill, index)
+local function rebuildHotbar()
+	hotbarQueued = false
+	for _, view in slotViews do
+		view.button:Destroy()
 	end
+	for _, child in hotbarContent:GetChildren() do
+		if child.Name == "Divider" then
+			child:Destroy()
+		end
+	end
+	table.clear(slotViews)
+	slotItems = currentItems()
 
-	statsLabel = label(panel, "", 12, MUTED)
-	statsLabel.RichText = true
-	statsLabel.TextWrapped = true
-	statsLabel.Size = UDim2.fromScale(1, 0)
-	statsLabel.AutomaticSize = Enum.AutomaticSize.Y
-	statsLabel.LayoutOrder = 4
+	local count = 0
+	for slot = 1, Hotbar.SLOTS do
+		local item = slotItems[slot]
+		if item then
+			slotViews[slot] = buildSlot(slot, item)
+			count += 1
+		end
+	end
+	hotbarBox.Visible = count > 0
+	local hasExtras = count > (if slotItems[1] then 1 else 0)
+	if slotItems[1] and hasExtras then
+		-- A small stud sets the primary weapon apart from the rest.
+		local divider = Widgets.make("Frame", {
+			Name = "Divider",
+			Size = UDim2.fromOffset(8, SLOT_SIZE),
+			BackgroundTransparency = 1,
+			LayoutOrder = 3,
+			Parent = hotbarContent,
+		})
+		local d = Widgets.diamond(divider, 6, Theme.SILVER)
+		d.AnchorPoint = Vector2.new(0.5, 0.5)
+		d.Position = UDim2.fromScale(0.5, 0.5)
+	end
+	local width = 20 + count * SLOT_SIZE + math.max(count - 1, 0) * SLOT_GAP
+	if slotItems[1] and hasExtras then
+		width += 8 + SLOT_GAP
+	end
+	hotbarBox.Size = UDim2.fromOffset(width, HOTBAR_HEIGHT)
 
-	-- XP popups stack to the right of the panel.
-	popupList = Instance.new("Frame")
-	popupList.Name = "XpPopups"
-	popupList.BackgroundTransparency = 1
-	popupList.AnchorPoint = Vector2.new(0, 0.5)
-	popupList.Position = UDim2.new(0, 284, 0.5, 0)
-	popupList.Size = UDim2.fromOffset(220, 200)
-	popupList.Parent = screenGui
+	local weaponView = slotViews[1]
+	if weaponView then
+		drawWeaponIcon(weaponView)
+	end
+	refreshDrawn()
+end
 
-	local popupLayout = Instance.new("UIListLayout")
-	popupLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	popupLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-	popupLayout.Padding = UDim.new(0, 2)
-	popupLayout.Parent = popupList
+local function queueHotbar()
+	if not hotbarQueued then
+		hotbarQueued = true
+		task.defer(rebuildHotbar)
+	end
+end
 
-	-- Phones: start collapsed so the panel doesn't cover the screen.
-	setCollapsed(UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+local function onHotbarKey(_: string, state: Enum.UserInputState, input: InputObject)
+	if state ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	local index = table.find(Hotbar.KEY_CODES, input.KeyCode)
+	if index == nil or slotItems[index] == nil or HudEvents.openWindow ~= nil then
+		return Enum.ContextActionResult.Pass
+	end
+	local view = slotViews[index]
+	if view then
+		Widgets.pop(view.button)
+	end
+	HudEvents.hotbarUsed:fire(index)
+	return Enum.ContextActionResult.Sink
+end
+
+-- Building -------------------------------------------------------------------
+
+local function buildHud()
+	screenGui = Widgets.make("ScreenGui", {
+		Name = "SekaiHud",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Enabled = false,
+	})
+
+	bottom = Widgets.make("Frame", {
+		Name = "Bottom",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -14),
+		Size = UDim2.fromOffset(660, 150),
+		BackgroundTransparency = 1,
+		Parent = screenGui,
+	})
+	Widgets.autoScale(bottom, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
+
+	-- Bottom up: hotbar, then health with mana and stamina side by side
+	-- under it, then the XP bar.
+	local vitalsBottom = HOTBAR_HEIGHT + 10
+	local vitals = Widgets.make("Frame", {
+		Name = "Vitals",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -vitalsBottom),
+		Size = UDim2.fromOffset(BAR_WIDTH, 39),
+		BackgroundTransparency = 1,
+		Parent = bottom,
+	})
+	healthBar = Widgets.bar(vitals, "Health", Theme.HEALTH, 20, true, true)
+	local half = (BAR_WIDTH - 16) / 2
+	manaBar = Widgets.bar(vitals, "Mana", Theme.MANA, 12)
+	manaBar.frame.Size = UDim2.fromOffset(half, 12)
+	manaBar.frame.Position = UDim2.fromOffset(0, 27)
+	staminaBar = Widgets.bar(vitals, "Stamina", Theme.STAMINA, 12)
+	staminaBar.frame.Size = UDim2.fromOffset(half, 12)
+	staminaBar.frame.Position = UDim2.fromOffset(BAR_WIDTH - half, 27)
+
+	-- Hotbar.
+	hotbarBox, hotbarContent = Widgets.panel(bottom, "Hotbar", true)
+	hotbarBox.AnchorPoint = Vector2.new(0.5, 1)
+	hotbarBox.Position = UDim2.fromScale(0.5, 1)
+	Widgets.padding(hotbarContent, 10, 10)
+	Widgets.list(
+		hotbarContent,
+		Enum.FillDirection.Horizontal,
+		SLOT_GAP,
+		Enum.HorizontalAlignment.Left,
+		Enum.VerticalAlignment.Center
+	)
+
+	-- Character XP above the health bar: "LV 12  [=====-----]  2,140 /
+	-- 4,687 XP". A CanvasGroup, so the whole row fades in and out at once.
+	xpRow = Widgets.make("CanvasGroup", {
+		Name = "Xp",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -(vitalsBottom + 39 + 10)),
+		Size = UDim2.fromOffset(BAR_WIDTH, 16),
+		BackgroundTransparency = 1,
+		GroupTransparency = 1,
+		Visible = false,
+		Parent = bottom,
+	})
+	levelLabel = Widgets.label(xpRow, "LV 0", 13, Theme.TITLE, Theme.FONT_TITLE)
+	levelLabel.Size = UDim2.fromOffset(56, 16)
+	xpBar = Widgets.bar(xpRow, "Bar", Theme.XP, 8)
+	xpBar.frame.AnchorPoint = Vector2.new(0, 0.5)
+	xpBar.frame.Position = UDim2.new(0, 60, 0.5, 0)
+	xpBar.frame.Size = UDim2.new(1, -60 - 130, 0, 8)
+	xpLabel = Widgets.label(xpRow, "", 12, Theme.MUTED, Theme.FONT_BOLD)
+	xpLabel.AnchorPoint = Vector2.new(1, 0)
+	xpLabel.Position = UDim2.fromScale(1, 0)
+	xpLabel.Size = UDim2.fromOffset(120, 16)
+	xpLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+	-- XP popups stack on the right.
+	popupList = Widgets.make("Frame", {
+		Name = "XpPopups",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -24, 0.5, 0),
+		Size = UDim2.fromOffset(300, 220),
+		BackgroundTransparency = 1,
+		Parent = screenGui,
+	})
+	Widgets.list(
+		popupList,
+		Enum.FillDirection.Vertical,
+		2,
+		Enum.HorizontalAlignment.Right,
+		Enum.VerticalAlignment.Bottom
+	)
 
 	screenGui.Parent = player:WaitForChild("PlayerGui")
 end
 
+-- Refresh --------------------------------------------------------------------
+
+-- Shows the XP bar for XP_SHOW_TIME seconds (longer if XP keeps coming).
+local function showXpBar()
+	xpToken += 1
+	local token = xpToken
+	xpRow.Visible = true
+	TweenService:Create(xpRow, Theme.SMOOTH, { GroupTransparency = 0 }):Play()
+	task.delay(XP_SHOW_TIME, function()
+		if xpToken ~= token then
+			return
+		end
+		local fade = TweenService:Create(xpRow, TweenInfo.new(0.6), { GroupTransparency = 1 })
+		fade.Completed:Connect(function(state)
+			if state == Enum.PlaybackState.Completed and xpToken == token then
+				xpRow.Visible = false
+			end
+		end)
+		fade:Play()
+	end)
+end
+
 local function refresh()
 	refreshQueued = false
-	local name = player:GetAttribute("CharacterName")
-	local class = player:GetAttribute("CharacterClass")
-	headerName.Text = `{if typeof(name) == "string" then name else "..."} · {if typeof(class)
-			== "string"
-		then class
-		else ""}`
-	local charLevel, charInto, charNeeded = CharLevel.progress(getNumber("CharXp"))
-	headerLevel.Text = `Lv {charLevel}`
-	charXpLabel.Text = if charNeeded > 0
-		then `XP {formatNumber(charInto)} / {formatNumber(charNeeded)}`
-		else "XP MAX"
-	local ap = getNumber("ClassAP")
-	apLabel.Text = `AP {ap}`
-	apLabel.TextColor3 = if ap > 0 then GOLD else MUTED
-	local charTarget = UDim2.fromScale(if charNeeded > 0 then charInto / charNeeded else 1, 1)
-	if charLevel ~= lastCharLevel then
-		charFill.Size = charTarget
-		lastCharLevel = charLevel
-	else
-		TweenService
-			:Create(charFill, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Size = charTarget })
-			:Play()
+	local charXp = getNumber("CharXp")
+	-- Only a change shows the bar, not the first load.
+	if lastCharXp ~= nil and charXp ~= lastCharXp then
+		showXpBar()
 	end
-
-	for _, skill: SkillName in Config.SKILLS do
-		local row = rows[skill]
-		local level, into, needed = SkillMath.progress(getNumber(`Xp_{skill}`))
-		row.level.Text = `Lv {level}`
-		row.xp.Text = if needed > 0 then `{formatNumber(into)} / {formatNumber(needed)}` else "MAX"
-		local target = UDim2.fromScale(if needed > 0 then into / needed else 1, 1)
-		if level ~= row.lastLevel then
-			row.fill.Size = target -- bar wrapped around; don't animate backwards
-			row.lastLevel = level
-		else
-			TweenService
-				:Create(row.fill, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Size = target })
-				:Play()
-		end
+	if player:GetAttribute("DataLoaded") == true then
+		lastCharXp = charXp
 	end
-
-	local parts = {}
-	for _, stat: StatName in Config.STATS do
-		table.insert(
-			parts,
-			`<font color="#EBEDF5">{STAT_SHORT[stat]}</font> {formatStat(getNumber(`Stat_{stat}`))}`
-		)
-	end
-	statsLabel.Text = table.concat(parts, "   ")
-
+	local charLevel, charInto, charNeeded = CharLevel.progress(charXp)
+	levelLabel.Text = `LV {charLevel}`
+	xpLabel.Text = if charNeeded > 0
+		then `{formatNumber(charInto)} / {formatNumber(charNeeded)} XP`
+		else "MAX"
+	-- A level-up wraps the bar around; don't animate it backwards.
+	xpBar.set(if charNeeded > 0 then charInto / charNeeded else 1, nil, charLevel ~= lastCharLevel)
+	lastCharLevel = charLevel
+	refreshVitals()
 	screenGui.Enabled = player:GetAttribute("DataLoaded") == true
 end
 
@@ -370,12 +492,49 @@ local function queueRefresh()
 	end
 end
 
+local function watchCharacter(character: Model)
+	for _, connection in characterConnections do
+		connection:Disconnect()
+	end
+	table.clear(characterConnections)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		table.insert(characterConnections, humanoid.HealthChanged:Connect(refreshHealth))
+		table.insert(
+			characterConnections,
+			humanoid:GetPropertyChangedSignal("MaxHealth"):Connect(refreshHealth)
+		)
+		healthBar.set(1, nil, true)
+		refreshHealth()
+	end
+	table.insert(
+		characterConnections,
+		character:GetAttributeChangedSignal("WeaponDrawn"):Connect(refreshDrawn)
+	)
+	-- The weapon model gets (re)built after spawning: redraw its icon.
+	table.insert(
+		characterConnections,
+		character.ChildAdded:Connect(function(child)
+			if child.Name == "Weapon" then
+				queueHotbar()
+			end
+		end)
+	)
+	queueHotbar()
+end
+
+-- Popups and banners -----------------------------------------------------------
+
 local function showXpPopup(text: string, color: Color3)
-	local popup = label(popupList, text, 15, color, FONT_BOLD)
-	popup.Size = UDim2.new(1, 0, 0, 18)
-	popup.TextStrokeTransparency = 0.6
+	if not Settings.get().showXpPopups then
+		return
+	end
+	local popup = Widgets.label(popupList, text, 16, color, Theme.FONT_BOLD)
+	popup.Size = UDim2.new(1, 0, 0, 20)
+	popup.TextXAlignment = Enum.TextXAlignment.Right
+	popup.TextStrokeTransparency = 0.55
 	popup.LayoutOrder = os.clock() * 1000 // 1
-	task.delay(1.2, function()
+	task.delay(1.4, function()
 		local fade = TweenService:Create(
 			popup,
 			TweenInfo.new(0.5),
@@ -387,7 +546,7 @@ local function showXpPopup(text: string, color: Color3)
 	end)
 	-- Keep the stack short.
 	local popups = popupList:GetChildren()
-	if #popups > 7 then
+	if #popups > 8 then
 		for _, child in popups do
 			if child:IsA("TextLabel") then
 				child:Destroy()
@@ -400,35 +559,56 @@ end
 -- A big title with up to two lines under it, popping in at `height`
 -- (fraction of the screen) and fading out.
 local function showBanner(titleText: string, color: Color3, lines: { string }, height: number)
-	local banner = Instance.new("Frame")
-	banner.Name = "LevelUp"
-	banner.AnchorPoint = Vector2.new(0.5, 0.5)
-	banner.Position = UDim2.fromScale(0.5, height)
-	banner.Size = UDim2.fromOffset(420, 92)
-	banner.BackgroundTransparency = 1
-	banner.Parent = screenGui
+	local banner = Widgets.make("Frame", {
+		Name = "LevelUp",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, height),
+		Size = UDim2.fromOffset(520, 96),
+		BackgroundTransparency = 1,
+		Parent = screenGui,
+	})
 
-	local title = label(banner, titleText, 30, color, FONT_BOLD)
-	title.Size = UDim2.new(1, 0, 0, 36)
+	local title = Widgets.label(banner, titleText, 32, color, Theme.FONT_TITLE)
+	title.Size = UDim2.new(1, 0, 0, 40)
 	title.TextXAlignment = Enum.TextXAlignment.Center
-	title.TextStrokeTransparency = 0.4
+	title.TextStrokeTransparency = 0.35
+
+	-- ◆ ─── ◆ under the title.
+	local rule = Widgets.make("Frame", {
+		Name = "Rule",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 44),
+		Size = UDim2.fromOffset(220, 1),
+		BackgroundColor3 = Theme.SILVER,
+		BorderSizePixel = 0,
+		Parent = banner,
+	})
+	Widgets.make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Parent = rule,
+	})
+	local stud = Widgets.diamond(banner, 7, color)
+	stud.AnchorPoint = Vector2.new(0.5, 0.5)
+	stud.Position = UDim2.new(0.5, 0, 0, 44)
 
 	local subs = {}
 	for index, text in lines do
 		if index > 2 then
 			break
 		end
-		local sub = label(banner, text, 16, GOLD, FONT_BOLD)
+		local sub = Widgets.label(banner, text, 17, Theme.TITLE, Theme.FONT_BOLD)
 		sub.Size = UDim2.new(1, 0, 0, 20)
-		sub.Position = UDim2.fromOffset(0, 18 + 22 * index)
+		sub.Position = UDim2.fromOffset(0, 30 + 22 * index)
 		sub.TextXAlignment = Enum.TextXAlignment.Center
 		sub.TextStrokeTransparency = 0.6
 		table.insert(subs, sub)
 	end
 
-	local pop = Instance.new("UIScale")
-	pop.Scale = 0.4
-	pop.Parent = banner
+	local pop = Widgets.make("UIScale", { Scale = 0.4, Parent = banner })
 	TweenService:Create(
 		pop,
 		TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
@@ -440,6 +620,8 @@ local function showBanner(titleText: string, color: Color3, lines: { string }, h
 		local fade =
 			TweenService:Create(title, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
 		fade:Play()
+		TweenService:Create(rule, info, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(stud, info, { BackgroundTransparency = 1 }):Play()
 		for _, sub in subs do
 			TweenService:Create(sub, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
 				:Play()
@@ -454,7 +636,7 @@ local function showSkillLevelUp(skill: SkillName, newLevel: number, levelsGained
 	local gain = levelsGained * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
 	showBanner(
 		`{skill:upper()} LEVEL {newLevel}`,
-		SKILL_COLORS[skill],
+		Theme.SKILL_COLORS[skill],
 		{ `+{formatStat(gain)}% {stat}` },
 		0.24
 	)
@@ -482,7 +664,7 @@ local function showCharLevelUp(newLevel: number, oldLevel: number)
 	if #news > 0 then
 		table.insert(lines, table.concat(news, "  ·  "))
 	end
-	showBanner(`LEVEL {newLevel}`, GOLD, lines, 0.12)
+	showBanner(`LEVEL {newLevel}`, Theme.TITLE, lines, 0.12)
 end
 
 local function onXpGained(rawSkill: unknown, rawAmount: unknown, rawTotal: unknown)
@@ -497,7 +679,7 @@ local function onXpGained(rawSkill: unknown, rawAmount: unknown, rawTotal: unkno
 		return
 	end
 	local skill: SkillName = rawSkill :: any
-	showXpPopup(`+{formatNumber(rawAmount)} {skill} XP`, SKILL_COLORS[skill])
+	showXpPopup(`+{formatNumber(rawAmount)} {skill} XP`, Theme.SKILL_COLORS[skill])
 	local oldLevel = SkillMath.levelFromXp(rawTotal - rawAmount)
 	local newLevel = SkillMath.levelFromXp(rawTotal)
 	if newLevel > oldLevel then
@@ -513,7 +695,7 @@ local function onCharXpGained(rawAmount: unknown, rawTotal: unknown, rawReason: 
 	local reason = if typeof(rawReason) == "string"
 		then (rawReason:gsub("(%l)(%u)", "%1 %2"))
 		else ""
-	showXpPopup(`+{formatNumber(rawAmount)} XP  {reason}`, GOLD)
+	showXpPopup(`+{formatNumber(rawAmount)} XP  {reason}`, Theme.TITLE)
 	local oldLevel = CharLevel.levelFromXp(rawTotal - rawAmount)
 	local newLevel = CharLevel.levelFromXp(rawTotal)
 	if newLevel > oldLevel then
@@ -521,10 +703,52 @@ local function onCharXpGained(rawAmount: unknown, rawTotal: unknown, rawReason: 
 	end
 end
 
+function HudController.init()
+	UiSounds.init()
+end
+
 function HudController.start()
-	buildPanel()
-	player.AttributeChanged:Connect(queueRefresh)
+	-- Our HUD replaces Roblox's health bar, and nothing uses Roblox's
+	-- backpack (its 1-9 keys are the hotbar's now).
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+
+	buildHud()
+	player.AttributeChanged:Connect(function(name)
+		if name == "Weapon" or name == "DevItems" then
+			queueHotbar()
+		elseif name == "Stamina" or name == "MaxStamina" or name == "Mana" or name == "MaxMana" then
+			refreshVitals()
+		else
+			queueRefresh()
+		end
+	end)
+	player.CharacterAdded:Connect(watchCharacter)
+	if player.Character then
+		task.spawn(watchCharacter, player.Character)
+	end
 	refresh()
+	queueHotbar()
+
+	HudEvents.notEnough:connect(function(vital)
+		if vital == "Stamina" then
+			staminaBar.flash()
+		elseif vital == "Mana" then
+			manaBar.flash()
+		end
+	end)
+	HudEvents.windowChanged:connect(function(window)
+		bottom.Visible = window == nil
+	end)
+
+	ContextActionService:BindAction(
+		"SekaiHotbar",
+		onHotbarKey,
+		false,
+		table.unpack(Hotbar.KEY_CODES)
+	)
+	Hotbar.changed:connect(queueHotbar)
+
 	Remotes.get("XpGained").OnClientEvent:Connect(onXpGained)
 	Remotes.get("CharXpGained").OnClientEvent:Connect(onCharXpGained)
 end

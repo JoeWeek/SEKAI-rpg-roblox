@@ -1,13 +1,14 @@
 --!strict
--- CombatController: Warrior controls, instant feedback, and the action bar.
+-- CombatController: Warrior controls, instant feedback, and the skill key
+-- list (bottom right of the HUD).
 --
 -- Controls (keyboard+mouse / gamepad / touch buttons):
 --   Light attack  Left click (hold to keep swinging) / X / "Attack"
 --   Sword throw   Hold right click or F / Y / "Throw" to aim, let go to throw
 --   Skill         E / R1 / "Slam"
 --   Ultimate      R / L1 / "Ult" (needs a full charge from landing hits)
---   Dodge         Q / B / "Dodge"
---   Draw/sheathe  Z / D-pad up / "Sword"
+--   Dodge         Q / B / "Dodge" (costs stamina)
+--   Draw/sheathe  Z / 1 (hotbar slot 1) / D-pad up / "Sword"
 --
 -- You spawn with the sword in its sheath. Any attack (not dodge) while it's
 -- sheathed draws it first: the draw animation plays and you can't act until
@@ -32,6 +33,7 @@ local Workspace = game:GetService("Workspace")
 
 local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
@@ -49,16 +51,22 @@ local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
+local uiFolder = script.Parent.Parent:WaitForChild("UI")
+for _, name in { "HudEvents", "Theme", "Widgets" } do
+	uiFolder:WaitForChild(name)
+end
+local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local Widgets = require(script.Parent.Parent.UI.Widgets)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
 
 type Slot = {
-	frame: Frame,
-	cooldownShade: Frame,
-	cooldownText: TextLabel,
-	chargeFill: Frame?,
-	stroke: UIStroke,
+	name: TextLabel,
+	status: TextLabel,
+	key: TextLabel,
+	keyStroke: UIStroke,
 }
 
 local player = Players.LocalPlayer
@@ -293,9 +301,17 @@ local function predictThrowHits(character: Model)
 	end
 end
 
+local function hasDodgeStamina(): boolean
+	local stamina = player:GetAttribute("Stamina")
+	return typeof(stamina) ~= "number" or stamina >= Config.VITALS.DODGE_STAMINA_COST
+end
+
 local function canUse(action: ActionName, now: number): boolean
 	if now < (readyAt[action] or 0) then
 		return false
+	end
+	if action == "Dodge" then
+		return hasDodgeStamina()
 	end
 	if action == "Ultimate" then
 		local charge = player:GetAttribute("UltCharge")
@@ -331,6 +347,9 @@ local function toggleSword()
 end
 
 local function tryAction(action: ActionName)
+	if HudEvents.openWindow ~= nil then
+		return -- clicking around in a window shouldn't swing the sword
+	end
 	local character, humanoid, root = getAlive()
 	if character == nil or humanoid == nil or root == nil then
 		return
@@ -360,6 +379,9 @@ local function tryAction(action: ActionName)
 		return
 	end
 	if not canUse(action, now) then
+		if action == "Dodge" and now >= (readyAt.Dodge or 0) and not hasDodgeStamina() then
+			HudEvents.notEnough:fire("Stamina")
+		end
 		return
 	end
 
@@ -572,158 +594,126 @@ end
 
 -- Action bar ---------------------------------------------------------------
 
-local SLOT_INFO: { { action: ActionName, title: string, keys: string } } = {
-	{ action = "Light", title = "Attack", keys = "LMB" },
-	{ action = "Throw", title = "Throw", keys = "RMB / F" },
-	{ action = "Skill", title = "Slam", keys = "E" },
-	{ action = "Ultimate", title = "Whirlwind", keys = "R" },
-	{ action = "Dodge", title = "Dodge", keys = "Q" },
+local SLOT_INFO: { { action: ActionName, keys: string } } = {
+	{ action = "Light", keys = "LMB" },
+	{ action = "Throw", keys = "F" },
+	{ action = "Skill", keys = "E" },
+	{ action = "Ultimate", keys = "R" },
+	{ action = "Dodge", keys = "Q" },
 }
+local ROW_HEIGHT = 24
+local ROW_GAP = 4
+local KEY_COLUMN = 44
+local LIST_WIDTH = 230
 
+-- The skill keys in the bottom right: just each key and the skill's name,
+-- one per line, with no box behind them. A skill on cooldown greys out and
+-- counts down; the ultimate shows its charge until it's ready.
 local function buildActionBar()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SekaiActionBar"
-	gui.ResetOnSpawn = false
+	local gui = Widgets.make("ScreenGui", {
+		Name = "SekaiActionBar",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
 
-	local bar = Instance.new("Frame")
-	bar.Name = "Bar"
-	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -14)
-	bar.Size = UDim2.fromOffset(0, 70)
-	bar.AutomaticSize = Enum.AutomaticSize.X
-	bar.BackgroundTransparency = 1
-	bar.Parent = gui
-
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = bar
-
-	local scale = Instance.new("UIScale")
-	scale.Parent = bar
-	local function rescale()
-		local camera = Workspace.CurrentCamera
-		local height = if camera then camera.ViewportSize.Y else 900
-		scale.Scale = math.clamp(height / 900, 0.6, 1)
-	end
-	rescale()
-	if Workspace.CurrentCamera then
-		Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-	end
+	local count = #SLOT_INFO
+	local list = Widgets.make("Frame", {
+		Name = "SkillKeys",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -20, 1, -16),
+		Size = UDim2.fromOffset(LIST_WIDTH, count * ROW_HEIGHT + (count - 1) * ROW_GAP),
+		BackgroundTransparency = 1,
+		Parent = gui,
+	})
+	Widgets.autoScale(list, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
+	Widgets.list(list, Enum.FillDirection.Vertical, ROW_GAP)
 
 	for index, info in SLOT_INFO do
-		local frame = Instance.new("Frame")
-		frame.Name = info.action
-		frame.Size = UDim2.fromOffset(64, 64)
-		frame.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
-		frame.BackgroundTransparency = 0.15
-		frame.LayoutOrder = index
-		frame.ClipsDescendants = true
-		frame.Parent = bar
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 10)
-		corner.Parent = frame
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.fromRGB(70, 74, 95)
-		stroke.Thickness = 1.5
-		stroke.Parent = frame
+		local row = Widgets.make("Frame", {
+			Name = info.action,
+			Size = UDim2.new(1, 0, 0, ROW_HEIGHT),
+			BackgroundTransparency = 1,
+			LayoutOrder = index,
+			Parent = list,
+		})
+		-- Keys line up on their right edge, so the names start together.
+		local key = Widgets.keycap(row, info.keys)
+		key.AnchorPoint = Vector2.new(1, 0.5)
+		key.Position = UDim2.new(0, KEY_COLUMN - 10, 0.5, 0)
+		key.Size = UDim2.fromOffset(18, 20)
+		key.TextSize = 13
+		local keyStroke = key:FindFirstChildOfClass("UIStroke") :: UIStroke
 
-		local chargeFill: Frame? = nil
-		if info.action == "Ultimate" then
-			local fill = Instance.new("Frame")
-			fill.Name = "Charge"
-			fill.AnchorPoint = Vector2.new(0, 1)
-			fill.Position = UDim2.fromScale(0, 1)
-			fill.Size = UDim2.fromScale(1, 0)
-			fill.BackgroundColor3 = Color3.fromRGB(255, 190, 70)
-			fill.BackgroundTransparency = 0.55
-			fill.BorderSizePixel = 0
-			fill.Parent = frame
-			chargeFill = fill
-		end
+		-- Name, then the countdown or charge right after it.
+		local text = Widgets.make("Frame", {
+			Name = "Text",
+			Position = UDim2.fromOffset(KEY_COLUMN, 0),
+			Size = UDim2.new(1, -KEY_COLUMN, 1, 0),
+			BackgroundTransparency = 1,
+			Parent = row,
+		})
+		Widgets.list(text, Enum.FillDirection.Horizontal, 8, nil, Enum.VerticalAlignment.Center)
+		local move = WarriorKit.moveFor(info.action, 1)
+		local title = if info.action == "Light" then "Sword Combo" else move.displayName
+		local name = Widgets.label(text, title, 16, Theme.TEXT, Theme.FONT_BOLD)
+		name.AutomaticSize = Enum.AutomaticSize.X
+		name.Size = UDim2.fromOffset(0, ROW_HEIGHT)
+		name.TextStrokeTransparency = 0.55
+		name.LayoutOrder = 1
 
-		local title = Instance.new("TextLabel")
-		title.BackgroundTransparency = 1
-		title.Size = UDim2.new(1, -6, 0, 18)
-		title.Position = UDim2.fromOffset(3, 14)
-		title.Text = info.title
-		title.TextScaled = true
-		title.FontFace = Font.fromEnum(Enum.Font.GothamBold)
-		title.TextColor3 = Color3.fromRGB(235, 237, 245)
-		title.ZIndex = 3
-		title.Parent = frame
+		local status = Widgets.label(text, "", 14, Theme.MUTED, Theme.FONT_BOLD)
+		status.AutomaticSize = Enum.AutomaticSize.X
+		status.Size = UDim2.fromOffset(0, ROW_HEIGHT)
+		status.TextStrokeTransparency = 0.55
+		status.LayoutOrder = 2
 
-		local keys = Instance.new("TextLabel")
-		keys.BackgroundTransparency = 1
-		keys.Size = UDim2.new(1, 0, 0, 14)
-		keys.Position = UDim2.new(0, 0, 1, -20)
-		keys.Text = info.keys
-		keys.TextSize = 12
-		keys.FontFace = Font.fromEnum(Enum.Font.GothamMedium)
-		keys.TextColor3 = Color3.fromRGB(150, 156, 175)
-		keys.ZIndex = 3
-		keys.Parent = frame
-
-		local shade = Instance.new("Frame")
-		shade.Name = "Cooldown"
-		shade.AnchorPoint = Vector2.new(0, 1)
-		shade.Position = UDim2.fromScale(0, 1)
-		shade.Size = UDim2.fromScale(1, 0)
-		shade.BackgroundColor3 = Color3.new(0, 0, 0)
-		shade.BackgroundTransparency = 0.35
-		shade.BorderSizePixel = 0
-		shade.ZIndex = 4
-		shade.Parent = frame
-
-		local cooldownText = Instance.new("TextLabel")
-		cooldownText.BackgroundTransparency = 1
-		cooldownText.Size = UDim2.fromScale(1, 1)
-		cooldownText.Text = ""
-		cooldownText.TextSize = 22
-		cooldownText.FontFace = Font.fromEnum(Enum.Font.GothamBlack)
-		cooldownText.TextColor3 = Color3.new(1, 1, 1)
-		cooldownText.ZIndex = 5
-		cooldownText.Parent = frame
-
-		slots[info.action] = {
-			frame = frame,
-			cooldownShade = shade,
-			cooldownText = cooldownText,
-			chargeFill = chargeFill,
-			stroke = stroke,
-		}
+		slots[info.action] = { name = name, status = status, key = key, keyStroke = keyStroke }
 	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return gui
 end
 
+-- Phones and tablets get Roblox's touch buttons for these instead.
+local function touchOnly(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
 local function updateActionBar(gui: ScreenGui)
 	gui.Enabled = player:GetAttribute("CharacterClass") == "Warrior"
+		and HudEvents.openWindow == nil
+		and not touchOnly()
+	if not gui.Enabled then
+		return
+	end
 	local now = os.clock()
 	local charge = player:GetAttribute("UltCharge")
-	local ult = if typeof(charge) == "number" then charge / WarriorKit.ULT_MAX else 0
+	local ult = if typeof(charge) == "number"
+		then math.clamp(charge / WarriorKit.ULT_MAX, 0, 1)
+		else 0
 
 	for action: ActionName, slot in slots do
 		local move = WarriorKit.moveFor(action, 1)
 		local remaining = math.max(0, (readyAt[action] or 0) - now)
-		local fraction = if move.cooldown > 0
-			then math.clamp(remaining / move.cooldown, 0, 1)
-			else 0
-		slot.cooldownShade.Size = UDim2.fromScale(1, fraction)
-		slot.cooldownText.Text = if remaining > 0.05 and move.cooldown >= 1
-			then string.format("%.1f", remaining)
-			else ""
+		local cooling = remaining > 0.05 and move.cooldown >= 1
+		local ready = not cooling
+		local statusText = if cooling then string.format("%.1fs", remaining) else ""
 
-		local fill = slot.chargeFill
-		if fill then
-			fill.Size = UDim2.fromScale(1, ult)
-			local full = ult >= 1
-			slot.stroke.Color = if full
-				then Color3.fromRGB(255, 200, 80)
-				else Color3.fromRGB(70, 74, 95)
-			slot.stroke.Thickness = if full then 2.5 + math.sin(now * 6) else 1.5
+		if action == "Ultimate" and not cooling then
+			ready = ult >= 1
+			statusText = if ready then "" else `{math.floor(ult * 100)}%`
+		end
+		slot.status.Text = statusText
+		slot.name.TextColor3 = if ready then Theme.TEXT else Theme.DIM
+		slot.key.TextColor3 = if ready then Theme.TEXT else Theme.DIM
+
+		if action == "Ultimate" then
+			-- A full charge glows on the key.
+			local full = ready and ult >= 1
+			slot.keyStroke.Color = if full then Theme.ACCENT else Theme.SILVER
+			slot.keyStroke.Transparency = if full then 0 else 0.5
+			slot.keyStroke.Thickness = if full then 1.5 + math.sin(now * 6) * 0.5 else 1
+			slot.name.TextColor3 = if full then Theme.TITLE else slot.name.TextColor3
 		end
 	end
 end
@@ -910,6 +900,12 @@ function CombatController.start()
 	ThrowGrip.start()
 	local gui = buildActionBar()
 	bindInputs()
+	-- Hotbar slot 1 is the primary weapon: its key draws or sheathes it.
+	HudEvents.hotbarUsed:connect(function(slot)
+		if slot == 1 then
+			toggleSword()
+		end
+	end)
 	RunService.Heartbeat:Connect(function(dt)
 		onHeartbeat(dt)
 		updateActionBar(gui)

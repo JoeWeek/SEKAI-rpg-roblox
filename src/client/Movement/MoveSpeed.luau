@@ -15,7 +15,7 @@
 
 local Players = game:GetService("Players")
 
-local DEFAULT_SPEED = 16 -- until the server publishes Stat_Speed
+local DEFAULT_SPEED = 24 -- until the server publishes Stat_Speed (the Warrior's base)
 
 local player = Players.LocalPlayer
 local multipliers: { [string]: number } = {}

@@ -18,6 +18,9 @@
 --   /resetchar             character level 0, AP refunded, activities forgotten
 --   /arena [off]           spawn the practice mobs in front of you; off
 --                          removes them
+--   /items <count>         put up to 9 test consumables in your bag, to try
+--                          binding them to the hotbar in the Inventory
+--                          (0 empties it)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -236,6 +239,14 @@ commands.arena = function(player, args)
 	say(player, `spawned {count} practice mobs in front of you (/arena off removes them)`)
 end
 
+-- Test items only exist on the client for now (there's no item system
+-- yet); this just tells the Inventory how many to put in your bag.
+commands.items = function(player, args)
+	local count = math.clamp(math.floor(parseNumber(args[2]) or 9), 0, 9)
+	player:SetAttribute("DevItems", if count > 0 then count else nil)
+	say(player, `your bag holds {count} test item{if count == 1 then "" else "s"}`)
+end
+
 local function run(player: Player, text: string)
 	local args = string.split(text, " ")
 	local name = (args[1] or ""):sub(2):lower()
@@ -280,7 +291,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /items"
 	)
 end
 

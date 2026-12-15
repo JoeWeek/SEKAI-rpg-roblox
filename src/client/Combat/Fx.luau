@@ -9,6 +9,11 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+script.Parent.Parent:WaitForChild("UI"):WaitForChild("Settings")
+script.Parent.Parent.UI:WaitForChild("UiSounds")
+local Settings = require(script.Parent.Parent.UI.Settings)
+local UiSounds = require(script.Parent.Parent.UI.UiSounds)
+
 local Fx = {}
 
 -- Classic sword sounds that ship with every Roblox client.
@@ -67,6 +72,7 @@ function Fx.sound(id: string, parent: Instance?, volume: number?, pitch: number?
 	sound.SoundId = id
 	sound.Volume = volume or 0.5
 	sound.PlaybackSpeed = (pitch or 1) * random:NextNumber(0.94, 1.06)
+	sound.SoundGroup = UiSounds.group("Combat") -- the Menu's "Combat sounds" volume
 	sound.Parent = parent or SoundService
 	sound.PlayOnRemove = false
 	sound:Play()
@@ -80,8 +86,12 @@ function Fx.sound(id: string, parent: Instance?, volume: number?, pitch: number?
 	end)
 end
 
--- Floating text above a model (damage numbers, "DODGE").
+-- Floating text above a model (damage numbers, "DODGE"). Off when the
+-- player turns off "Show damage numbers" in the Menu.
 function Fx.floatText(target: Model, text: string, color: Color3, big: boolean)
+	if not Settings.get().showDamageNumbers then
+		return
+	end
 	local adornee = target:FindFirstChild("Head") or target.PrimaryPart
 	if adornee == nil or not adornee:IsA("BasePart") then
 		return

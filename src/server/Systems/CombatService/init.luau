@@ -15,6 +15,8 @@
 --
 -- The client never sends a target or a damage number, so it can't fake one.
 --
+-- Dodging costs stamina (VitalsService); with too little it does nothing.
+--
 -- Attacks need the sword drawn (dodging doesn't). The client sends "Draw"
 -- when the draw animation reaches the hilt, and "Sheathe" to put it away;
 -- EquipmentService moves the sword.
@@ -39,6 +41,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
@@ -48,6 +51,7 @@ local EquipmentService = require(script.Parent.EquipmentService)
 local MobService = require(script.Parent.MobService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StatsService = require(script.Parent.StatsService)
+local VitalsService = require(script.Parent.VitalsService)
 local MoveTimings = require(script.MoveTimings)
 local ThrowPath = require(script.ThrowPath)
 
@@ -354,6 +358,11 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 
 	local state = getState(player)
 	local now = os.clock()
+	-- Dodging costs stamina; without enough, nothing happens.
+	local dodgeCost = Config.VITALS.DODGE_STAMINA_COST
+	if action == "Dodge" and not VitalsService.has(player, "Stamina", dodgeCost) then
+		return
+	end
 	-- Dodging stops a swing (the dodge's own cooldown limits how often).
 	if action == "Dodge" and now >= (state.readyAt.Dodge or 0) - TIMING_TOLERANCE then
 		cancelMove(player, state, now)
@@ -397,6 +406,7 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 		setUltCharge(player, state, state.ultCharge - WarriorKit.ULT_COST)
 	end
 	if action == "Dodge" then
+		VitalsService.trySpend(player, "Stamina", dodgeCost)
 		state.invulnerableUntil = startAt + WarriorKit.DODGE_IFRAMES
 	end
 
