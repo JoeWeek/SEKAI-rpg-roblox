@@ -468,16 +468,29 @@ export type ContextMenu = {
 local MENU_WIDTH = 200
 local MENU_ROW = 32
 
--- Where the mouse (or a touch) is, in the same pixels as AbsolutePosition
--- in a ScreenGui with IgnoreGuiInset on. Mouse positions come from
--- GetMouseLocation: an InputObject's Position leaves out a top-bar inset
--- that doesn't always match GetGuiInset, which put clicks off by a few
--- pixels.
+-- Where the mouse (or a touch) is, in pixels from the top-left corner of
+-- the whole screen: the space Position offsets use in a ScreenGui with
+-- IgnoreGuiInset on, so things placed there sit right at the pointer.
 function WindowParts.pointer(input: InputObject?): Vector2
 	if input and input.UserInputType == Enum.UserInputType.Touch then
 		return Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
 	end
 	return UserInputService:GetMouseLocation()
+end
+
+-- True if screen point `at` (from WindowParts.pointer) is over `gui`.
+-- AbsolutePosition doesn't count from the top of the screen but from
+-- under Roblox's top bar (an IgnoreGuiInset ScreenGui sits at (0, -58)),
+-- so the point is moved into that space first, using `screen`, the
+-- ScreenGui `gui` is in. Comparing the two directly put every drop one
+-- slot too low.
+function WindowParts.isOver(screen: ScreenGui, gui: GuiObject, at: Vector2): boolean
+	local point = at + screen.AbsolutePosition
+	local corner, size = gui.AbsolutePosition, gui.AbsoluteSize
+	return point.X >= corner.X
+		and point.X <= corner.X + size.X
+		and point.Y >= corner.Y
+		and point.Y <= corner.Y + size.Y
 end
 
 -- The small menu that opens where you click an item: the item's name, then
@@ -550,11 +563,7 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 	end
 
 	local function contains(at: Vector2): boolean
-		local corner, size = box.AbsolutePosition, box.AbsoluteSize
-		return at.X >= corner.X
-			and at.X <= corner.X + size.X
-			and at.Y >= corner.Y
-			and at.Y <= corner.Y + size.Y
+		return WindowParts.isOver(gui, box, at)
 	end
 
 	local function open(title: string, color: Color3, options: { MenuOption }, at: Vector2)

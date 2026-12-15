@@ -187,14 +187,6 @@ end
 
 local pointer = WindowParts.pointer
 
-local function inside(gui: GuiObject, at: Vector2): boolean
-	local corner, size = gui.AbsolutePosition, gui.AbsoluteSize
-	return at.X >= corner.X
-		and at.X <= corner.X + size.X
-		and at.Y >= corner.Y
-		and at.Y <= corner.Y + size.Y
-end
-
 function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowParts.Tooltip): View
 	local root = Widgets.make("Frame", {
 		Name = "Inventory",
@@ -532,7 +524,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	-- which one the pointer is on.)
 	local function cellAt(at: Vector2): Cell?
 		for _, cell in cells do
-			if inside(cell.button, at) then
+			if WindowParts.isOver(parent, cell.button, at) then
 				return cell
 			end
 		end
@@ -1056,7 +1048,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			openMenu(current.from, at)
 			return
 		end
-		if inside(root, at) then
+		if WindowParts.isOver(parent, root, at) then
 			local to = cellAt(at)
 			if to then
 				land(current.from, current.stack, to.spot)
