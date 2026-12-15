@@ -468,6 +468,18 @@ export type ContextMenu = {
 local MENU_WIDTH = 200
 local MENU_ROW = 32
 
+-- Where the mouse (or a touch) is, in the same pixels as AbsolutePosition
+-- in a ScreenGui with IgnoreGuiInset on. Mouse positions come from
+-- GetMouseLocation: an InputObject's Position leaves out a top-bar inset
+-- that doesn't always match GetGuiInset, which put clicks off by a few
+-- pixels.
+function WindowParts.pointer(input: InputObject?): Vector2
+	if input and input.UserInputType == Enum.UserInputType.Touch then
+		return Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
+	end
+	return UserInputService:GetMouseLocation()
+end
+
 -- The small menu that opens where you click an item: the item's name, then
 -- one row per choice. Clicking anywhere else closes it. Parent it to a
 -- ScreenGui with IgnoreGuiInset on (positions are screen pixels).
@@ -486,16 +498,25 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 	Widgets.corner(box, Theme.RADIUS)
 	local edge = Widgets.stroke(box, Theme.SILVER, 1, 0.3)
 	Widgets.brackets(box, 9)
+	-- The rows go in a frame of their own, so the list layout doesn't
+	-- line the corner brackets up with them.
+	local body = Widgets.make("Frame", {
+		Name = "Body",
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromScale(1, 0),
+		BackgroundTransparency = 1,
+		Parent = box,
+	})
 	Widgets.make("UIPadding", {
 		PaddingTop = UDim.new(0, 10),
 		PaddingBottom = UDim.new(0, 8),
 		PaddingLeft = UDim.new(0, 8),
 		PaddingRight = UDim.new(0, 8),
-		Parent = box,
+		Parent = body,
 	})
-	Widgets.list(box, Enum.FillDirection.Vertical, 2)
+	Widgets.list(body, Enum.FillDirection.Vertical, 2)
 
-	local titleLabel = Widgets.label(box, "", 14, Theme.TITLE, Theme.FONT_TITLE)
+	local titleLabel = Widgets.label(body, "", 14, Theme.TITLE, Theme.FONT_TITLE)
 	titleLabel.Name = "Title"
 	titleLabel.LayoutOrder = 1
 	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
@@ -503,16 +524,15 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 		PaddingLeft = UDim.new(0, 6),
 		Parent = titleLabel,
 	})
-	local rule = Widgets.make("Frame", {
+	Widgets.make("Frame", {
 		Name = "Rule",
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.SILVER,
 		BackgroundTransparency = 0.7,
 		BorderSizePixel = 0,
 		LayoutOrder = 2,
-		Parent = box,
+		Parent = body,
 	})
-	Widgets.make("UIPadding", { PaddingBottom = UDim.new(0, 4), Parent = rule })
 
 	local rows: { Instance } = {}
 	local shown = false
@@ -551,7 +571,7 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 				AutoButtonColor = false,
 				Text = "",
 				LayoutOrder = 2 + index,
-				Parent = box,
+				Parent = body,
 			})
 			Widgets.corner(row, 4)
 			local text = Widgets.label(
@@ -613,9 +633,7 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 			or kind == Enum.UserInputType.MouseButton2
 			or kind == Enum.UserInputType.Touch
 		then
-			local inset = GuiService:GetGuiInset()
-			local at = Vector2.new(input.Position.X, input.Position.Y) + inset
-			if not contains(at) then
+			if not contains(WindowParts.pointer(input)) then
 				close()
 			end
 		end

@@ -15,12 +15,14 @@
 --   to hotbar / Remove from hotbar, Drop one, Drop all.
 --
 -- Hover any item for its tooltip: stats, how it compares with what you
--- wear, what it needs, and what's in the stack. The chips above the bag
--- fade out everything that isn't of that kind.
+-- wear, what it needs, and what's in the stack.
+--
+-- The bag is always packed: items fill it left to right, top to bottom,
+-- and close up behind anything taken out (Bag.pack). The tabs above it
+-- show only one kind of item, packed the same way.
 --
 -- Moves show straight away and the server checks them (UI/Items).
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -95,7 +97,7 @@ local HOTBAR_WIDTH = Hotbar.SLOTS * HOTBAR_SLOT + (Hotbar.SLOTS - 1) * HOTBAR_GA
 local HOTBAR_HEIGHT = HOTBAR_SLOT + 66
 local TOTAL_HEIGHT = HEIGHT + 16 + HOTBAR_HEIGHT
 local DRAG_START = 6 -- pixels the pointer moves before a press becomes a drag
-local FADED = 0.75 -- icon transparency for items the filter hides
+local FADED = 0.75 -- icon transparency for hotbar keys you have none of
 
 local LEFT_SLOTS = { "Helmet", "Chest", "Legs", "Boots" }
 local RIGHT_SLOTS = { "Weapon", "OffHand", "Ring", "Amulet" }
@@ -183,12 +185,7 @@ local function isPress(input: InputObject): boolean
 		or input.UserInputType == Enum.UserInputType.Touch
 end
 
--- Where a press or move happened, in the same space as AbsolutePosition
--- (the windows' ScreenGui ignores the top bar inset).
-local function pointer(input: InputObject): Vector2
-	local inset = GuiService:GetGuiInset()
-	return Vector2.new(input.Position.X, input.Position.Y) + inset
-end
+local pointer = WindowParts.pointer
 
 local function inside(gui: GuiObject, at: Vector2): boolean
 	local corner, size = gui.AbsolutePosition, gui.AbsoluteSize
@@ -530,10 +527,13 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		return if id then { id = id, n = Items.count(id) } else nil
 	end
 
-	local function spotAt(at: Vector2): Spot?
+	-- The slot under the pointer. (In a filtered bag several empty cells
+	-- can stand for the same bag slot, so the cell, not its spot, says
+	-- which one the pointer is on.)
+	local function cellAt(at: Vector2): Cell?
 		for _, cell in cells do
 			if inside(cell.button, at) then
-				return cell.spot
+				return cell
 			end
 		end
 		return nil
@@ -550,7 +550,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		end
 		local def = ItemDefs.get(stack.id)
 		if to.kind == "bag" then
-			return from.kind ~= "hotbar"
+			-- Index 0: an empty cell with no free bag slot behind it.
+			return from.kind ~= "hotbar" and to.index >= 1
 		elseif to.kind == "equip" then
 			return from.kind == "bag" and def ~= nil and def.slot == ItemDefs.EQUIP_SLOTS[to.index]
 		end
@@ -736,22 +737,16 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	end
 
 	-- Lights up where a dragged item could go.
-	local function paintTargets(over: Spot?)
+	-- While dragging, only the box under the pointer lights up: in the
+	-- accent if the item can go there, red if it can't.
+	local function paintTargets(over: Cell?)
 		local current = drag
 		for _, cell in cells do
 			local color, transparency = cell.edgeColor, cell.edgeTransparency
 			if current and current.ghost then
-				local def = ItemDefs.get(current.stack.id)
-				local isOver = over ~= nil and sameSpot(over, cell.spot)
-				local fits = canLand(current.from, current.stack, cell.spot)
-				if isOver and fits then
-					color, transparency = Theme.ACCENT, 0
-				elseif
-					fits
-					and cell.spot.kind ~= "bag"
-					and (cell.spot.kind == "equip" or (def ~= nil and ItemDefs.canHotbar(def)))
-				then
-					color, transparency = Theme.ACCENT, 0.5
+				if cell == over and not sameSpot(current.from, cell.spot) then
+					local fits = canLand(current.from, current.stack, cell.spot)
+					color, transparency = if fits then Theme.ACCENT else Theme.BAD, 0
 				end
 			elseif cell.spot.kind == "hotbar" and cell.spot.index == Hotbar.heldSlot() then
 				color, transparency = Theme.ACCENT, 0
@@ -771,23 +766,32 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 
 	refreshItems = function()
 		local data = Items.data()
+		-- The bag is always packed from the first slot (Bag.pack). The grid
+		-- shows only the items the chosen tab matches, packed the same way;
+		-- each cell remembers which bag slot it shows. Empty cells stand
+		-- for the first free slot (0 if the bag is full).
 		local used = 0
-		for index, cell in bagCells do
-			local stack = Bag.get(data, index)
+		local shown: { number } = {}
+		for slot = 1, Bag.SLOTS do
+			local stack = Bag.get(data, slot)
 			if stack then
 				used += 1
+				if matches(stack) then
+					table.insert(shown, slot)
+				end
 			end
-			drawCell(
-				cell,
-				stack,
-				not matches(stack),
-				if stack and stack.n > 1 then tostring(stack.n) else nil
-			)
+		end
+		local free = Bag.firstEmpty(data) or 0
+		for index, cell in bagCells do
+			local slot = shown[index]
+			cell.spot.index = slot or free
+			local stack = if slot then Bag.get(data, slot) else nil
+			drawCell(cell, stack, false, if stack and stack.n > 1 then tostring(stack.n) else nil)
 			local key = cell.key
 			if key then
-				local slot = if stack then Hotbar.slotOf(stack.id) else nil
-				key.Visible = slot ~= nil
-				key.Text = if slot then Hotbar.KEY_LABELS[slot] else ""
+				local hotbarSlot = if stack then Hotbar.slotOf(stack.id) else nil
+				key.Visible = hotbarSlot ~= nil
+				key.Text = if hotbarSlot then Hotbar.KEY_LABELS[hotbarSlot] else ""
 			end
 		end
 		countLabel.Text = `{used} / {Bag.SLOTS}`
@@ -808,7 +812,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			local countText = if stack and slot > 1 and stack.n ~= 1 then tostring(stack.n) else nil
 			drawCell(cell, stack, empty, countText)
 		end
-		paintTargets(nil)
+		local current = drag
+		paintTargets(if current and current.ghost then cellAt(pointer()) else nil)
 	end
 
 	-- The avatar only redraws when what you wear changes (it copies your
@@ -1035,7 +1040,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		if ghost then
 			ghost.Position = UDim2.fromOffset(at.X, at.Y)
 		end
-		paintTargets(spotAt(at))
+		paintTargets(cellAt(at))
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
@@ -1052,9 +1057,9 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			return
 		end
 		if inside(root, at) then
-			local to = spotAt(at)
+			local to = cellAt(at)
 			if to then
-				land(current.from, current.stack, to)
+				land(current.from, current.stack, to.spot)
 			end
 		else
 			land(current.from, current.stack, nil)
@@ -1088,7 +1093,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 				return
 			end
 			drag = {
-				from = spot,
+				-- A copy: a bag cell's slot can change while you drag.
+				from = { kind = spot.kind, index = spot.index },
 				stack = { id = stack.id, n = stack.n },
 				start = pointer(input),
 				ghost = nil,
@@ -1096,8 +1102,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		end)
 		cell.button.MouseButton2Click:Connect(function()
 			if drag == nil then
-				local mouse = UserInputService:GetMouseLocation()
-				openMenu(spot, mouse)
+				openMenu(spot, pointer())
 			end
 		end)
 	end
