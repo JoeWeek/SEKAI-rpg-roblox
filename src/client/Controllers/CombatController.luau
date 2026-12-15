@@ -363,9 +363,6 @@ local function tryAction(action: ActionName)
 	if HudEvents.openWindow ~= nil then
 		return -- clicking around in a window shouldn't swing the sword
 	end
-	if action ~= "Dodge" and GatherController.isHolding() then
-		return -- a tool is in hand; only dodging still works
-	end
 	local character, humanoid, root = getAlive()
 	if character == nil or humanoid == nil or root == nil then
 		return
@@ -474,8 +471,8 @@ end
 -- cocked-back frame; you can't walk or attack, and you turn with the
 -- camera. Jump or dodge cancels it.
 local function startAim()
-	if HudEvents.openWindow ~= nil or GatherController.isHolding() then
-		return
+	if HudEvents.openWindow ~= nil then
+		return -- talking to someone or in a window
 	end
 	local character, _, root = getAlive()
 	if character == nil or root == nil then
