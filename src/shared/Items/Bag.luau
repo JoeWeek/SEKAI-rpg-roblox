@@ -11,6 +11,10 @@
 --
 -- Bag slots are numbered 1..Bag.SLOTS but saved under string keys ("1"),
 -- because DataStores can't hold tables with gaps.
+--
+-- The bag is always packed: items sit in slots 1..n with no gaps, in
+-- order (left to right, top to bottom on screen). Every change packs it
+-- again (Bag.pack), so taking an item out closes the gap behind it.
 
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
@@ -76,6 +80,22 @@ function Bag.firstEmpty(data: Data): number?
 		end
 	end
 	return nil
+end
+
+-- Closes the gaps: moves every item up to the first free slot before it,
+-- keeping their order.
+function Bag.pack(data: Data)
+	local into = 1
+	for slot = 1, Bag.SLOTS do
+		local stack = data.bag[Bag.key(slot)]
+		if stack then
+			if slot ~= into then
+				data.bag[Bag.key(into)] = stack
+				data.bag[Bag.key(slot)] = nil
+			end
+			into += 1
+		end
+	end
 end
 
 -- How many bag slots hold something.
@@ -148,6 +168,7 @@ function Bag.addPartial(data: Data, id: string, count: number): number
 			left -= moved
 		end
 	end
+	Bag.pack(data)
 	return math.max(0, math.floor(count)) - left
 end
 
@@ -190,6 +211,7 @@ function Bag.remove(data: Data, id: string, count: number): boolean
 			end
 		end
 	end
+	Bag.pack(data)
 	return true
 end
 
@@ -204,6 +226,7 @@ function Bag.takeFrom(data: Data, slot: number, count: number?): Stack?
 	stack.n -= taken
 	if stack.n <= 0 then
 		set(data, slot, nil)
+		Bag.pack(data)
 	end
 	return { id = stack.id, n = taken }
 end
@@ -220,8 +243,10 @@ function Bag.move(data: Data, from: number, to: number): boolean
 	end
 	local target = Bag.get(data, to)
 	if target == nil then
+		-- Onto an empty slot: the bag is packed, so that's the end.
 		set(data, to, source)
 		set(data, from, nil)
+		Bag.pack(data)
 		return true
 	end
 	local limit = Bag.stackLimit(source.id)
@@ -231,6 +256,7 @@ function Bag.move(data: Data, from: number, to: number): boolean
 		source.n -= moved
 		if source.n <= 0 then
 			set(data, from, nil)
+			Bag.pack(data)
 		end
 		return true
 	end
@@ -256,6 +282,7 @@ function Bag.equip(data: Data, from: number): boolean
 	local worn = data.equipped[slotName]
 	data.equipped[slotName] = stack
 	set(data, from, worn)
+	Bag.pack(data)
 	return true
 end
 
@@ -272,6 +299,7 @@ function Bag.unequip(data: Data, slotName: string, to: number?): boolean
 		if there == nil then
 			set(data, to, worn)
 			data.equipped[slotName] = nil
+			Bag.pack(data)
 			return true
 		end
 		if Bag.slotFor(there.id) == slotName then
@@ -284,6 +312,7 @@ function Bag.unequip(data: Data, slotName: string, to: number?): boolean
 	end
 	set(data, free, worn)
 	data.equipped[slotName] = nil
+	Bag.pack(data)
 	return true
 end
 
@@ -421,6 +450,7 @@ function Bag.clean(value: unknown): Data
 		for slot = 1, Bag.SLOTS do
 			set(data, slot, cleanStack(raw.bag[Bag.key(slot)]))
 		end
+		Bag.pack(data)
 	end
 	if typeof(raw.equipped) == "table" then
 		for _, slotName in ItemDefs.EQUIP_SLOTS do
