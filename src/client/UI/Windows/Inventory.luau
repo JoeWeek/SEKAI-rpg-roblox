@@ -88,6 +88,7 @@ local EQUIP_HEIGHT = 420
 local GRID_COLUMNS = 10
 local GRID_ROWS = Bag.SLOTS // GRID_COLUMNS
 local EQUIP_SLOT = 60
+local EQUIP_SLOT_GAP = 27
 local HOTBAR_SLOT = 58
 local HOTBAR_GAP = 8
 local HOTBAR_WIDTH = Hotbar.SLOTS * HOTBAR_SLOT + (Hotbar.SLOTS - 1) * HOTBAR_GAP + 40
@@ -317,12 +318,18 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			BackgroundTransparency = 1,
 			Parent = equip,
 		})
-		Widgets.list(column, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center)
+		-- Spread the four slots down the avatar's height.
+		Widgets.list(
+			column,
+			Enum.FillDirection.Vertical,
+			EQUIP_SLOT_GAP,
+			Enum.HorizontalAlignment.Center
+		)
 		for order, name in names do
 			local label = ItemDefs.SLOT_LABELS[name] or name
 			local holder = Widgets.make("Frame", {
 				Name = name,
-				Size = UDim2.fromOffset(EQUIP_SLOT, EQUIP_SLOT + 16),
+				Size = UDim2.fromOffset(EQUIP_SLOT, EQUIP_SLOT),
 				BackgroundTransparency = 1,
 				LayoutOrder = order,
 				Parent = column,
@@ -332,10 +339,6 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			hint.Name = "Empty"
 			hint.Size = UDim2.fromScale(1, 1)
 			hint.TextXAlignment = Enum.TextXAlignment.Center
-			local caption = Widgets.label(holder, label, 11, Theme.MUTED)
-			caption.Position = UDim2.fromOffset(0, EQUIP_SLOT + 2)
-			caption.Size = UDim2.new(1, 0, 0, 14)
-			caption.TextXAlignment = Enum.TextXAlignment.Center
 			local index = table.find(ItemDefs.EQUIP_SLOTS, name :: any) or 1
 			local cell = makeCell(slot, stroke, { kind = "equip", index = index }, 0.9)
 			cell.empty = hint
@@ -395,12 +398,26 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	Widgets.list(chips, Enum.FillDirection.Horizontal, 6)
 	local chipButtons: { TextButton } = {}
 	local refreshItems: () -> ()
-	local function paintChips(selected: number)
+	local selectedChip = 1
+	local hoveredChip: number? = nil
+	local chipStrokes: { UIStroke } = {}
+	-- The chosen filter is filled with the accent; the one under the mouse
+	-- lights up like a slot does.
+	local function paintChips()
 		for index, chip in chipButtons do
-			local on = index == selected
-			chip.BackgroundColor3 = if on then Theme.ACCENT else Color3.new(0, 0, 0)
-			chip.BackgroundTransparency = if on then 0 else 0.7
-			chip.TextColor3 = if on then Color3.new(1, 1, 1) else Theme.TEXT
+			local on = index == selectedChip
+			local hovered = index == hoveredChip
+			chip.BackgroundColor3 = if on
+				then Theme.ACCENT
+				elseif hovered then Theme.SLOT_HOVER
+				else Color3.new(0, 0, 0)
+			chip.BackgroundTransparency = if on then 0 elseif hovered then 0.1 else 0.7
+			chip.TextColor3 = if on or hovered then Color3.new(1, 1, 1) else Theme.TEXT
+			local stroke = chipStrokes[index]
+			if stroke then
+				stroke.Color = if hovered then Theme.ACCENT else Theme.SILVER
+				stroke.Transparency = if hovered then 0 else 0.75
+			end
 		end
 	end
 	for index, info in FILTERS do
@@ -416,20 +433,33 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			Parent = chips,
 		})
 		Widgets.corner(chip, 4)
-		Widgets.stroke(chip, Theme.SILVER, 1, 0.75)
+		chipStrokes[index] = Widgets.stroke(chip, Theme.SILVER, 1, 0.75)
+		Widgets.hoverBounce(chip)
 		Widgets.make("UIPadding", {
 			PaddingLeft = UDim.new(0, 14),
 			PaddingRight = UDim.new(0, 14),
 			Parent = chip,
 		})
+		chip.MouseEnter:Connect(function()
+			hoveredChip = index
+			paintChips()
+			UiSounds.play("Hover")
+		end)
+		chip.MouseLeave:Connect(function()
+			if hoveredChip == index then
+				hoveredChip = nil
+				paintChips()
+			end
+		end)
 		chip.Activated:Connect(function()
 			filter = info.kind
-			paintChips(index)
+			selectedChip = index
+			paintChips()
 			refreshItems()
 		end)
 		table.insert(chipButtons, chip)
 	end
-	paintChips(1)
+	paintChips()
 
 	local cellsFrame = Widgets.make("Frame", {
 		Name = "Grid",
@@ -457,10 +487,6 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		cell.key = key
 		bagCells[index] = cell
 	end
-	local hint = Widgets.label(grid, "", 12, Theme.DIM)
-	hint.AnchorPoint = Vector2.new(0, 1)
-	hint.Position = UDim2.fromScale(0, 1)
-	hint.Size = UDim2.new(1, 0, 0, 16)
 
 	-- Below: the hotbar, a box of its own.
 	local hotbarBox, hotbarContent = Widgets.panel(root, "Hotbar", true)
@@ -468,16 +494,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	hotbarBox.Position = UDim2.new(0.5, 0, 0, HEIGHT + 16)
 	hotbarBox.Size = UDim2.fromOffset(HOTBAR_WIDTH, HOTBAR_HEIGHT)
 	Widgets.padding(hotbarContent, 20, 14)
-	local hotbarTitle = Widgets.titleRule(hotbarContent, "Hotbar")
-	local hotbarHint = Widgets.label(
-		hotbarTitle,
-		"Drag consumables and tools onto a key · drag off to clear",
-		12,
-		Theme.MUTED
-	)
-	hotbarHint.AutomaticSize = Enum.AutomaticSize.X
-	hotbarHint.Size = UDim2.fromOffset(0, 16)
-	hotbarHint.LayoutOrder = 4
+	Widgets.titleRule(hotbarContent, "Hotbar")
 	local hotbarRow = Widgets.make("Frame", {
 		Name = "Slots",
 		AnchorPoint = Vector2.new(0, 1),
@@ -774,9 +791,6 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			end
 		end
 		countLabel.Text = `{used} / {Bag.SLOTS}`
-		hint.Text = if used > 0
-			then "Drag to move · click an item for options · drag out of the window to drop"
-			else "Items you find will show up here."
 
 		local worn = 0
 		for index, cell in equipCells do

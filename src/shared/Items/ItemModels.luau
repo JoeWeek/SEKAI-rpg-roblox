@@ -169,11 +169,16 @@ function ItemModels.weldTogether(model: Model)
 	if root == nil then
 		return
 	end
+	-- Plain Welds with the offset written in, not WeldConstraints: a
+	-- WeldConstraint takes its offset from wherever the parts are when it
+	-- switches on, and a Motor6D can move the root before that happens
+	-- (the parts then stay stuck apart).
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d ~= root then
-			local weld = Instance.new("WeldConstraint")
+			local weld = Instance.new("Weld")
 			weld.Part0 = root
 			weld.Part1 = d
+			weld.C0 = root.CFrame:ToObjectSpace(d.CFrame)
 			weld.Parent = d
 		end
 	end

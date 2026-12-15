@@ -132,13 +132,17 @@ function WindowParts.header(parent: Instance, width: number): Header
 		Parent = row,
 	})
 
+	-- Just big enough for what's in it (often only the close button).
 	local rightBox, right = Widgets.panel(row, "Actions")
 	rightBox.AnchorPoint = Vector2.new(1, 0)
 	rightBox.Position = UDim2.fromScale(1, 0)
-	rightBox.Size = UDim2.fromOffset(300, WindowParts.HEADER_HEIGHT)
+	rightBox.Size = UDim2.fromOffset(0, WindowParts.HEADER_HEIGHT)
+	rightBox.AutomaticSize = Enum.AutomaticSize.X
+	right.Size = UDim2.fromScale(0, 1)
+	right.AutomaticSize = Enum.AutomaticSize.X
 	Widgets.make("UIPadding", {
-		PaddingLeft = UDim.new(0, 18),
-		PaddingRight = UDim.new(0, 8),
+		PaddingLeft = UDim.new(0, 6),
+		PaddingRight = UDim.new(0, 6),
 		Parent = right,
 	})
 	Widgets.list(
