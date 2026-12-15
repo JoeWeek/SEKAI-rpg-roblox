@@ -27,10 +27,14 @@ local POSES: { [string]: { Pose } } = {
 	-- A held tool (pickaxe, sickle): up over the shoulder, then down onto the
 	-- node in front (lands at Config.GATHERING.HIT_DELAY).
 	ToolSwing = { { 0, 0, 0, 0 }, { 0.12, 155, 15, 5 }, { 0.2, 40, -5, 0 }, { 0.45, 0, 0, 0 } },
+	-- The smith at his anvil (NpcAnimController): arm over the anvil, up,
+	-- and down on it at 0.48 s. Starts and ends over the anvil so strikes
+	-- can follow each other.
+	SmithStrike = { { 0, 35, 8, 0 }, { 0.34, 125, 12, 6 }, { 0.48, 28, 4, 0 }, { 0.9, 35, 8, 0 } },
 }
 
 -- Moves that swing something other than the sword: no sword trail.
-local NO_TRAIL: { [string]: boolean } = { ToolSwing = true }
+local NO_TRAIL: { [string]: boolean } = { ToolSwing = true, SmithStrike = true }
 
 type Shoulder = {
 	joint: Motor6D | AnimationConstraint,

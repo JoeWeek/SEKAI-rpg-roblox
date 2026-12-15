@@ -1,0 +1,623 @@
+--!strict
+-- GatherController: swinging a held tool, and how gathering nodes look.
+--
+--   * Left click (or the Attack button) while a tool is in your hand
+--     (Player attribute "HeldItem") swings it instead of the sword
+--     (CombatController passes the button here, see press). Hold it to
+--     keep swinging. The swing aims at the nearest node in front of
+--     you within reach and tells the server (GatherSwing), which decides.
+--   * Hits: the node wobbles and chips fly off. Breaks: the node vanishes and
+--     what it gave flies to the player who broke it, "+2 Copper Ore" pops up
+--     over them. Everyone on the server sees it all.
+--   * A node's Depleted attribute (set by the server) hides its resource
+--     parts here; when it turns false they grow back in.
+--
+-- Display and input only. The server (GatheringService) checks every swing.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
+local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
+local combatFolder = script.Parent.Parent:WaitForChild("Combat")
+combatFolder:WaitForChild("MoveAnimator")
+local uiFolder = script.Parent.Parent:WaitForChild("UI")
+for _, name in { "Theme", "HudEvents" } do
+	uiFolder:WaitForChild(name)
+end
+local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
+local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Theme = require(script.Parent.Parent.UI.Theme)
+
+type NodeType = Config.GatherNodeType
+
+type Node = {
+	model: Model,
+	kind: NodeType,
+	home: CFrame, -- the model's pivot, to put it back after a wobble
+	parts: { BasePart }, -- what vanishes and grows back
+	sizes: { [BasePart]: Vector3 },
+	growToken: number,
+	connections: { RBXScriptConnection },
+}
+
+local TAG = "GatherNode"
+-- In front of you: the node's direction is within this many degrees of
+-- where your character faces.
+local AIM_ANGLE = 75
+local FLY_TIME = 0.7
+local MAX_FLYING = 4 -- item models flying per break
+local CHIP_COUNT = 5
+
+local player = Players.LocalPlayer
+local random = Random.new()
+
+local GatherController = {}
+
+local nodes: { [Model]: Node } = {}
+local swingRemote: RemoteEvent
+local holding = false -- left click held with a tool out
+local nextSwingAt = 0
+local swingTrack: AnimationTrack? = nil
+local swingTrackFor: Model? = nil
+-- Nodes this client just hit itself: skip the server's echo of the wobble.
+local predicted: { [Model]: number } = {}
+local fxFolder: Folder? = nil
+
+local function getFxFolder(): Folder
+	local current = fxFolder
+	if current and current.Parent then
+		return current
+	end
+	local made = Instance.new("Folder")
+	made.Name = "GatherFx"
+	made.Parent = Workspace
+	fxFolder = made
+	return made
+end
+
+local function heldTool(): string?
+	local id = player:GetAttribute("HeldItem")
+	if typeof(id) ~= "string" then
+		return nil
+	end
+	local def = ItemDefs.get(id)
+	return if def then def.tool else nil
+end
+
+local function aliveRoot(): (Model?, BasePart?)
+	local character = player.Character
+	if character == nil then
+		return nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+		return nil, nil
+	end
+	return character, root
+end
+
+-- Node visuals -----------------------------------------------------------------
+
+local function resourceParts(model: Model, kind: NodeType): { BasePart }
+	local list = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and (kind.parts == nil or d.Name == kind.parts) then
+			table.insert(list, d)
+		end
+	end
+	return list
+end
+
+local function setHidden(node: Node, hidden: boolean)
+	for _, part in node.parts do
+		part.LocalTransparencyModifier = if hidden then 1 else 0
+	end
+end
+
+-- Grows the node back in: whole-model nodes (crops) rise from a sprout,
+-- resource parts (ore, berries, fruit) swell back from small.
+local function growBack(node: Node)
+	node.growToken += 1
+	local token = node.growToken
+	local started = os.clock()
+	local duration = 1.2
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.RenderStepped:Connect(function()
+		local alpha = math.clamp((os.clock() - started) / duration, 0, 1)
+		if node.growToken ~= token or node.model.Parent == nil then
+			if connection then
+				connection:Disconnect()
+			end
+			return
+		end
+		local eased = TweenService:GetValue(alpha, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		local scale = 0.15 + 0.85 * eased
+		for _, part in node.parts do
+			local size = node.sizes[part]
+			if size then
+				part.Size = size * scale
+			end
+			part.LocalTransparencyModifier = 1 - math.min(1, alpha * 3)
+		end
+		if alpha >= 1 then
+			for _, part in node.parts do
+				local size = node.sizes[part]
+				if size then
+					part.Size = size
+				end
+				part.LocalTransparencyModifier = 0
+			end
+			if connection then
+				connection:Disconnect()
+			end
+		end
+	end)
+end
+
+local function refreshDepleted(node: Node, animate: boolean)
+	if node.model:GetAttribute("Depleted") == true then
+		node.growToken += 1
+		for _, part in node.parts do
+			local size = node.sizes[part]
+			if size then
+				part.Size = size
+			end
+		end
+		setHidden(node, true)
+	elseif animate then
+		growBack(node)
+	else
+		setHidden(node, false)
+	end
+end
+
+local function register(instance: Instance)
+	if not instance:IsA("Model") or nodes[instance] then
+		return
+	end
+	local typeName = instance:GetAttribute("NodeType")
+	local kind = if typeof(typeName) == "string" then Config.GATHERING.NODES[typeName] else nil
+	if kind == nil then
+		return
+	end
+	local parts = resourceParts(instance, kind)
+	local sizes = {}
+	for _, part in parts do
+		sizes[part] = part.Size
+	end
+	local node: Node = {
+		model = instance,
+		kind = kind,
+		home = instance:GetPivot(),
+		parts = parts,
+		sizes = sizes,
+		growToken = 0,
+		connections = {},
+	}
+	nodes[instance] = node
+	table.insert(
+		node.connections,
+		instance:GetAttributeChangedSignal("Depleted"):Connect(function()
+			refreshDepleted(node, true)
+		end)
+	)
+	refreshDepleted(node, false)
+end
+
+local function unregister(instance: Instance)
+	if not instance:IsA("Model") then
+		return
+	end
+	local node = nodes[instance]
+	if node then
+		node.growToken += 1
+		for _, connection in node.connections do
+			connection:Disconnect()
+		end
+		nodes[instance] = nil
+	end
+end
+
+-- Effects ----------------------------------------------------------------------
+
+local function chipColor(node: Node): Color3
+	local first = node.parts[1]
+	return if first then first.Color else Theme.SILVER
+end
+
+-- A quick wobble: the whole node shakes and settles back.
+local function wobble(node: Node)
+	local model = node.model
+	local home = node.home
+	local started = os.clock()
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - started
+		if t >= 0.25 or model.Parent == nil then
+			model:PivotTo(home)
+			if connection then
+				connection:Disconnect()
+			end
+			return
+		end
+		local strength = (1 - t / 0.25) * 0.12
+		local angle = math.sin(t * 60) * strength
+		if node.kind.parts == nil then
+			-- crops sway from their base
+			model:PivotTo(home * CFrame.Angles(angle, 0, angle * 0.6))
+		else
+			model:PivotTo(
+				home * CFrame.new(math.sin(t * 70) * strength, 0, math.cos(t * 55) * strength)
+			)
+		end
+	end)
+end
+
+local function chips(position: Vector3, color: Color3, count: number)
+	local folder = getFxFolder()
+	for _ = 1, count do
+		local chip = Instance.new("Part")
+		chip.Size = Vector3.one * random:NextNumber(0.2, 0.4)
+		chip.Color = color
+		chip.Material = Enum.Material.SmoothPlastic
+		chip.CanCollide = false
+		chip.CanQuery = false
+		chip.CanTouch = false
+		chip.CastShadow = false
+		chip.CFrame = CFrame.new(position)
+			* CFrame.Angles(random:NextNumber(0, 6.28), random:NextNumber(0, 6.28), 0)
+		chip.AssemblyLinearVelocity = Vector3.new(
+			random:NextNumber(-10, 10),
+			random:NextNumber(10, 20),
+			random:NextNumber(-10, 10)
+		)
+		chip.Parent = folder
+		TweenService:Create(chip, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		task.delay(0.6, chip.Destroy, chip)
+	end
+end
+
+local function nodeCentre(model: Model): Vector3
+	local cframe, size = model:GetBoundingBox()
+	return cframe.Position + Vector3.new(0, -size.Y * 0.15, 0)
+end
+
+-- "+2 Copper Ore" rising over a character.
+local function floatText(character: Model, text: string, color: Color3)
+	local head = character:FindFirstChild("Head")
+	if head == nil or not head:IsA("BasePart") then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "GatherText"
+	gui.Size = UDim2.fromOffset(240, 30)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 80
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Text = text
+	label.TextColor3 = color
+	label.TextSize = 20
+	label.FontFace = Theme.FONT_HEAVY
+	label.TextStrokeTransparency = 0.4
+	label.Parent = gui
+	gui.Adornee = head
+	gui.Parent = head
+	TweenService:Create(gui, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0),
+	}):Play()
+	TweenService:Create(
+		label,
+		TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.8),
+		{ TextTransparency = 1, TextStrokeTransparency = 1 }
+	):Play()
+	task.delay(1.4, gui.Destroy, gui)
+end
+
+-- A small copy of the item that hops up from `from` and flies into the
+-- character, as if pulled there.
+local function flyItem(itemId: string, from: Vector3, character: Model, delay: number)
+	local def = ItemDefs.get(itemId)
+	local model = if def then ItemModels.build(def) else nil
+	if model == nil then
+		local block = Instance.new("Part")
+		block.Size = Vector3.one * 0.5
+		block.Color = Theme.SILVER
+		local holder = Instance.new("Model")
+		block.Parent = holder
+		holder.PrimaryPart = block
+		model = holder
+	end
+	local flying = model :: Model
+	for _, d in flying:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	local _, size = flying:GetBoundingBox()
+	local biggest = math.max(size.X, size.Y, size.Z)
+	if biggest > 0 then
+		flying:ScaleTo(flying:GetScale() * math.min(1, 1.2 / biggest))
+	end
+	local spin = random:NextNumber(4, 7)
+	local side = Vector3.new(random:NextNumber(-1.5, 1.5), 0, random:NextNumber(-1.5, 1.5))
+	flying:PivotTo(CFrame.new(from))
+	flying.Parent = getFxFolder()
+
+	task.delay(delay, function()
+		local started = os.clock()
+		local connection: RBXScriptConnection? = nil
+		connection = RunService.RenderStepped:Connect(function()
+			local t = math.clamp((os.clock() - started) / FLY_TIME, 0, 1)
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if root == nil or not root:IsA("BasePart") or flying.Parent == nil then
+				flying:Destroy()
+				if connection then
+					connection:Disconnect()
+				end
+				return
+			end
+			-- Up and out first, then pulled in, faster and faster.
+			local target = root.Position + Vector3.new(0, 0.5, 0)
+			local peak = from + side + Vector3.new(0, 3.5, 0)
+			local pull = t * t
+			local a = from:Lerp(peak, math.min(1, t * 2.2))
+			local position = a:Lerp(target, pull)
+			local shrink = if t > 0.75 then 1 - (t - 0.75) / 0.25 else 1
+			flying:PivotTo(CFrame.new(position) * CFrame.Angles(0, t * spin * 3, t * spin))
+			for _, d in flying:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.LocalTransparencyModifier = 1 - shrink
+				end
+			end
+			if t >= 1 then
+				flying:Destroy()
+				if connection then
+					connection:Disconnect()
+				end
+			end
+		end)
+	end)
+end
+
+local function collect(source: Vector3, who: Player, itemId: string, amount: number)
+	local character = who.Character
+	if character == nil then
+		return
+	end
+	for index = 1, math.min(amount, MAX_FLYING) do
+		flyItem(itemId, source, character, (index - 1) * 0.08)
+	end
+	if who == player then
+		local def = ItemDefs.get(itemId)
+		local name = if def then def.name else itemId
+		local color = if def then Theme.RARITY_COLORS[def.rarity] or Theme.TEXT else Theme.TEXT
+		task.delay(FLY_TIME * 0.8, floatText, character, `+{amount} {name}`, color)
+	end
+end
+
+-- Swinging ---------------------------------------------------------------------
+
+local function playSwing(character: Model)
+	local id = Config.GATHERING.SWING_ANIMATION_ID
+	if id == "" then
+		MoveAnimator.play(character, "ToolSwing")
+		return
+	end
+	-- Joseph's animation: played on our own character, so Roblox shows it to
+	-- everyone else too.
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
+	if animator == nil then
+		return
+	end
+	if swingTrack == nil or swingTrackFor ~= character then
+		local animation = Instance.new("Animation")
+		animation.AnimationId = id
+		swingTrack = animator:LoadAnimation(animation)
+		swingTrackFor = character
+	end
+	local track = swingTrack
+	if track then
+		track.Priority = Enum.AnimationPriority.Action
+		track:Play(0.05)
+	end
+end
+
+-- The nearest standing node within reach in front of the character.
+local function findTarget(root: BasePart): Node?
+	local position = root.Position
+	local look = root.CFrame.LookVector
+	local flatLook = Vector3.new(look.X, 0, look.Z).Unit
+	local cosLimit = math.cos(math.rad(AIM_ANGLE))
+	local best: Node? = nil
+	local bestDistance = math.huge
+	for model, node in nodes do
+		if model:GetAttribute("Depleted") == true or model.Parent == nil then
+			continue
+		end
+		local cframe, size = model:GetBoundingBox()
+		local localPoint = cframe:PointToObjectSpace(position)
+		local half = size / 2
+		local nearest = Vector3.new(
+			math.clamp(localPoint.X, -half.X, half.X),
+			math.clamp(localPoint.Y, -half.Y, half.Y),
+			math.clamp(localPoint.Z, -half.Z, half.Z)
+		)
+		local distance = (localPoint - nearest).Magnitude
+		if distance > Config.GATHERING.REACH then
+			continue
+		end
+		local toward = cframe.Position - position
+		local flat = Vector3.new(toward.X, 0, toward.Z)
+		-- Standing inside the node's box counts as facing it.
+		if flat.Magnitude > 0.5 and distance > 0.5 and flat.Unit:Dot(flatLook) < cosLimit then
+			continue
+		end
+		if distance < bestDistance then
+			bestDistance = distance
+			best = node
+		end
+	end
+	return best
+end
+
+local function swing()
+	local now = os.clock()
+	if now < nextSwingAt or HudEvents.openWindow ~= nil then
+		return
+	end
+	local character, root = aliveRoot()
+	local tool = heldTool()
+	if character == nil or root == nil or tool == nil then
+		return
+	end
+	nextSwingAt = now + Config.GATHERING.SWING_COOLDOWN
+
+	local target = findTarget(root)
+	if target then
+		-- Turn to face what we're swinging at.
+		local centre = target.model:GetBoundingBox().Position
+		local flat = Vector3.new(centre.X, root.Position.Y, centre.Z)
+		if (flat - root.Position).Magnitude > 0.5 then
+			root.CFrame = CFrame.lookAt(root.Position, flat)
+		end
+	end
+	playSwing(character)
+
+	task.delay(Config.GATHERING.HIT_DELAY, function()
+		local model = if target then target.model else nil
+		swingRemote:FireServer(model)
+		-- Show our own hit straight away; the server's echo is skipped.
+		if
+			target
+			and target.kind.tool == tool
+			and model
+			and model:GetAttribute("Depleted") ~= true
+		then
+			predicted[model] = os.clock()
+			wobble(target)
+			chips(nodeCentre(model), chipColor(target), CHIP_COUNT)
+		end
+	end)
+end
+
+-- True while a tool (not the sword) is in the local player's hand.
+function GatherController.isHolding(): boolean
+	return heldTool() ~= nil
+end
+
+-- The attack button (left click, ButtonX, the phone's Attack button):
+-- CombatController hands it here while a tool is in hand. `down` is
+-- press/release; holding it keeps swinging.
+function GatherController.press(down: boolean)
+	holding = down and heldTool() ~= nil
+	if holding then
+		swing()
+	end
+end
+
+-- Server events ----------------------------------------------------------------
+
+local function onGatherEvent(kind: string, ...: any)
+	if kind == "swing" then
+		local who = ...
+		if
+			typeof(who) ~= "Instance"
+			or who == player
+			or Config.GATHERING.SWING_ANIMATION_ID ~= ""
+		then
+			return
+		end
+		local character = (who :: Player).Character
+		if character then
+			MoveAnimator.play(character, "ToolSwing")
+		end
+	elseif kind == "hit" or kind == "break" then
+		local model, who, itemId, amount = ...
+		if typeof(model) ~= "Instance" then
+			return -- not streamed in here
+		end
+		local node = nodes[model :: Model]
+		if node == nil then
+			return
+		end
+		local mine = who == player
+			and predicted[node.model] ~= nil
+			and os.clock() - predicted[node.model] < 1
+		if not mine then
+			wobble(node)
+			chips(nodeCentre(node.model), chipColor(node), CHIP_COUNT)
+		end
+		if kind == "break" and typeof(who) == "Instance" and typeof(itemId) == "string" then
+			local centre = nodeCentre(node.model)
+			chips(centre, chipColor(node), CHIP_COUNT + 3)
+			collect(centre, who :: Player, itemId, if typeof(amount) == "number" then amount else 1)
+		end
+	elseif kind == "collect" then
+		local source, who, itemId, amount = ...
+		if
+			typeof(source) ~= "Instance"
+			or typeof(who) ~= "Instance"
+			or typeof(itemId) ~= "string"
+		then
+			return
+		end
+		local position = if source:IsA("BasePart")
+			then source.Position
+			elseif source:IsA("Model") then source:GetPivot().Position
+			else nil
+		if position then
+			collect(
+				position,
+				who :: Player,
+				itemId,
+				if typeof(amount) == "number" then amount else 1
+			)
+		end
+	end
+end
+
+function GatherController.start()
+	swingRemote = Remotes.get("GatherSwing")
+	Remotes.get("GatherEvent").OnClientEvent:Connect(onGatherEvent)
+
+	CollectionService:GetInstanceAddedSignal(TAG):Connect(register)
+	CollectionService:GetInstanceRemovedSignal(TAG):Connect(unregister)
+	for _, instance in CollectionService:GetTagged(TAG) do
+		register(instance)
+	end
+
+	player:GetAttributeChangedSignal("HeldItem"):Connect(function()
+		holding = false
+	end)
+
+	-- Holding the button keeps swinging.
+	RunService.Heartbeat:Connect(function()
+		if holding then
+			swing()
+		end
+		local now = os.clock()
+		for model, at in predicted do
+			if now - at > 2 then
+				predicted[model] = nil
+			end
+		end
+	end)
+end
+
+return GatherController

@@ -201,7 +201,11 @@ local function onRequest(player: Player, kind: unknown, arg: unknown)
 		end
 		local root = playerRoot(player)
 		local npcRoot = rootOf(session.model)
-		if root == nil or npcRoot == nil or (root.Position - npcRoot.Position).Magnitude > TALK_RANGE then
+		if
+			root == nil
+			or npcRoot == nil
+			or (root.Position - npcRoot.Position).Magnitude > TALK_RANGE
+		then
 			return
 		end
 		session.done[arg] = true

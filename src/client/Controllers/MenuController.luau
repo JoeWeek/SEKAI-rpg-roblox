@@ -369,6 +369,9 @@ local function open(name: WindowName)
 end
 
 local function activate(id: WindowName | "Map")
+	if HudEvents.openWindow ~= nil and HudEvents.openWindow ~= current then
+		return -- something else has the screen (talking to an NPC)
+	end
 	if id == "Map" then
 		showToast("Map coming soon")
 	else
@@ -562,6 +565,13 @@ function MenuController.start()
 	player:GetAttributeChangedSignal("DataLoaded"):Connect(onDataLoaded)
 	onDataLoaded()
 	HudEvents.toast:connect(showToast)
+
+	-- Other screens (talking to an NPC) hide the menu buttons too.
+	HudEvents.windowChanged:connect(function(name)
+		if current == nil then
+			navGui.Enabled = name == nil and player:GetAttribute("DataLoaded") == true
+		end
+	end)
 
 	-- Keep the open window's numbers live (XP, levels, stats, weapon).
 	player.AttributeChanged:Connect(queueRefresh)

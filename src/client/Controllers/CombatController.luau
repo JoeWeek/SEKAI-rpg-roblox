@@ -58,6 +58,8 @@ end
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
+script.Parent:WaitForChild("GatherController")
+local GatherController = require(script.Parent.GatherController)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
@@ -361,6 +363,9 @@ local function tryAction(action: ActionName)
 	if HudEvents.openWindow ~= nil then
 		return -- clicking around in a window shouldn't swing the sword
 	end
+	if action ~= "Dodge" and GatherController.isHolding() then
+		return -- a tool is in hand; only dodging still works
+	end
 	local character, humanoid, root = getAlive()
 	if character == nil or humanoid == nil or root == nil then
 		return
@@ -469,6 +474,9 @@ end
 -- cocked-back frame; you can't walk or attack, and you turn with the
 -- camera. Jump or dodge cancels it.
 local function startAim()
+	if HudEvents.openWindow ~= nil or GatherController.isHolding() then
+		return
+	end
 	local character, _, root = getAlive()
 	if character == nil or root == nil then
 		return
@@ -769,10 +777,16 @@ local function bindInputs()
 		"SekaiLight",
 		function(_, state: Enum.UserInputState, input: InputObject)
 			if state == Enum.UserInputState.Begin then
-				lightHeld = true
-				tryAction("Light")
+				if GatherController.isHolding() then
+					-- A pickaxe or sickle in hand: swing that instead.
+					GatherController.press(true)
+				else
+					lightHeld = true
+					tryAction("Light")
+				end
 			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
 				lightHeld = false
+				GatherController.press(false)
 			end
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				return Enum.ContextActionResult.Pass

@@ -73,10 +73,15 @@ local NPCS: { [string]: NpcDef } = {
 				{
 					text = "Whatever you cut comes right to you. The crops grow back on their own, so there's always more.",
 				},
-				{ text = "Berries in the woods and apples in the orchard take a sickle too. Off you go!" },
+				{
+					text = "Berries in the woods and apples in the orchard take a sickle too. Off you go!",
+				},
 			},
 			lost = {
-				{ text = "Lost your sickle already? Ha! Take another, and keep a better eye on it.", action = "gift" },
+				{
+					text = "Lost your sickle already? Ha! Take another, and keep a better eye on it.",
+					action = "gift",
+				},
 			},
 			again = {
 				{ text = "Fields are looking good today. Cut all you like, they'll grow back." },
@@ -103,10 +108,15 @@ local NPCS: { [string]: NpcDef } = {
 				{
 					text = "Copper's soft enough for anyone. Iron takes a bit more practice. The ore grows back in the rock after a while.",
 				},
-				{ text = "Take your ore to the Smith on North Street if you want it turned into something useful." },
+				{
+					text = "Take your ore to the Smith on North Street if you want it turned into something useful.",
+				},
 			},
 			lost = {
-				{ text = "No pickaxe? Here, I keep a spare. Don't leave this one in the mine.", action = "gift" },
+				{
+					text = "No pickaxe? Here, I keep a spare. Don't leave this one in the mine.",
+					action = "gift",
+				},
 			},
 			again = {
 				{ text = "The rocks by the quarry wall have fresh ore. Swing true." },
@@ -136,7 +146,10 @@ local NPCS: { [string]: NpcDef } = {
 				{ text = "Now, back to work. This blade won't shape itself." },
 			},
 			lost = {
-				{ text = "Lost your hammer? I've a spare. Try not to drop this one in the forge.", action = "gift" },
+				{
+					text = "Lost your hammer? I've a spare. Try not to drop this one in the forge.",
+					action = "gift",
+				},
 			},
 			again = {
 				{ text = "Bring me ore and coin and we'll talk. Mind the sparks." },

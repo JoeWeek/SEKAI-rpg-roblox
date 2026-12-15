@@ -26,6 +26,10 @@
 --                          one), to see the Inventory full
 --   /clearbag              empty your bag (worn gear stays on)
 --   /cleardrops            remove every dropped item lying around
+--   /regrow                grow every ore rock, crop, bush and tree back now
+--   /forgetnpcs            forget the NPCs you met and what they taught you
+--   /hold [tool]           put a tool in your hand (given if you lack it),
+--                          e.g. /hold pickaxe; no tool puts it away
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +50,8 @@ local WorldDrops = require(script.Parent.InventoryService.WorldDrops)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 local TestArena = require(script.Parent.TestArena)
+local GatheringService = require(script.Parent.GatheringService)
+local NpcService = require(script.Parent.NpcService)
 
 type Handler = (player: Player, args: { string }) -> ()
 
@@ -304,6 +310,38 @@ end
 
 commands.cleardrops = function(player)
 	say(player, `removed {WorldDrops.clear()} dropped items`)
+end
+
+commands.regrow = function(player)
+	local total, depleted = GatheringService.count()
+	GatheringService.regrowAll()
+	say(player, `regrew {depleted} of {total} gathering nodes`)
+end
+
+commands.forgetnpcs = function(player)
+	NpcService.forget(player)
+	say(player, "forgot every NPC and lesson; talk to them again for their gifts")
+end
+
+commands.hold = function(player, args)
+	local text = table.concat(args, " ", 2)
+	local def = if text ~= "" then ItemDefs.find(text) else nil
+	if text == "" then
+		InventoryService.hold(player, nil)
+		say(player, "put the tool away")
+	elseif def == nil then
+		say(player, `no item matches "{text}"`)
+	else
+		if InventoryService.count(player, def.id) == 0 then
+			InventoryService.give(player, def.id, 1)
+		end
+		say(
+			player,
+			if InventoryService.hold(player, def.id)
+				then `holding {def.name}`
+				else `can't hold {def.name}`
+		)
+	end
 end
 
 local function run(player: Player, text: string)
