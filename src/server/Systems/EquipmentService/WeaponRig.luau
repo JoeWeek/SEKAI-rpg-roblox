@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SwordDraw = require(ReplicatedStorage.Shared.Combat.SwordDraw)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
+local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local WeaponHold = require(ReplicatedStorage.Shared.Items.WeaponHold)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local DrawPose = require(script.Parent.DrawPose)
@@ -43,12 +44,6 @@ local DEFAULT_SHEATH: Weapons.SheathLook = {
 }
 local SHEATH_WALL = 0.08 -- scabbard thickness around the blade
 local SCABBARD_WELD = "ScabbardWeld" -- holds the scabbard to the LowerTorso
-
-local SHAPES: { [string]: Enum.PartType } = {
-	Block = Enum.PartType.Block,
-	Ball = Enum.PartType.Ball,
-	Cylinder = Enum.PartType.Cylinder,
-}
 
 -- The character's right hand: RightHand on R15, Right Arm on R6.
 function WeaponRig.findHand(character: Model): BasePart?
@@ -72,44 +67,11 @@ local function makeCosmetic(part: BasePart)
 	part.CastShadow = false
 end
 
-local function buildFromParts(weapon: Weapon): Model
-	local model = Instance.new("Model")
-	for _, spec in weapon.parts do
-		local part = Instance.new("Part")
-		part.Name = spec.name
-		part.Size = spec.size
-		part.CFrame = spec.offset
-		part.Color = spec.color
-		part.Material = spec.material
-		part.Shape = SHAPES[spec.shape or "Block"]
-		part.Reflectance = spec.reflectance or 0
-		part.Parent = model
-	end
-	return model
-end
-
 -- ReplicatedStorage > Assets > `folderName` > `name`, if it's there.
 local function findAsset(folderName: string, name: string): Instance?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = if assets then assets:FindFirstChild(folderName) else nil
 	return if folder then folder:FindFirstChild(name) else nil
-end
-
-local function cloneAsset(weapon: Weapon): Model?
-	if weapon.asset == nil then
-		return nil
-	end
-	local source = findAsset("Weapons", weapon.asset)
-	if source == nil or not source:IsA("Model") then
-		warn(`[Weapons] asset "{weapon.asset}" for {weapon.id} not found, using parts`)
-		return nil
-	end
-	local handle = source:FindFirstChild(Weapons.ROOT_PART, true)
-	if handle == nil or not handle:IsA("BasePart") then
-		warn(`[Weapons] asset "{weapon.asset}" has no part named Handle, using parts`)
-		return nil
-	end
-	return source:Clone()
 end
 
 local function addTrail(model: Model, weapon: Weapon)
@@ -146,7 +108,7 @@ end
 -- Makes the weapon's model (not yet attached to anyone). Every part is
 -- welded to the Handle, so moving the Handle moves the whole weapon.
 function WeaponRig.build(weapon: Weapon): (Model, BasePart)
-	local model = cloneAsset(weapon) or buildFromParts(weapon)
+	local model = ItemModels.weapon(weapon)
 	model.Name = Weapons.MODEL_NAME
 	model:SetAttribute("WeaponId", weapon.id)
 

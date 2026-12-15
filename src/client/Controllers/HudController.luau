@@ -10,7 +10,8 @@
 --     (keys 2-9 and 0) show only once you bind an item to them in the
 --     Inventory (UI/Hotbar), so empty slots don't take room. Hovering a
 --     slot names the item above it. Pressing slot 1's key (or clicking it)
---     draws or sheathes the weapon.
+--     draws or sheathes the weapon; a tool's key takes it in hand
+--     (InventoryController). The drawn weapon's or held tool's slot glows.
 --   * A small character XP bar with your level, above the health bar. It
 --     only shows for a few seconds after your XP changes.
 --
@@ -31,6 +32,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
@@ -50,6 +52,7 @@ type SkillName = Types.SkillName
 type StatName = Types.StatName
 
 type HotbarItem = {
+	id: string,
 	name: string,
 	rarity: string,
 	weapon: boolean,
@@ -57,9 +60,10 @@ type HotbarItem = {
 }
 
 type SlotView = {
+	index: number,
 	button: TextButton,
 	stroke: UIStroke,
-	glow: Frame?,
+	glow: Frame,
 }
 
 local SLOT_SIZE = 54
@@ -91,6 +95,7 @@ local slotItems: { [number]: HotbarItem } = {}
 local lastCharLevel = -1
 local refreshQueued = false
 local hotbarQueued = false
+local hotbarKey = "" -- what the built hotbar shows (see signature)
 local characterConnections: { RBXScriptConnection } = {}
 
 local function formatNumber(value: number): string
@@ -139,22 +144,54 @@ end
 
 -- Hotbar ---------------------------------------------------------------------
 
--- Slot 1 (the weapon) and every bound slot, by slot number.
+-- Slot 1 (the weapon) and every bound slot you have items for, by slot
+-- number.
 local function currentItems(): { [number]: HotbarItem }
 	local list: { [number]: HotbarItem } = {}
 	local weaponId = player:GetAttribute("Weapon")
 	local weapon = if typeof(weaponId) == "string" then Weapons.get(weaponId) else nil
 	if weapon then
-		list[1] = { name = weapon.displayName, rarity = "Common", weapon = true }
+		local def = ItemDefs.get(weapon.id)
+		list[1] = {
+			id = weapon.id,
+			name = weapon.displayName,
+			rarity = if def then def.rarity else "Common",
+			weapon = true,
+		}
 	end
 	for slot = 2, Hotbar.SLOTS do
 		local item = Hotbar.get(slot)
 		if item then
-			list[slot] =
-				{ name = item.name, rarity = item.rarity, weapon = false, count = item.count }
+			list[slot] = {
+				id = item.id,
+				name = item.name,
+				rarity = item.rarity,
+				weapon = false,
+				count = item.count,
+			}
 		end
 	end
 	return list
+end
+
+-- What the hotbar shows, as text: unchanged means no rebuild.
+local function signature(items: { [number]: HotbarItem }): string
+	local parts = {}
+	for slot = 1, Hotbar.SLOTS do
+		local item = items[slot]
+		if item then
+			table.insert(parts, `{slot}:{item.id}:{item.count or 1}`)
+		end
+	end
+	return table.concat(parts, ",")
+end
+
+-- Slot 1 while the sword is out, or the slot of the tool in your hand.
+local function isActive(index: number): boolean
+	if index == 1 then
+		return weaponDrawn()
+	end
+	return Hotbar.heldSlot() == index
 end
 
 local function setHover(view: SlotView, item: HotbarItem, on: boolean)
@@ -163,20 +200,19 @@ local function setHover(view: SlotView, item: HotbarItem, on: boolean)
 		plate.Visible = on
 	end
 	view.button.BackgroundColor3 = if on then Theme.SLOT_HOVER else Theme.SLOT
-	local drawn = item.weapon and weaponDrawn()
-	view.stroke.Color = if on or drawn then Theme.ACCENT else Theme.SILVER
-	view.stroke.Transparency = if on or drawn then 0 elseif item.weapon then 0.4 else 0.7
+	local active = isActive(view.index)
+	view.stroke.Color = if on or active then Theme.ACCENT else Theme.SILVER
+	view.stroke.Transparency = if on or active then 0 elseif item.weapon then 0.4 else 0.7
 end
 
-local function refreshDrawn()
-	local view = slotViews[1]
-	local item = slotItems[1]
-	if view and item and item.weapon then
-		local drawn = weaponDrawn()
-		if view.glow then
-			view.glow.Visible = drawn
+-- Lights up the drawn weapon's slot and the held tool's slot.
+local function refreshActive()
+	for index, view in slotViews do
+		local item = slotItems[index]
+		if item then
+			view.glow.Visible = isActive(index)
+			setHover(view, item, false)
 		end
-		setHover(view, item, false)
 	end
 end
 
@@ -198,45 +234,43 @@ local function buildSlot(index: number, item: HotbarItem): SlotView
 	button.LayoutOrder = index * 2
 	local color = Theme.RARITY_COLORS[item.rarity] or Theme.TEXT
 
-	local glow: Frame? = nil
-	if item.weapon then
-		-- Accent glow along the bottom while the weapon is drawn.
-		local g = Widgets.make("Frame", {
-			Name = "Glow",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.fromScale(1, 0.5),
-			BackgroundColor3 = Theme.ACCENT,
-			BorderSizePixel = 0,
-			Visible = false,
-			Parent = button,
-		})
-		Widgets.corner(g, Theme.SLOT_RADIUS)
-		Widgets.make("UIGradient", {
-			Rotation = 90,
-			Transparency = NumberSequence.new(1, 0.45),
-			Parent = g,
-		})
-		glow = g
-		Widgets.make("ViewportFrame", {
-			Name = "Icon",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Ambient = Color3.fromRGB(170, 160, 150),
-			LightColor = Color3.fromRGB(255, 244, 228),
-			Parent = button,
-		})
-		local fallback =
-			Widgets.label(button, item.name:sub(1, 1):upper(), 22, color, Theme.FONT_TITLE)
-		fallback.Name = "Fallback"
-		fallback.Size = UDim2.fromScale(1, 1)
-		fallback.TextXAlignment = Enum.TextXAlignment.Center
-	else
-		-- No item art yet: a rarity-coloured gem stands in.
-		local gem = Widgets.diamond(button, 18, color, Theme.SILVER)
-		gem.AnchorPoint = Vector2.new(0.5, 0.5)
-		gem.Position = UDim2.fromScale(0.5, 0.5)
-		gem.BackgroundTransparency = 0.15
+	-- Accent glow along the bottom while the weapon is drawn or the tool is
+	-- in your hand.
+	local glow = Widgets.make("Frame", {
+		Name = "Glow",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0.5),
+		BackgroundColor3 = Theme.ACCENT,
+		BorderSizePixel = 0,
+		Visible = false,
+		Parent = button,
+	})
+	Widgets.corner(glow, Theme.SLOT_RADIUS)
+	Widgets.make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new(1, 0.45),
+		Parent = glow,
+	})
+
+	local viewport = Widgets.make("ViewportFrame", {
+		Name = "Icon",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(170, 160, 150),
+		LightColor = Color3.fromRGB(255, 244, 228),
+		Parent = button,
+	})
+	local fallback = Widgets.label(button, item.name:sub(1, 1):upper(), 22, color, Theme.FONT_TITLE)
+	fallback.Name = "Fallback"
+	fallback.Size = UDim2.fromScale(1, 1)
+	fallback.TextXAlignment = Enum.TextXAlignment.Center
+	fallback.Visible = false
+	if not item.weapon then
+		-- The weapon's icon is drawn from the one in your hand (below);
+		-- other items get their 3D model.
+		local def = ItemDefs.get(item.id)
+		fallback.Visible = def == nil or not ItemIcon.item(viewport, def)
 	end
 
 	local key = Widgets.label(button, Hotbar.KEY_LABELS[index], 12, Theme.MUTED, Theme.FONT_BOLD)
@@ -256,7 +290,7 @@ local function buildSlot(index: number, item: HotbarItem): SlotView
 	local plate = Widgets.namePlate(button)
 	plate.set(item.name, color)
 
-	local view: SlotView = { button = button, stroke = stroke, glow = glow }
+	local view: SlotView = { index = index, button = button, stroke = stroke, glow = glow }
 	button.MouseEnter:Connect(function()
 		setHover(view, item, true)
 		UiSounds.play("Hover")
@@ -274,6 +308,15 @@ end
 
 local function rebuildHotbar()
 	hotbarQueued = false
+	local items = currentItems()
+	local key = signature(items)
+	if key == hotbarKey then
+		-- Same items: only the drawn/held highlight may have changed.
+		refreshActive()
+		return
+	end
+	hotbarKey = key
+
 	for _, view in slotViews do
 		view.button:Destroy()
 	end
@@ -283,7 +326,7 @@ local function rebuildHotbar()
 		end
 	end
 	table.clear(slotViews)
-	slotItems = currentItems()
+	slotItems = items
 
 	local count = 0
 	for slot = 1, Hotbar.SLOTS do
@@ -318,13 +361,21 @@ local function rebuildHotbar()
 	if weaponView then
 		drawWeaponIcon(weaponView)
 	end
-	refreshDrawn()
+	refreshActive()
 end
 
 local function queueHotbar()
 	if not hotbarQueued then
 		hotbarQueued = true
 		task.defer(rebuildHotbar)
+	end
+end
+
+-- The weapon model was (re)built: redraw slot 1's icon from it.
+local function redrawWeaponIcon()
+	local view = slotViews[1]
+	if view then
+		drawWeaponIcon(view)
 	end
 end
 
@@ -509,14 +560,14 @@ local function watchCharacter(character: Model)
 	end
 	table.insert(
 		characterConnections,
-		character:GetAttributeChangedSignal("WeaponDrawn"):Connect(refreshDrawn)
+		character:GetAttributeChangedSignal("WeaponDrawn"):Connect(refreshActive)
 	)
 	-- The weapon model gets (re)built after spawning: redraw its icon.
 	table.insert(
 		characterConnections,
 		character.ChildAdded:Connect(function(child)
 			if child.Name == "Weapon" then
-				queueHotbar()
+				task.defer(redrawWeaponIcon)
 			end
 		end)
 	)
@@ -715,7 +766,7 @@ function HudController.start()
 
 	buildHud()
 	player.AttributeChanged:Connect(function(name)
-		if name == "Weapon" or name == "DevItems" then
+		if name == "Weapon" or name == "HeldItem" then
 			queueHotbar()
 		elseif name == "Stamina" or name == "MaxStamina" or name == "Mana" or name == "MaxMana" then
 			refreshVitals()

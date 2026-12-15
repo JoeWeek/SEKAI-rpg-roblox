@@ -1,0 +1,581 @@
+--!strict
+-- Simple 3D looks for items that don't have a model yet, built from a few
+-- parts. The Inventory draws them in its slots, and a dropped item lies on
+-- the ground as one.
+--
+-- Each function returns a list of parts around the origin, +Y up, seen
+-- from the front (+Z), about 1-2 studs across. An item can swap its look
+-- for a real model any time: put a Model with the item's id in
+-- ReplicatedStorage > Assets > Items (the repo's assets/Items folder).
+
+export type PartShape = "Block" | "Ball" | "Cylinder" | "Wedge"
+
+export type IconPart = {
+	size: Vector3,
+	offset: CFrame, -- from the centre of the look
+	color: Color3,
+	material: Enum.Material?, -- default SmoothPlastic
+	shape: PartShape?, -- default Block
+	transparency: number?,
+	reflectance: number?,
+}
+
+export type Look = { IconPart }
+
+local IconShapes = {}
+
+local rad = math.rad
+
+local WOOD = Color3.fromRGB(110, 74, 46)
+local DARK_WOOD = Color3.fromRGB(72, 48, 30)
+local CORK = Color3.fromRGB(150, 110, 70)
+local GLASS = Color3.fromRGB(210, 230, 235)
+local IRON = Color3.fromRGB(150, 155, 165)
+local STONE = Color3.fromRGB(112, 106, 100)
+local LEAF = Color3.fromRGB(86, 140, 70)
+local LEATHER = Color3.fromRGB(112, 74, 46)
+
+local function part(
+	size: Vector3,
+	at: Vector3,
+	color: Color3,
+	material: Enum.Material?,
+	shape: PartShape?,
+	turn: Vector3? -- degrees about X, Y, Z
+): IconPart
+	local offset = CFrame.new(at)
+	if turn then
+		offset *= CFrame.Angles(rad(turn.X), rad(turn.Y), rad(turn.Z))
+	end
+	return { size = size, offset = offset, color = color, material = material, shape = shape }
+end
+
+-- A cylinder standing up (Roblox cylinders lie along X).
+local function upright(
+	length: number,
+	width: number,
+	at: Vector3,
+	color: Color3,
+	material: Enum.Material?
+): IconPart
+	return part(
+		Vector3.new(length, width, width),
+		at,
+		color,
+		material,
+		"Cylinder",
+		Vector3.new(0, 0, 90)
+	)
+end
+
+-- Potion bottle: round glass belly, liquid inside, neck and cork.
+function IconShapes.flask(liquid: Color3): Look
+	local glass =
+		part(Vector3.one * 1.05, Vector3.new(0, -0.2, 0), GLASS, Enum.Material.Glass, "Ball")
+	glass.transparency = 0.55
+	return {
+		glass,
+		part(
+			Vector3.one * 0.86,
+			Vector3.new(0, -0.22, 0),
+			liquid,
+			Enum.Material.SmoothPlastic,
+			"Ball"
+		),
+		upright(0.5, 0.36, Vector3.new(0, 0.48, 0), GLASS, Enum.Material.Glass),
+		upright(0.24, 0.3, Vector3.new(0, 0.82, 0), CORK, Enum.Material.Wood),
+	}
+end
+
+-- A round loaf with scored top.
+function IconShapes.loaf(crust: Color3): Look
+	local score = crust:Lerp(Color3.new(1, 0.95, 0.85), 0.45)
+	return {
+		part(
+			Vector3.new(1.5, 0.85, 0.85),
+			Vector3.zero,
+			crust,
+			Enum.Material.SmoothPlastic,
+			"Cylinder"
+		),
+		part(
+			Vector3.new(0.08, 0.1, 0.6),
+			Vector3.new(-0.35, 0.4, 0),
+			score,
+			nil,
+			nil,
+			Vector3.new(0, 25, 0)
+		),
+		part(
+			Vector3.new(0.08, 0.1, 0.6),
+			Vector3.new(0, 0.42, 0),
+			score,
+			nil,
+			nil,
+			Vector3.new(0, 25, 0)
+		),
+		part(
+			Vector3.new(0.08, 0.1, 0.6),
+			Vector3.new(0.35, 0.4, 0),
+			score,
+			nil,
+			nil,
+			Vector3.new(0, 25, 0)
+		),
+	}
+end
+
+-- A sprig: two leaves on a stem.
+function IconShapes.sprig(color: Color3): Look
+	return {
+		part(
+			Vector3.new(0.08, 1.4, 0.08),
+			Vector3.new(0, -0.1, 0),
+			color:Lerp(Color3.new(0.2, 0.3, 0.1), 0.5)
+		),
+		part(
+			Vector3.new(0.38, 0.85, 0.06),
+			Vector3.new(-0.25, 0.2, 0),
+			color,
+			nil,
+			nil,
+			Vector3.new(0, 0, 30)
+		),
+		part(
+			Vector3.new(0.38, 0.85, 0.06),
+			Vector3.new(0.25, 0.35, 0),
+			color,
+			nil,
+			nil,
+			Vector3.new(0, 0, -30)
+		),
+		part(Vector3.new(0.3, 0.6, 0.06), Vector3.new(0, 0.75, 0), color),
+	}
+end
+
+-- Round iron bomb with a lit fuse.
+function IconShapes.bomb(): Look
+	return {
+		part(
+			Vector3.one * 1.1,
+			Vector3.new(0, -0.15, 0),
+			Color3.fromRGB(45, 42, 44),
+			Enum.Material.Metal,
+			"Ball"
+		),
+		upright(0.2, 0.3, Vector3.new(0, 0.45, 0), IRON, Enum.Material.Metal),
+		part(
+			Vector3.new(0.07, 0.35, 0.07),
+			Vector3.new(0.08, 0.68, 0),
+			CORK,
+			nil,
+			nil,
+			Vector3.new(0, 0, -20)
+		),
+		part(
+			Vector3.one * 0.2,
+			Vector3.new(0.15, 0.88, 0),
+			Color3.fromRGB(255, 170, 60),
+			Enum.Material.Neon,
+			"Ball"
+		),
+	}
+end
+
+-- Wooden torch with a flame.
+function IconShapes.torch(): Look
+	return {
+		upright(1.5, 0.2, Vector3.new(0, -0.35, 0), WOOD, Enum.Material.Wood),
+		upright(
+			0.4,
+			0.32,
+			Vector3.new(0, 0.5, 0),
+			Color3.fromRGB(90, 70, 55),
+			Enum.Material.Fabric
+		),
+		part(
+			Vector3.one * 0.42,
+			Vector3.new(0, 0.82, 0),
+			Color3.fromRGB(255, 120, 40),
+			Enum.Material.Neon,
+			"Ball"
+		),
+		part(
+			Vector3.one * 0.24,
+			Vector3.new(0, 1.02, 0),
+			Color3.fromRGB(255, 215, 110),
+			Enum.Material.Neon,
+			"Ball"
+		),
+	}
+end
+
+-- A single big scale, set on its corner.
+function IconShapes.scale(color: Color3): Look
+	return {
+		part(
+			Vector3.new(0.85, 0.85, 0.12),
+			Vector3.zero,
+			color,
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(0, 0, 45)
+		),
+		part(
+			Vector3.new(0.5, 0.5, 0.14),
+			Vector3.new(0, 0, 0.01),
+			color:Lerp(Color3.new(1, 1, 1), 0.3),
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(0, 0, 45)
+		),
+	}
+end
+
+-- A rock with chunks of ore poking out.
+function IconShapes.ore(color: Color3): Look
+	return {
+		part(Vector3.one * 1.05, Vector3.zero, STONE, Enum.Material.Slate, "Ball"),
+		part(
+			Vector3.one * 0.36,
+			Vector3.new(-0.32, 0.25, 0.3),
+			color,
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(20, 30, 10)
+		),
+		part(
+			Vector3.one * 0.3,
+			Vector3.new(0.3, 0.05, 0.38),
+			color,
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(40, 10, 30)
+		),
+		part(
+			Vector3.one * 0.26,
+			Vector3.new(0.05, 0.42, 0.22),
+			color,
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(10, 45, 20)
+		),
+	}
+end
+
+-- A metal ingot.
+function IconShapes.bar(color: Color3): Look
+	return {
+		part(Vector3.new(1.4, 0.36, 0.62), Vector3.zero, color, Enum.Material.Metal),
+		part(
+			Vector3.new(1.16, 0.12, 0.42),
+			Vector3.new(0, 0.22, 0),
+			color:Lerp(Color3.new(1, 1, 1), 0.15),
+			Enum.Material.Metal
+		),
+	}
+end
+
+-- A tied bundle of wheat.
+function IconShapes.wheat(): Look
+	local stalk = Color3.fromRGB(214, 180, 96)
+	local ear = Color3.fromRGB(226, 196, 110)
+	local look: Look = {}
+	for index, x in { -0.24, -0.08, 0.08, 0.24 } do
+		local lean = (index - 2.5) * 6
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.06, 1.3, 0.06),
+				Vector3.new(x, -0.2, 0),
+				stalk,
+				nil,
+				nil,
+				Vector3.new(0, 0, -lean)
+			)
+		)
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.14, 0.45, 0.12),
+				Vector3.new(x * 1.35, 0.62, 0),
+				ear,
+				nil,
+				nil,
+				Vector3.new(0, 0, -lean)
+			)
+		)
+	end
+	table.insert(look, part(Vector3.new(0.6, 0.1, 0.16), Vector3.new(0, -0.15, 0.02), LEATHER))
+	return look
+end
+
+-- A corn cob in its husk.
+function IconShapes.corn(): Look
+	local husk = Color3.fromRGB(140, 170, 80)
+	return {
+		upright(1.2, 0.48, Vector3.new(0, 0.05, 0), Color3.fromRGB(240, 200, 70)),
+		part(
+			Vector3.new(0.3, 1.0, 0.06),
+			Vector3.new(-0.2, -0.15, 0.1),
+			husk,
+			nil,
+			nil,
+			Vector3.new(0, 0, 18)
+		),
+		part(
+			Vector3.new(0.3, 1.0, 0.06),
+			Vector3.new(0.2, -0.15, 0.1),
+			husk,
+			nil,
+			nil,
+			Vector3.new(0, 0, -18)
+		),
+	}
+end
+
+-- A cluster of berries on a leaf.
+function IconShapes.berries(color: Color3): Look
+	return {
+		part(
+			Vector3.new(0.9, 0.5, 0.06),
+			Vector3.new(0.1, 0.35, -0.2),
+			LEAF,
+			nil,
+			nil,
+			Vector3.new(0, 0, -20)
+		),
+		part(Vector3.one * 0.42, Vector3.new(-0.22, -0.05, 0), color, nil, "Ball"),
+		part(Vector3.one * 0.42, Vector3.new(0.2, -0.05, 0), color, nil, "Ball"),
+		part(Vector3.one * 0.42, Vector3.new(0, 0.25, 0.05), color, nil, "Ball"),
+		part(Vector3.one * 0.38, Vector3.new(0, -0.33, 0.05), color, nil, "Ball"),
+	}
+end
+
+-- An apple with a stem and leaf.
+function IconShapes.apple(color: Color3): Look
+	return {
+		part(Vector3.one * 1.0, Vector3.zero, color, nil, "Ball"),
+		part(
+			Vector3.new(0.07, 0.3, 0.07),
+			Vector3.new(0, 0.55, 0),
+			DARK_WOOD,
+			nil,
+			nil,
+			Vector3.new(0, 0, -10)
+		),
+		part(
+			Vector3.new(0.3, 0.14, 0.05),
+			Vector3.new(0.18, 0.62, 0),
+			LEAF,
+			nil,
+			nil,
+			Vector3.new(0, 0, 20)
+		),
+	}
+end
+
+-- A helmet: dome, brim and nose guard.
+function IconShapes.helm(color: Color3, trim: Color3, material: Enum.Material?): Look
+	return {
+		part(Vector3.one * 1.1, Vector3.new(0, 0.05, 0), color, material, "Ball"),
+		upright(0.16, 1.18, Vector3.new(0, -0.08, 0), trim, material),
+		part(Vector3.new(0.14, 0.5, 0.08), Vector3.new(0, -0.3, 0.55), trim, material),
+	}
+end
+
+-- A chest piece: body, shoulders and belt.
+function IconShapes.chest(color: Color3, trim: Color3, material: Enum.Material?): Look
+	return {
+		part(Vector3.new(1.1, 1.05, 0.5), Vector3.zero, color, material),
+		part(Vector3.one * 0.46, Vector3.new(-0.62, 0.38, 0), trim, material, "Ball"),
+		part(Vector3.one * 0.46, Vector3.new(0.62, 0.38, 0), trim, material, "Ball"),
+		part(
+			Vector3.new(1.14, 0.16, 0.54),
+			Vector3.new(0, -0.32, 0),
+			DARK_WOOD,
+			Enum.Material.Fabric
+		),
+		part(
+			Vector3.new(0.18, 0.14, 0.04),
+			Vector3.new(0, -0.32, 0.28),
+			Color3.fromRGB(200, 200, 205),
+			Enum.Material.Metal
+		),
+	}
+end
+
+-- Leggings: waistband and two legs.
+function IconShapes.legs(color: Color3, trim: Color3, material: Enum.Material?): Look
+	return {
+		part(Vector3.new(1.0, 0.24, 0.46), Vector3.new(0, 0.55, 0), trim, material),
+		part(Vector3.new(0.42, 1.1, 0.42), Vector3.new(-0.25, -0.12, 0), color, material),
+		part(Vector3.new(0.42, 1.1, 0.42), Vector3.new(0.25, -0.12, 0), color, material),
+	}
+end
+
+-- A pair of boots.
+function IconShapes.boots(color: Color3, trim: Color3, material: Enum.Material?): Look
+	local look: Look = {}
+	for _, x in { -0.3, 0.3 } do
+		table.insert(
+			look,
+			part(Vector3.new(0.38, 0.7, 0.38), Vector3.new(x, 0.15, -0.1), color, material)
+		)
+		table.insert(
+			look,
+			part(Vector3.new(0.38, 0.26, 0.7), Vector3.new(x, -0.28, 0.06), color, material)
+		)
+		table.insert(
+			look,
+			part(Vector3.new(0.42, 0.1, 0.42), Vector3.new(x, 0.48, -0.1), trim, material)
+		)
+	end
+	return look
+end
+
+-- A round shield facing the front, with a metal boss.
+function IconShapes.shield(color: Color3, trim: Color3, material: Enum.Material?): Look
+	return {
+		part(
+			Vector3.new(0.16, 1.5, 1.5),
+			Vector3.zero,
+			trim,
+			Enum.Material.Metal,
+			"Cylinder",
+			Vector3.new(0, 90, 0)
+		),
+		part(
+			Vector3.new(0.18, 1.32, 1.32),
+			Vector3.new(0, 0, 0.01),
+			color,
+			material,
+			"Cylinder",
+			Vector3.new(0, 90, 0)
+		),
+		part(Vector3.one * 0.4, Vector3.new(0, 0, 0.1), trim, Enum.Material.Metal, "Ball"),
+	}
+end
+
+-- A ring: a band of eight short pieces with a gem on top.
+function IconShapes.ring(band: Color3, gem: Color3): Look
+	local look: Look = {}
+	local radius = 0.42
+	for step = 0, 7 do
+		local angle = step * math.pi / 4
+		table.insert(look, {
+			size = Vector3.new(0.36, 0.12, 0.14),
+			offset = CFrame.new(math.cos(angle) * radius, math.sin(angle) * radius - 0.1, 0)
+				* CFrame.Angles(0, 0, angle + math.pi / 2),
+			color = band,
+			material = Enum.Material.Metal,
+		})
+	end
+	table.insert(
+		look,
+		part(Vector3.one * 0.34, Vector3.new(0, 0.38, 0), gem, Enum.Material.Glass, "Ball")
+	)
+	return look
+end
+
+-- An amulet: a chain and a pendant with a gem.
+function IconShapes.amulet(chain: Color3, gem: Color3): Look
+	local look: Look = {}
+	for step = -3, 3 do
+		local x = step * 0.16
+		table.insert(
+			look,
+			part(
+				Vector3.one * 0.12,
+				Vector3.new(x, 0.55 - (x * x) * 1.4, 0),
+				chain,
+				Enum.Material.Metal,
+				"Ball"
+			)
+		)
+	end
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.6, 0.6, 0.12),
+			Vector3.new(0, -0.15, 0),
+			chain,
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(0, 0, 45)
+		)
+	)
+	table.insert(
+		look,
+		part(Vector3.one * 0.36, Vector3.new(0, -0.15, 0.06), gem, Enum.Material.Glass, "Ball")
+	)
+	return look
+end
+
+-- A pickaxe: long handle and a curved head.
+function IconShapes.pickaxe(head: Color3): Look
+	return {
+		part(Vector3.new(0.14, 1.9, 0.14), Vector3.new(0, -0.15, 0), WOOD, Enum.Material.Wood),
+		part(
+			Vector3.new(0.85, 0.2, 0.2),
+			Vector3.new(-0.38, 0.72, 0),
+			head,
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(0, 0, -15)
+		),
+		part(
+			Vector3.new(0.85, 0.2, 0.2),
+			Vector3.new(0.38, 0.72, 0),
+			head,
+			Enum.Material.Metal,
+			nil,
+			Vector3.new(0, 0, 15)
+		),
+		part(Vector3.new(0.26, 0.3, 0.26), Vector3.new(0, 0.78, 0), head, Enum.Material.Metal),
+	}
+end
+
+-- A sickle: short handle and a hooked blade.
+function IconShapes.sickle(blade: Color3): Look
+	local look: Look = {
+		part(Vector3.new(0.16, 0.8, 0.16), Vector3.new(0, -0.6, 0), WOOD, Enum.Material.Wood),
+	}
+	local radius = 0.55
+	for step = 0, 5 do
+		local angle = rad(-20 + step * 38)
+		table.insert(look, {
+			size = Vector3.new(0.34, 0.12, 0.06),
+			offset = CFrame.new(math.cos(angle) * radius - 0.5, math.sin(angle) * radius - 0.05, 0)
+				* CFrame.Angles(0, 0, angle + math.pi / 2),
+			color = blade,
+			material = Enum.Material.Metal,
+		})
+	end
+	return look
+end
+
+-- A smith's hammer.
+function IconShapes.hammer(head: Color3): Look
+	return {
+		part(Vector3.new(0.14, 1.6, 0.14), Vector3.new(0, -0.2, 0), WOOD, Enum.Material.Wood),
+		part(Vector3.new(0.8, 0.4, 0.4), Vector3.new(0, 0.65, 0), head, Enum.Material.Metal),
+		part(
+			Vector3.new(0.1, 0.44, 0.44),
+			Vector3.new(-0.42, 0.65, 0),
+			head:Lerp(Color3.new(0, 0, 0), 0.25),
+			Enum.Material.Metal
+		),
+	}
+end
+
+-- Colours other catalogs reuse.
+IconShapes.COLORS = {
+	WOOD = WOOD,
+	IRON = IRON,
+	LEATHER = LEATHER,
+	STONE = STONE,
+	LEAF = LEAF,
+}
+
+return IconShapes

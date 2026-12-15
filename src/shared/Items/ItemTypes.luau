@@ -1,0 +1,73 @@
+--!strict
+-- Types for the item catalog (see ItemDefs). Kept apart so the catalog
+-- files under Catalog/ can use them without requiring ItemDefs.
+
+local IconShapes = require(script.Parent.IconShapes)
+local Types = require(script.Parent.Parent.Types)
+
+export type ItemKind = "Weapon" | "Armor" | "Accessory" | "Consumable" | "Material" | "Tool"
+
+export type Rarity = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary"
+
+-- The eight equipment slots in the Inventory.
+export type EquipSlot =
+	"Helmet"
+	| "Chest"
+	| "Legs"
+	| "Boots"
+	| "Weapon"
+	| "OffHand"
+	| "Ring"
+	| "Amulet"
+
+-- What a tool is for (gathering checks this, see InventoryService.findTool).
+export type ToolKind = "Pickaxe" | "Sickle" | "Hammer" | "Axe"
+
+-- A skill level an item needs before it can be equipped.
+export type Requirement = {
+	skill: Types.SkillName,
+	level: number,
+}
+
+-- One row in a Catalog/ file. Leave out what doesn't apply.
+export type ItemRow = {
+	id: string, -- never change it once players have the item: saves use it
+	name: string?, -- weapons take theirs from the Weapons catalog
+	kind: ItemKind,
+	rarity: Rarity,
+	note: string?, -- a line of flavour or what it does, for the tooltip
+	stack: number?, -- most per bag slot (default Config.ITEMS.DEFAULT_STACK; gear and tools 1)
+	sellable: boolean?, -- default true
+	slot: EquipSlot?, -- gear: where it's worn
+	-- Gear: flat stats added while it's worn (a weapon's damage comes from
+	-- the Weapons catalog instead).
+	stats: { [Types.StatName]: number }?,
+	-- Gear: % added to each stat% while it's worn (see StatMath).
+	bonus: { [Types.StatName]: number }?,
+	requires: Requirement?,
+	tool: ToolKind?,
+	toolPower: number?, -- better tools gather faster (default 1)
+	icon: IconShapes.Look?, -- part-built look (see IconShapes)
+}
+
+-- A finished catalog entry (ItemDefs fills in the defaults).
+export type ItemDef = {
+	id: string,
+	name: string,
+	kind: ItemKind,
+	rarity: Rarity,
+	note: string,
+	stack: number,
+	sellable: boolean,
+	slot: EquipSlot?,
+	stats: { [Types.StatName]: number }?,
+	bonus: { [Types.StatName]: number }?,
+	requires: Requirement?,
+	tool: ToolKind?,
+	toolPower: number,
+	icon: IconShapes.Look?,
+	weapon: string?, -- Weapons catalog id, for weapons
+	class: Types.ClassName?, -- only this class can equip it
+}
+
+return nil

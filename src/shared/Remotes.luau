@@ -8,6 +8,8 @@
 --   CombatRequest  client -> server  (action, ...)   see CombatService
 --   CombatEvent    server -> clients (kind, ...)     see CombatService
 --   SprintState    client -> server  (sprinting: boolean)  see VitalsService
+--   InventoryRequest  client -> server  (seq, action, ...)  see InventoryService
+--   InventorySync     server -> owner   (snapshot)          see InventoryService
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,6 +20,8 @@ export type RemoteName =
 	| "CombatRequest"
 	| "CombatEvent"
 	| "SprintState"
+	| "InventoryRequest"
+	| "InventorySync"
 
 local FOLDER_NAME = "Remotes"
 

@@ -2,11 +2,18 @@
 -- ItemIcon: 3D pictures in the UI, drawn with ViewportFrames.
 --
 --   ItemIcon.weapon(viewport, weaponModel)   a sword tilted like an RPG icon
+--   ItemIcon.item(viewport, def)             any item (see Shared/Items/ItemModels)
 --   ItemIcon.avatar(viewport, character)     your character, standing
 --
--- Both draw a copy of the real model, so whatever the player holds or
--- wears is what shows. Neither updates by itself: call again when the
--- model changes.
+-- Each draws a copy of the real model, so whatever the player holds or
+-- wears is what shows. None updates by itself: call again when the model
+-- changes.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
+local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
+local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 
 local ItemIcon = {}
 
@@ -103,6 +110,44 @@ function ItemIcon.weapon(viewport: ViewportFrame, source: Model): boolean
 	local distance = radius / math.sin(math.rad(ICON_FOV / 2)) * 0.8
 	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0, distance), center)
 	clone.Parent = viewport
+	return true
+end
+
+-- How non-weapon items are turned: a little from above and to the side.
+local ITEM_TURN = CFrame.Angles(math.rad(18), math.rad(-28), 0)
+
+-- Draws any item: weapons like ItemIcon.weapon, everything else turned
+-- three-quarters and fitted to the frame. Returns false if the item has no
+-- look (show something else instead).
+function ItemIcon.item(viewport: ViewportFrame, def: ItemDefs.ItemDef): boolean
+	if def.weapon then
+		local weapon = Weapons.get(def.weapon)
+		if weapon == nil then
+			freshCamera(viewport, ICON_FOV)
+			return false
+		end
+		local model = ItemModels.weapon(weapon)
+		local ok = ItemIcon.weapon(viewport, model)
+		model:Destroy()
+		return ok
+	end
+	local camera = freshCamera(viewport, ICON_FOV)
+	local model = ItemModels.build(def)
+	if model == nil then
+		return false
+	end
+	strip(model, false)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	model:PivotTo(ITEM_TURN * model:GetPivot())
+	local box, size = model:GetBoundingBox()
+	local radius = math.max(size.Magnitude / 2, 0.3)
+	local distance = radius / math.sin(math.rad(ICON_FOV / 2)) * 0.9
+	camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 0, distance), box.Position)
+	model.Parent = viewport
 	return true
 end
 

@@ -1,17 +1,24 @@
 --!strict
--- The Inventory window (I): your character with its equipment slots, your
--- stats, and the item grid.
+-- The Inventory window (I): your character with its eight equipment
+-- slots, your stats, the bag (60 slots) and, in a box of its own under
+-- them, the hotbar's ten keys.
 --
--- Under it, in a box of its own, the hotbar's ten slots (keys 1-9 and 0):
--- drag a consumable from your items onto a slot to bind it to that key,
--- drag a slot onto another to swap them, and drag it off the bar (or
--- right-click it) to clear it. Slot 1 is always your primary weapon. On
--- the HUD only the filled slots show.
+-- Every item can be moved two ways:
+--   Drag and drop
+--     bag -> bag          move it, stack it onto the same item, or swap
+--     bag -> its gear slot  put it on (what was worn takes its place)
+--     gear slot -> bag    take it off (onto gear for the same slot: swap)
+--     bag -> hotbar 2-0   bind a consumable or tool to that key
+--     hotbar -> hotbar    swap two keys; hotbar -> anywhere else clears it
+--     anything -> outside the window   drop it on the ground
+--   Click (or right-click) an item for a small menu: Equip / Unequip, Add
+--   to hotbar / Remove from hotbar, Drop one, Drop all.
 --
--- There's no item system yet: the weapon you hold shows in the Weapon slot
--- (drawn in 3D), armour slots are empty, and the item grid holds test
--- consumables from the Studio chat command /items <count>. Hover an item
--- for its tooltip.
+-- Hover any item for its tooltip: stats, how it compares with what you
+-- wear, what it needs, and what's in the stack. The chips above the bag
+-- fade out everything that isn't of that kind.
+--
+-- Moves show straight away and the server checks them (UI/Items).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -21,10 +28,12 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
-local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local Bag = require(ReplicatedStorage.Shared.Items.Bag)
+local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local Hotbar = require(script.Parent.Parent.Hotbar)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
+local Items = require(script.Parent.Parent.Items)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local Widgets = require(script.Parent.Parent.Widgets)
@@ -32,14 +41,35 @@ local WindowParts = require(script.Parent.WindowParts)
 
 type StatName = Types.StatName
 type SkillName = Types.SkillName
-type Item = Hotbar.Item
+type Stack = Types.ItemStack
+type ItemDef = ItemDefs.ItemDef
 
 type TooltipLine = { text: string, color: Color3, size: number?, title: boolean? }
 
--- An item being dragged: from the grid (`from` nil) or a hotbar slot.
+-- A place an item can be. `index` is the bag slot, the hotbar key (1-10),
+-- or the position in ItemDefs.EQUIP_SLOTS.
+type SpotKind = "bag" | "equip" | "hotbar"
+type Spot = { kind: SpotKind, index: number }
+
+-- One slot on screen.
+type Cell = {
+	spot: Spot,
+	button: TextButton,
+	stroke: UIStroke,
+	icon: ViewportFrame,
+	gem: Frame,
+	count: TextLabel,
+	key: TextLabel?, -- bag cells: the hotbar key the item is on
+	empty: TextLabel?, -- equipment slots: the slot's name
+	drawnId: string?, -- the item the icon shows now
+	edgeColor: Color3, -- the edge when nothing is highlighting it
+	edgeTransparency: number,
+}
+
+-- An item being dragged.
 type Drag = {
-	item: Item,
-	from: number?,
+	from: Spot,
+	stack: Stack,
 	start: Vector2,
 	ghost: Frame?,
 }
@@ -56,7 +86,7 @@ local BODY_TOP = WindowParts.HEADER_HEIGHT + 16
 local LEFT_WIDTH = 360
 local EQUIP_HEIGHT = 420
 local GRID_COLUMNS = 10
-local GRID_ROWS = 6
+local GRID_ROWS = Bag.SLOTS // GRID_COLUMNS
 local EQUIP_SLOT = 60
 local HOTBAR_SLOT = 58
 local HOTBAR_GAP = 8
@@ -64,10 +94,21 @@ local HOTBAR_WIDTH = Hotbar.SLOTS * HOTBAR_SLOT + (Hotbar.SLOTS - 1) * HOTBAR_GA
 local HOTBAR_HEIGHT = HOTBAR_SLOT + 66
 local TOTAL_HEIGHT = HEIGHT + 16 + HOTBAR_HEIGHT
 local DRAG_START = 6 -- pixels the pointer moves before a press becomes a drag
+local FADED = 0.75 -- icon transparency for items the filter hides
 
 local LEFT_SLOTS = { "Helmet", "Chest", "Legs", "Boots" }
-local RIGHT_SLOTS = { "Weapon", "Off-hand", "Ring", "Amulet" }
-local FILTERS = { "All", "Weapons", "Armor", "Accessories", "Consumables", "Materials" }
+local RIGHT_SLOTS = { "Weapon", "OffHand", "Ring", "Amulet" }
+
+-- The filter chips and the kinds each one shows (nil = everything).
+local FILTERS: { { label: string, kind: ItemDefs.ItemKind? } } = {
+	{ label = "All", kind = nil },
+	{ label = "Weapons", kind = "Weapon" },
+	{ label = "Armour", kind = "Armor" },
+	{ label = "Accessories", kind = "Accessory" },
+	{ label = "Consumables", kind = "Consumable" },
+	{ label = "Materials", kind = "Material" },
+	{ label = "Tools", kind = "Tool" },
+}
 
 local player = Players.LocalPlayer
 
@@ -85,6 +126,10 @@ local function formatStat(value: number): string
 	return string.format("%.1f", value)
 end
 
+local function signed(value: number): string
+	return if value >= 0 then `+{formatStat(value)}` else formatStat(value)
+end
+
 -- The skill that raises each stat ("Damage" -> "Combat").
 local function skillFor(stat: StatName): SkillName?
 	for _, skill: SkillName in Config.SKILLS do
@@ -95,7 +140,64 @@ local function skillFor(stat: StatName): SkillName?
 	return nil
 end
 
-function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts.Tooltip): View
+local function rarityColor(def: ItemDef?): Color3
+	return if def then Theme.RARITY_COLORS[def.rarity] or Theme.TEXT else Theme.DIM
+end
+
+-- Why you can't put `def` on right now (nil if you can).
+local function equipProblem(def: ItemDef): string?
+	if def.class and player:GetAttribute("CharacterClass") ~= def.class then
+		return `{def.class} only`
+	end
+	local need = def.requires
+	if need and SkillMath.levelFromXp(getNumber(`Xp_{need.skill}`)) < need.level then
+		return `Needs {need.skill} {need.level}`
+	end
+	return nil
+end
+
+-- Every stat an item adds when worn: flat points and %.
+local function gearStats(def: ItemDef): ({ [string]: number }, { [string]: number })
+	local flat: { [string]: number } = {}
+	local percent: { [string]: number } = {}
+	local damage = ItemDefs.damage(def)
+	if damage then
+		flat.Damage = damage
+	end
+	if def.stats then
+		for stat, value in def.stats do
+			flat[stat] = (flat[stat] or 0) + value
+		end
+	end
+	if def.bonus then
+		for stat, value in def.bonus do
+			percent[stat] = (percent[stat] or 0) + value
+		end
+	end
+	return flat, percent
+end
+
+local function isPress(input: InputObject): boolean
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+
+-- Where a press or move happened, in the same space as AbsolutePosition
+-- (the windows' ScreenGui ignores the top bar inset).
+local function pointer(input: InputObject): Vector2
+	local inset = GuiService:GetGuiInset()
+	return Vector2.new(input.Position.X, input.Position.Y) + inset
+end
+
+local function inside(gui: GuiObject, at: Vector2): boolean
+	local corner, size = gui.AbsolutePosition, gui.AbsoluteSize
+	return at.X >= corner.X
+		and at.X <= corner.X + size.X
+		and at.Y >= corner.Y
+		and at.Y <= corner.Y + size.Y
+end
+
+function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowParts.Tooltip): View
 	local root = Widgets.make("Frame", {
 		Name = "Inventory",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -109,6 +211,68 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 	local header = WindowParts.header(root, WIDTH)
 	WindowParts.titlePlate(header.center, "Inventory")
 	WindowParts.closeButton(header.right, "I", close)
+
+	local cells: { Cell } = {}
+	local bagCells: { Cell } = {}
+	local equipCells: { Cell } = {}
+	local hotbarCells: { Cell } = {}
+	local drag: Drag? = nil
+	local filter: ItemDefs.ItemKind? = nil
+	local menu: WindowParts.ContextMenu
+
+	-- Builds the inside of a slot: the 3D icon, a gem for items with no
+	-- look, and the stack count.
+	local function makeCell(
+		button: TextButton,
+		stroke: UIStroke,
+		spot: Spot,
+		iconScale: number
+	): Cell
+		local icon = Widgets.make("ViewportFrame", {
+			Name = "Icon",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(iconScale, iconScale),
+			BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(170, 160, 150),
+			LightColor = Color3.fromRGB(255, 244, 228),
+			LightDirection = Vector3.new(-1, -1, -1),
+			Visible = false,
+			ZIndex = 2,
+			Parent = button,
+		})
+		local gem = Widgets.diamond(button, 16, Theme.TEXT, Theme.SILVER)
+		gem.Name = "Gem"
+		gem.AnchorPoint = Vector2.new(0.5, 0.5)
+		gem.Position = UDim2.fromScale(0.5, 0.5)
+		gem.BackgroundTransparency = 0.15
+		gem.Visible = false
+		gem.ZIndex = 2
+		local count = Widgets.label(button, "", 12, Theme.TEXT, Theme.FONT_BOLD)
+		count.Name = "Count"
+		count.AnchorPoint = Vector2.new(1, 1)
+		count.Position = UDim2.new(1, -5, 1, -2)
+		count.Size = UDim2.fromOffset(30, 14)
+		count.TextXAlignment = Enum.TextXAlignment.Right
+		count.TextStrokeTransparency = 0.5
+		count.Visible = false
+		count.ZIndex = 4
+		local cell: Cell = {
+			spot = spot,
+			button = button,
+			stroke = stroke,
+			icon = icon,
+			gem = gem,
+			count = count,
+			key = nil,
+			empty = nil,
+			drawnId = nil,
+			edgeColor = Theme.SILVER,
+			edgeTransparency = 0.6,
+		}
+		table.insert(cells, cell)
+		return cell
+	end
 
 	-- Left column: equipped gear around your character, then stats.
 	local equipBox, equip = Widgets.panel(root, "Equipped")
@@ -144,8 +308,6 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 	})
 	Widgets.corner(shadow, 9)
 
-	local weaponSlot: TextButton? = nil
-	local weaponIcon: ViewportFrame? = nil
 	local function buildColumn(names: { string }, side: number)
 		local column = Widgets.make("Frame", {
 			Name = if side == 0 then "LeftSlots" else "RightSlots",
@@ -156,35 +318,28 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 			Parent = equip,
 		})
 		Widgets.list(column, Enum.FillDirection.Vertical, 6, Enum.HorizontalAlignment.Center)
-		for index, name in names do
-			local cell = Widgets.make("Frame", {
+		for order, name in names do
+			local label = ItemDefs.SLOT_LABELS[name] or name
+			local holder = Widgets.make("Frame", {
 				Name = name,
 				Size = UDim2.fromOffset(EQUIP_SLOT, EQUIP_SLOT + 16),
 				BackgroundTransparency = 1,
-				LayoutOrder = index,
+				LayoutOrder = order,
 				Parent = column,
 			})
-			local slot, stroke = Widgets.slot(cell, "Slot", EQUIP_SLOT)
-			stroke.Transparency = 0.55
-			local hint = Widgets.label(slot, name, 11, Theme.DIM, Theme.FONT_BOLD)
+			local slot, stroke = Widgets.slot(holder, "Slot", EQUIP_SLOT)
+			local hint = Widgets.label(slot, label, 11, Theme.DIM, Theme.FONT_BOLD)
 			hint.Name = "Empty"
 			hint.Size = UDim2.fromScale(1, 1)
 			hint.TextXAlignment = Enum.TextXAlignment.Center
-			local caption = Widgets.label(cell, name, 11, Theme.MUTED)
+			local caption = Widgets.label(holder, label, 11, Theme.MUTED)
 			caption.Position = UDim2.fromOffset(0, EQUIP_SLOT + 2)
 			caption.Size = UDim2.new(1, 0, 0, 14)
 			caption.TextXAlignment = Enum.TextXAlignment.Center
-			if name == "Weapon" then
-				weaponSlot = slot
-				weaponIcon = Widgets.make("ViewportFrame", {
-					Name = "Icon",
-					Size = UDim2.fromScale(1, 1),
-					BackgroundTransparency = 1,
-					Ambient = Color3.fromRGB(170, 160, 150),
-					LightColor = Color3.fromRGB(255, 244, 228),
-					Parent = slot,
-				})
-			end
+			local index = table.find(ItemDefs.EQUIP_SLOTS, name :: any) or 1
+			local cell = makeCell(slot, stroke, { kind = "equip", index = index }, 0.9)
+			cell.empty = hint
+			equipCells[index] = cell
 		end
 	end
 	buildColumn(LEFT_SLOTS, 0)
@@ -219,13 +374,13 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		statSources[stat] = source
 	end
 
-	-- Right: the item grid.
+	-- Right: the bag.
 	local gridBox, grid = Widgets.panel(root, "Items", true)
 	gridBox.Position = UDim2.fromOffset(LEFT_WIDTH + 16, BODY_TOP)
 	gridBox.Size = UDim2.fromOffset(WIDTH - LEFT_WIDTH - 16, HEIGHT - BODY_TOP)
 	Widgets.padding(grid, 18, 18)
 	local gridTitle = Widgets.titleRule(grid, "Items")
-	local countLabel = Widgets.label(gridTitle, "0 / 60", 12, Theme.MUTED)
+	local countLabel = Widgets.label(gridTitle, `0 / {Bag.SLOTS}`, 12, Theme.MUTED)
 	countLabel.AutomaticSize = Enum.AutomaticSize.X
 	countLabel.Size = UDim2.fromOffset(0, 16)
 	countLabel.LayoutOrder = 4
@@ -239,6 +394,7 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 	})
 	Widgets.list(chips, Enum.FillDirection.Horizontal, 6)
 	local chipButtons: { TextButton } = {}
+	local refreshItems: () -> ()
 	local function paintChips(selected: number)
 		for index, chip in chipButtons do
 			local on = index == selected
@@ -247,13 +403,13 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 			chip.TextColor3 = if on then Color3.new(1, 1, 1) else Theme.TEXT
 		end
 	end
-	for index, filter in FILTERS do
+	for index, info in FILTERS do
 		local chip = Widgets.make("TextButton", {
-			Name = filter,
+			Name = info.label,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, 36),
 			AutoButtonColor = false,
-			Text = filter,
+			Text = info.label,
 			TextSize = 13,
 			FontFace = Theme.FONT_BOLD,
 			LayoutOrder = index,
@@ -267,13 +423,15 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 			Parent = chip,
 		})
 		chip.Activated:Connect(function()
+			filter = info.kind
 			paintChips(index)
+			refreshItems()
 		end)
 		table.insert(chipButtons, chip)
 	end
 	paintChips(1)
 
-	local cells = Widgets.make("Frame", {
+	local cellsFrame = Widgets.make("Frame", {
 		Name = "Grid",
 		Position = UDim2.fromOffset(0, 86),
 		Size = UDim2.new(1, 0, 1, -86 - 22),
@@ -287,61 +445,22 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		CellSize = UDim2.fromOffset(cellSize, cellSize),
 		CellPadding = UDim2.fromOffset(cellGap, cellGap),
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = cells,
+		Parent = cellsFrame,
 	})
-	local cellFrames: { Frame } = {}
 	for index = 1, GRID_COLUMNS * GRID_ROWS do
-		local cell = Widgets.make("Frame", {
-			Name = `Cell{index}`,
-			BackgroundColor3 = Theme.SLOT,
-			LayoutOrder = index,
-			Parent = cells,
-		})
-		Widgets.corner(cell, 4)
-		Widgets.stroke(cell, Theme.ROW_EDGE, 1, 0)
-		table.insert(cellFrames, cell)
+		local button, stroke = Widgets.slot(cellsFrame, `Cell{index}`, cellSize)
+		button.LayoutOrder = index
+		local cell = makeCell(button, stroke, { kind = "bag", index = index }, 0.86)
+		local key = Widgets.keycap(button, "")
+		key.Position = UDim2.fromOffset(3, 3)
+		key.Visible = false
+		cell.key = key
+		bagCells[index] = cell
 	end
-	local hint = Widgets.label(grid, "Items you find will show up here.", 12, Theme.DIM)
+	local hint = Widgets.label(grid, "", 12, Theme.DIM)
 	hint.AnchorPoint = Vector2.new(0, 1)
 	hint.Position = UDim2.fromScale(0, 1)
 	hint.Size = UDim2.new(1, 0, 0, 16)
-
-	-- Hovering the weapon shows its tooltip.
-	local function weaponTooltip(note: string?)
-		local id = player:GetAttribute("Weapon")
-		local weapon = if typeof(id) == "string" then Weapons.get(id) else nil
-		if weapon == nil then
-			return
-		end
-		local pct = getNumber("StatPct_Damage")
-		local hits = if pct > 0 then weapon.damage * pct / 100 else weapon.damage
-		tooltip.show({
-			{
-				text = weapon.displayName,
-				color = Theme.RARITY_COLORS.Common,
-				size = 15,
-				title = true,
-			},
-			{ text = "Common · Weapon", color = Theme.MUTED, size = 12 },
-			{ text = `+{formatStat(weapon.damage)} Damage`, color = Theme.TEXT, size = 14 },
-			{
-				text = `Hits for {formatStat(hits)} with your Combat bonus`,
-				color = Theme.MUTED,
-				size = 12,
-			},
-			{ text = note or "Currently equipped", color = Theme.GOOD, size = 12 },
-		})
-	end
-	local slotForWeapon = weaponSlot
-	if slotForWeapon then
-		slotForWeapon.MouseEnter:Connect(function()
-			if player:GetAttribute("Weapon") ~= nil then
-				UiSounds.play("Hover")
-				weaponTooltip(nil)
-			end
-		end)
-		slotForWeapon.MouseLeave:Connect(tooltip.hide)
-	end
 
 	-- Below: the hotbar, a box of its own.
 	local hotbarBox, hotbarContent = Widgets.panel(root, "Hotbar", true)
@@ -352,7 +471,7 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 	local hotbarTitle = Widgets.titleRule(hotbarContent, "Hotbar")
 	local hotbarHint = Widgets.label(
 		hotbarTitle,
-		"Drag consumables onto a key · drag off or right-click to clear",
+		"Drag consumables and tools onto a key · drag off to clear",
 		12,
 		Theme.MUTED
 	)
@@ -368,10 +487,6 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		Parent = hotbarContent,
 	})
 	Widgets.list(hotbarRow, Enum.FillDirection.Horizontal, HOTBAR_GAP)
-
-	local hotbarSlots: { [number]: TextButton } = {}
-	local hotbarStrokes: { [number]: UIStroke } = {}
-	local hotbarWeaponIcon: ViewportFrame? = nil
 	for slot = 1, Hotbar.SLOTS do
 		local button, stroke = Widgets.slot(hotbarRow, `Slot{slot}`, HOTBAR_SLOT)
 		button.LayoutOrder = slot
@@ -379,119 +494,427 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		key.Position = UDim2.fromOffset(5, 2)
 		key.Size = UDim2.fromOffset(16, 14)
 		key.ZIndex = 5
-		if slot == 1 then
-			hotbarWeaponIcon = Widgets.make("ViewportFrame", {
-				Name = "Icon",
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				Ambient = Color3.fromRGB(170, 160, 150),
-				LightColor = Color3.fromRGB(255, 244, 228),
-				Parent = button,
-			})
-		end
-		hotbarSlots[slot] = button
-		hotbarStrokes[slot] = stroke
+		hotbarCells[slot] = makeCell(button, stroke, { kind = "hotbar", index = slot }, 0.86)
 	end
 
-	-- Item art until items have models: a gem in the rarity colour, and the
-	-- stack count.
-	local function drawItem(host: GuiObject, item: Item, gemSize: number): Frame
-		local holder = Widgets.make("Frame", {
-			Name = "Item",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			ZIndex = 3,
-			Parent = host,
-		})
-		local color = Theme.RARITY_COLORS[item.rarity] or Theme.TEXT
-		local gem = Widgets.diamond(holder, gemSize, color, Theme.SILVER)
-		gem.AnchorPoint = Vector2.new(0.5, 0.5)
-		gem.Position = UDim2.fromScale(0.5, 0.5)
-		gem.BackgroundTransparency = 0.15
-		gem.ZIndex = 3
-		if item.count and item.count > 1 then
-			local count =
-				Widgets.label(holder, tostring(item.count), 12, Theme.TEXT, Theme.FONT_BOLD)
-			count.AnchorPoint = Vector2.new(1, 1)
-			count.Position = UDim2.new(1, -5, 1, -2)
-			count.Size = UDim2.fromOffset(30, 14)
-			count.TextXAlignment = Enum.TextXAlignment.Right
-			count.TextStrokeTransparency = 0.6
-			count.ZIndex = 4
+	-- What's in each spot -----------------------------------------------------
+
+	local function stackAt(spot: Spot): Stack?
+		local data = Items.data()
+		if spot.kind == "bag" then
+			return Bag.get(data, spot.index)
+		elseif spot.kind == "equip" then
+			return data.equipped[ItemDefs.EQUIP_SLOTS[spot.index]]
 		end
-		return holder
+		if spot.index == 1 then
+			return data.equipped.Weapon
+		end
+		local id = Hotbar.boundId(spot.index)
+		return if id then { id = id, n = Items.count(id) } else nil
 	end
 
-	local function itemTooltip(item: Item)
-		local slot = Hotbar.slotOf(item.id)
-		local lines: { TooltipLine } = {
-			{
-				text = item.name,
-				color = Theme.RARITY_COLORS[item.rarity] or Theme.TEXT,
-				size = 15,
-				title = true,
-			},
-			{ text = `{item.rarity} · {item.kind}`, color = Theme.MUTED, size = 12 },
-			{ text = item.note, color = Theme.TEXT, size = 13 },
-		}
-		if item.count and item.count > 1 then
-			table.insert(
-				lines,
-				{ text = `{item.count} in your bag`, color = Theme.MUTED, size = 12 }
-			)
-		end
-		if slot then
-			table.insert(
-				lines,
-				{ text = `On hotbar key {Hotbar.KEY_LABELS[slot]}`, color = Theme.GOOD, size = 12 }
-			)
-		else
-			table.insert(
-				lines,
-				{ text = "Drag onto the hotbar to bind it to a key", color = Theme.DIM, size = 12 }
-			)
-		end
-		tooltip.show(lines)
-	end
-
-	-- What's in the grid right now, cell by cell.
-	local bagItems: { Item } = {}
-
-	-- Dragging --------------------------------------------------------------
-	local drag: Drag? = nil
-
-	-- Where a press or move happened, in the same space as AbsolutePosition
-	-- (this ScreenGui ignores the top bar inset).
-	local function pointer(input: InputObject): Vector2
-		local inset = GuiService:GetGuiInset()
-		return Vector2.new(input.Position.X, input.Position.Y) + inset
-	end
-
-	local function slotAt(at: Vector2): number?
-		for slot, button in hotbarSlots do
-			local corner, size = button.AbsolutePosition, button.AbsoluteSize
-			if
-				at.X >= corner.X
-				and at.X <= corner.X + size.X
-				and at.Y >= corner.Y
-				and at.Y <= corner.Y + size.Y
-			then
-				return slot
+	local function spotAt(at: Vector2): Spot?
+		for _, cell in cells do
+			if inside(cell.button, at) then
+				return cell.spot
 			end
 		end
 		return nil
 	end
 
-	local function isPress(input: InputObject): boolean
-		return input.UserInputType == Enum.UserInputType.MouseButton1
-			or input.UserInputType == Enum.UserInputType.Touch
+	local function sameSpot(a: Spot, b: Spot): boolean
+		return a.kind == b.kind and a.index == b.index
 	end
 
-	local function beginDrag(input: InputObject, item: Item, from: number?)
-		if isPress(input) and drag == nil then
-			drag = { item = item, from = from, start = pointer(input), ghost = nil }
+	-- Could the dragged item land on `to`?
+	local function canLand(from: Spot, stack: Stack, to: Spot): boolean
+		if sameSpot(from, to) then
+			return false
+		end
+		local def = ItemDefs.get(stack.id)
+		if to.kind == "bag" then
+			return from.kind ~= "hotbar"
+		elseif to.kind == "equip" then
+			return from.kind == "bag" and def ~= nil and def.slot == ItemDefs.EQUIP_SLOTS[to.index]
+		end
+		if to.index == 1 then
+			return false
+		end
+		return from.kind == "hotbar"
+			or (from.kind == "bag" and def ~= nil and ItemDefs.canHotbar(def))
+	end
+
+	-- Tooltips ------------------------------------------------------------------
+
+	local function compareLines(def: ItemDef, lines: { TooltipLine })
+		local slotName = def.slot
+		if slotName == nil then
+			return
+		end
+		local worn = Items.data().equipped[slotName]
+		local wornDef = if worn then ItemDefs.get(worn.id) else nil
+		if wornDef == nil then
+			table.insert(lines, { text = "Nothing worn there yet", color = Theme.DIM, size = 12 })
+			return
+		end
+		if wornDef.id == def.id then
+			return
+		end
+		local flatA, pctA = gearStats(def)
+		local flatB, pctB = gearStats(wornDef)
+		local any = false
+		for _, stat: StatName in Config.STATS do
+			local flat = (flatA[stat] or 0) - (flatB[stat] or 0)
+			local pct = (pctA[stat] or 0) - (pctB[stat] or 0)
+			if flat ~= 0 then
+				any = true
+				table.insert(lines, {
+					text = `{signed(flat)} {stat} vs {wornDef.name}`,
+					color = if flat > 0 then Theme.GOOD else Theme.BAD,
+					size = 12,
+				})
+			end
+			if pct ~= 0 then
+				any = true
+				table.insert(lines, {
+					text = `{signed(pct)}% {stat} vs {wornDef.name}`,
+					color = if pct > 0 then Theme.GOOD else Theme.BAD,
+					size = 12,
+				})
+			end
+		end
+		if not any then
+			table.insert(
+				lines,
+				{ text = `Same stats as {wornDef.name}`, color = Theme.DIM, size = 12 }
+			)
 		end
 	end
+
+	local function showTooltip(spot: Spot)
+		local stack = stackAt(spot)
+		if stack == nil then
+			return
+		end
+		local def = ItemDefs.get(stack.id)
+		if def == nil then
+			tooltip.show({
+				{ text = "Unknown item", color = Theme.DIM, size = 15, title = true },
+				{ text = stack.id, color = Theme.MUTED, size = 12 },
+			})
+			return
+		end
+		local kind = ItemDefs.KIND_LABELS[def.kind] or def.kind
+		local slotName = def.slot
+		local where = if slotName and def.kind ~= "Weapon"
+			then ` · {ItemDefs.SLOT_LABELS[slotName]}`
+			else ""
+		local lines: { TooltipLine } = {
+			{ text = def.name, color = rarityColor(def), size = 15, title = true },
+			{ text = `{def.rarity} {kind}{where}`, color = Theme.MUTED, size = 12 },
+		}
+		local damage = ItemDefs.damage(def)
+		if damage then
+			table.insert(
+				lines,
+				{ text = `{formatStat(damage)} Damage`, color = Theme.TEXT, size = 14 }
+			)
+			local pct = getNumber("StatPct_Damage")
+			if pct > 0 then
+				table.insert(lines, {
+					text = `Hits for {formatStat(damage * pct / 100)} with your Combat bonus`,
+					color = Theme.MUTED,
+					size = 12,
+				})
+			end
+		end
+		for _, stat: StatName in Config.STATS do
+			local flat = if def.stats then def.stats[stat] else nil
+			if flat then
+				table.insert(
+					lines,
+					{ text = `{signed(flat)} {stat}`, color = Theme.TEXT, size = 14 }
+				)
+			end
+			local pct = if def.bonus then def.bonus[stat] else nil
+			if pct then
+				table.insert(
+					lines,
+					{ text = `{signed(pct)}% {stat}`, color = Theme.TEXT, size = 14 }
+				)
+			end
+		end
+		if spot.kind ~= "equip" and not (spot.kind == "hotbar" and spot.index == 1) then
+			compareLines(def, lines)
+		end
+		local need = def.requires
+		if need then
+			local met = equipProblem(def) == nil
+			table.insert(lines, {
+				text = `Needs {need.skill} level {need.level}`,
+				color = if met then Theme.MUTED else Theme.BAD,
+				size = 12,
+			})
+		end
+		if def.note ~= "" then
+			table.insert(lines, { text = def.note, color = Theme.MUTED, size = 12 })
+		end
+		if spot.kind == "bag" and stack.n > 1 then
+			table.insert(
+				lines,
+				{ text = `{stack.n} in this stack`, color = Theme.MUTED, size = 12 }
+			)
+		elseif spot.kind == "hotbar" and spot.index > 1 then
+			table.insert(lines, { text = `{stack.n} in your bag`, color = Theme.MUTED, size = 12 })
+		end
+		local key = Hotbar.slotOf(def.id)
+		if key and spot.kind ~= "hotbar" then
+			table.insert(
+				lines,
+				{ text = `On hotbar key {Hotbar.KEY_LABELS[key]}`, color = Theme.GOOD, size = 12 }
+			)
+		end
+		local tip = if spot.kind == "equip"
+			then "Worn · drag to the bag to take it off"
+			elseif spot.kind == "hotbar" and spot.index == 1 then "Key 1 is always your weapon"
+			elseif spot.kind == "hotbar" then "Drag off the hotbar to clear the key"
+			elseif def.slot then "Drag onto its slot to wear it · click for more"
+			elseif
+				ItemDefs.canHotbar(def)
+			then "Drag onto the hotbar to bind a key · click for more"
+			else "Click for more"
+		table.insert(lines, { text = tip, color = Theme.DIM, size = 12 })
+		tooltip.show(lines)
+	end
+
+	-- Drawing -------------------------------------------------------------------
+
+	-- Shows `stack` in `cell` (nil = empty). `faded` greys it out.
+	local function drawCell(cell: Cell, stack: Stack?, faded: boolean, countText: string?)
+		local id = if stack then stack.id else nil
+		local def = if id then ItemDefs.get(id) else nil
+		if cell.drawnId ~= id then
+			cell.drawnId = id
+			local drawn = false
+			if def then
+				drawn = ItemIcon.item(cell.icon, def)
+			end
+			cell.icon.Visible = drawn
+			cell.gem.Visible = stack ~= nil and not drawn
+			cell.gem.BackgroundColor3 = rarityColor(def)
+		end
+		cell.icon.ImageTransparency = if faded then FADED else 0
+		cell.gem.BackgroundTransparency = if faded then FADED else 0.15
+		cell.count.Text = countText or ""
+		cell.count.Visible = countText ~= nil
+		cell.count.TextTransparency = if faded then 0.5 else 0
+		local empty = cell.empty
+		if empty then
+			empty.Visible = stack == nil
+		end
+		cell.edgeColor = if stack then rarityColor(def) else Theme.SILVER
+		cell.edgeTransparency = if stack == nil then 0.65 elseif faded then 0.75 else 0.3
+		cell.stroke.Color = cell.edgeColor
+		cell.stroke.Transparency = cell.edgeTransparency
+	end
+
+	-- Lights up where a dragged item could go.
+	local function paintTargets(over: Spot?)
+		local current = drag
+		for _, cell in cells do
+			local color, transparency = cell.edgeColor, cell.edgeTransparency
+			if current and current.ghost then
+				local def = ItemDefs.get(current.stack.id)
+				local isOver = over ~= nil and sameSpot(over, cell.spot)
+				local fits = canLand(current.from, current.stack, cell.spot)
+				if isOver and fits then
+					color, transparency = Theme.ACCENT, 0
+				elseif
+					fits
+					and cell.spot.kind ~= "bag"
+					and (cell.spot.kind == "equip" or (def ~= nil and ItemDefs.canHotbar(def)))
+				then
+					color, transparency = Theme.ACCENT, 0.5
+				end
+			elseif cell.spot.kind == "hotbar" and cell.spot.index == Hotbar.heldSlot() then
+				color, transparency = Theme.ACCENT, 0
+			end
+			cell.stroke.Color = color
+			cell.stroke.Transparency = transparency
+		end
+	end
+
+	local function matches(stack: Stack?): boolean
+		if filter == nil or stack == nil then
+			return true
+		end
+		local def = ItemDefs.get(stack.id)
+		return def ~= nil and def.kind == filter
+	end
+
+	refreshItems = function()
+		local data = Items.data()
+		local used = 0
+		for index, cell in bagCells do
+			local stack = Bag.get(data, index)
+			if stack then
+				used += 1
+			end
+			drawCell(
+				cell,
+				stack,
+				not matches(stack),
+				if stack and stack.n > 1 then tostring(stack.n) else nil
+			)
+			local key = cell.key
+			if key then
+				local slot = if stack then Hotbar.slotOf(stack.id) else nil
+				key.Visible = slot ~= nil
+				key.Text = if slot then Hotbar.KEY_LABELS[slot] else ""
+			end
+		end
+		countLabel.Text = `{used} / {Bag.SLOTS}`
+		hint.Text = if used > 0
+			then "Drag to move · click an item for options · drag out of the window to drop"
+			else "Items you find will show up here."
+
+		local worn = 0
+		for index, cell in equipCells do
+			local stack = data.equipped[ItemDefs.EQUIP_SLOTS[index]]
+			if stack then
+				worn += 1
+			end
+			drawCell(cell, stack, false, nil)
+		end
+		filledLabel.Text = `{worn} of {#ItemDefs.EQUIP_SLOTS} slots`
+
+		for slot, cell in hotbarCells do
+			local stack = stackAt(cell.spot)
+			local empty = stack ~= nil and stack.n <= 0
+			local countText = if stack and slot > 1 and stack.n ~= 1 then tostring(stack.n) else nil
+			drawCell(cell, stack, empty, countText)
+		end
+		paintTargets(nil)
+	end
+
+	-- The avatar only redraws when what you wear changes (it copies your
+	-- whole character).
+	local avatarKey = ""
+	local function refreshAvatar()
+		local character = player.Character
+		if character == nil then
+			return
+		end
+		local parts = { tostring(character) }
+		local weapon = character:FindFirstChild("Weapon")
+		table.insert(parts, if weapon then tostring(weapon:GetAttribute("WeaponId")) else "-")
+		local held = character:FindFirstChild("HeldTool")
+		table.insert(parts, if held then tostring(held:GetAttribute("ItemId")) else "-")
+		table.insert(parts, tostring(character:GetAttribute("WeaponDrawn")))
+		local key = table.concat(parts, "|")
+		if key ~= avatarKey then
+			avatarKey = key
+			ItemIcon.avatar(avatar, character)
+		end
+	end
+
+	-- The click menu --------------------------------------------------------------
+
+	menu = WindowParts.contextMenu(parent, tooltip.hide)
+
+	local function openMenu(spot: Spot, at: Vector2)
+		local stack = stackAt(spot)
+		if stack == nil or (spot.kind == "hotbar" and spot.index == 1) then
+			return
+		end
+		local def = ItemDefs.get(stack.id)
+		local options: { WindowParts.MenuOption } = {}
+		if spot.kind == "hotbar" then
+			table.insert(options, {
+				label = "Remove from hotbar",
+				run = function()
+					Items.bind(spot.index, nil)
+				end,
+			})
+		elseif spot.kind == "equip" then
+			local slotName = ItemDefs.EQUIP_SLOTS[spot.index]
+			table.insert(options, {
+				label = "Unequip",
+				run = function()
+					Items.unequip(slotName, nil)
+				end,
+				blocked = if Bag.firstEmpty(Items.data()) == nil then "Bag full" else nil,
+			})
+			table.insert(options, {
+				label = "Drop",
+				danger = true,
+				run = function()
+					Items.dropEquipped(slotName)
+				end,
+			})
+		else
+			local from = spot.index
+			if def and def.slot then
+				table.insert(options, {
+					label = "Equip",
+					run = function()
+						Items.equip(from)
+					end,
+					blocked = equipProblem(def),
+				})
+			end
+			if def and ItemDefs.canHotbar(def) then
+				local bound = Hotbar.slotOf(def.id)
+				if bound then
+					table.insert(options, {
+						label = "Remove from hotbar",
+						run = function()
+							Items.bind(bound, nil)
+						end,
+					})
+				else
+					table.insert(options, {
+						label = "Add to hotbar",
+						run = function()
+							Items.bindFirstFree(def.id)
+						end,
+						blocked = if Bag.freeHotbarSlot(Items.data()) == nil
+							then "Hotbar full"
+							else nil,
+					})
+				end
+			end
+			if stack.n > 1 then
+				table.insert(options, {
+					label = "Drop one",
+					danger = true,
+					run = function()
+						Items.dropFromBag(from, 1)
+					end,
+				})
+				table.insert(options, {
+					label = `Drop all ({stack.n})`,
+					danger = true,
+					run = function()
+						Items.dropFromBag(from, nil)
+					end,
+				})
+			else
+				table.insert(options, {
+					label = "Drop",
+					danger = true,
+					run = function()
+						Items.dropFromBag(from, nil)
+					end,
+				})
+			end
+		end
+		tooltip.hide()
+		UiSounds.play("Hover")
+		menu.open(if def then def.name else stack.id, rarityColor(def), options, at)
+	end
+
+	-- Dragging --------------------------------------------------------------------
 
 	local function endDrag()
 		local current = drag
@@ -499,11 +922,51 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		if current and current.ghost then
 			current.ghost:Destroy()
 		end
-		for slot, stroke in hotbarStrokes do
-			if slot > 1 then
-				stroke.Color = Theme.SILVER
+		paintTargets(nil)
+	end
+
+	-- Does what dropping the dragged item on `to` (nil = outside) means.
+	local function land(from: Spot, stack: Stack, to: Spot?)
+		if to == nil then
+			if from.kind == "bag" then
+				Items.dropFromBag(from.index, nil)
+			elseif from.kind == "equip" then
+				Items.dropEquipped(ItemDefs.EQUIP_SLOTS[from.index])
+			elseif from.index > 1 then
+				Items.bind(from.index, nil)
+			end
+			return
+		end
+		if not canLand(from, stack, to) then
+			-- Off the hotbar onto anything else clears the key.
+			if from.kind == "hotbar" and from.index > 1 and to.kind ~= "hotbar" then
+				Items.bind(from.index, nil)
+			end
+			return
+		end
+		-- Plain strings: the type checker mis-narrows the kinds across these
+		-- branches.
+		local fromKind: string, toKind: string = from.kind, to.kind
+		if fromKind == "bag" and toKind == "bag" then
+			Items.move(from.index, to.index)
+		elseif fromKind == "bag" and toKind == "equip" then
+			local def = ItemDefs.get(stack.id)
+			local problem = if def then equipProblem(def) else "Unknown item"
+			if problem then
+				Items.notice:fire(`{problem}.`)
+				return
+			end
+			Items.equip(from.index)
+		elseif fromKind == "equip" and toKind == "bag" then
+			Items.unequip(ItemDefs.EQUIP_SLOTS[from.index], to.index)
+		elseif toKind == "hotbar" then
+			if fromKind == "hotbar" then
+				Items.swapHotbar(from.index, to.index)
+			else
+				Items.bind(to.index, stack.id)
 			end
 		end
+		UiSounds.play("Hover")
 	end
 
 	UserInputService.InputChanged:Connect(function(input)
@@ -524,6 +987,7 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 				return
 			end
 			tooltip.hide()
+			menu.close()
 			local made = Widgets.make("Frame", {
 				Name = "DragGhost",
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -534,13 +998,22 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 				Parent = parent,
 			})
 			Widgets.corner(made, Theme.SLOT_RADIUS)
-			Widgets.stroke(made, Theme.RARITY_COLORS[current.item.rarity] or Theme.SILVER, 1, 0)
-			local art = drawItem(made, current.item, 20)
-			art.ZIndex = 71
-			for _, child in art:GetDescendants() do
-				if child:IsA("GuiObject") then
-					child.ZIndex = 71
-				end
+			local def = ItemDefs.get(current.stack.id)
+			Widgets.stroke(made, rarityColor(def), 1, 0)
+			local icon = Widgets.make("ViewportFrame", {
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Ambient = Color3.fromRGB(170, 160, 150),
+				LightColor = Color3.fromRGB(255, 244, 228),
+				ZIndex = 71,
+				Parent = made,
+			})
+			if def == nil or not ItemIcon.item(icon, def) then
+				icon:Destroy()
+				local gem = Widgets.diamond(made, 18, rarityColor(def), Theme.SILVER)
+				gem.AnchorPoint = Vector2.new(0.5, 0.5)
+				gem.Position = UDim2.fromScale(0.5, 0.5)
+				gem.ZIndex = 71
 			end
 			current.ghost = made
 			ghost = made
@@ -548,13 +1021,7 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		if ghost then
 			ghost.Position = UDim2.fromOffset(at.X, at.Y)
 		end
-		-- Light up the slot it would land on.
-		local over = slotAt(at)
-		for slot, stroke in hotbarStrokes do
-			if slot > 1 then
-				stroke.Color = if slot == over then Theme.ACCENT else Theme.SILVER
-			end
-		end
+		paintTargets(spotAt(at))
 	end)
 
 	UserInputService.InputEnded:Connect(function(input)
@@ -564,168 +1031,75 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		end
 		local dragged = current.ghost ~= nil
 		endDrag()
+		local at = pointer(input)
 		if not dragged then
-			return -- a click, not a drag
+			-- A click: the menu.
+			openMenu(current.from, at)
+			return
 		end
-		local target = slotAt(pointer(input))
-		if target and target >= 2 then
-			local from = current.from
-			if from then
-				Hotbar.swap(from, target)
-			else
-				Hotbar.bind(target, current.item.id)
+		if inside(root, at) then
+			local to = spotAt(at)
+			if to then
+				land(current.from, current.stack, to)
 			end
-			UiSounds.play("Hover")
-		elseif target == nil and current.from then
-			Hotbar.bind(current.from, nil)
+		else
+			land(current.from, current.stack, nil)
 		end
 	end)
 
-	-- Grid cells: hover for the tooltip, press to start dragging.
-	for index, cell in cellFrames do
-		cell.MouseEnter:Connect(function()
-			local item = bagItems[index]
-			if item and drag == nil then
+	-- Every slot: hover for the tooltip, press to drag or click, right-click
+	-- for the menu.
+	for _, cell in cells do
+		local spot = cell.spot
+		cell.button.MouseEnter:Connect(function()
+			if drag ~= nil or menu.isOpen() then
+				return
+			end
+			cell.button.BackgroundColor3 = Theme.SLOT_HOVER
+			if stackAt(spot) then
 				UiSounds.play("Hover")
-				itemTooltip(item)
+				showTooltip(spot)
 			end
 		end)
-		cell.MouseLeave:Connect(tooltip.hide)
-		cell.InputBegan:Connect(function(input)
-			local item = bagItems[index]
-			if item then
-				beginDrag(input, item, nil)
+		cell.button.MouseLeave:Connect(function()
+			cell.button.BackgroundColor3 = Theme.SLOT
+			tooltip.hide()
+		end)
+		cell.button.InputBegan:Connect(function(input)
+			if not isPress(input) or drag ~= nil then
+				return
+			end
+			local stack = stackAt(spot)
+			if stack == nil or (spot.kind == "hotbar" and spot.index == 1) then
+				return
+			end
+			drag = {
+				from = spot,
+				stack = { id = stack.id, n = stack.n },
+				start = pointer(input),
+				ghost = nil,
+			}
+		end)
+		cell.button.MouseButton2Click:Connect(function()
+			if drag == nil then
+				local mouse = UserInputService:GetMouseLocation()
+				openMenu(spot, mouse)
 			end
 		end)
 	end
 
-	-- Hotbar slots: the same, plus right-click to clear.
-	for slot, button in hotbarSlots do
-		button.MouseEnter:Connect(function()
-			if drag ~= nil then
-				return
-			end
-			if slot == 1 then
-				if player:GetAttribute("Weapon") ~= nil then
-					UiSounds.play("Hover")
-					weaponTooltip("Slot 1 is always your primary weapon")
-				end
-				return
-			end
-			local item = Hotbar.get(slot)
-			if item then
-				UiSounds.play("Hover")
-				itemTooltip(item)
-			end
-		end)
-		button.MouseLeave:Connect(tooltip.hide)
-		if slot > 1 then
-			button.InputBegan:Connect(function(input)
-				local item = Hotbar.get(slot)
-				if item then
-					beginDrag(input, item, slot)
-				end
-			end)
-			button.MouseButton2Click:Connect(function()
-				if Hotbar.get(slot) then
-					tooltip.hide()
-					Hotbar.bind(slot, nil)
-				end
-			end)
-		end
-	end
-
-	-- Redraws the grid's items and the hotbar's bound slots.
-	local function refreshItems()
-		bagItems = Hotbar.bag()
-		countLabel.Text = `{#bagItems} / {GRID_COLUMNS * GRID_ROWS}`
-		hint.Text = if #bagItems > 0
-			then "Drag a consumable onto the hotbar below to bind it to a key."
-			else "Items you find will show up here."
-		for index, cell in cellFrames do
-			local old = cell:FindFirstChild("Item")
-			if old then
-				old:Destroy()
-			end
-			local item = bagItems[index]
-			local stroke = cell:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Color = if item
-					then Theme.RARITY_COLORS[item.rarity] or Theme.ROW_EDGE
-					else Theme.ROW_EDGE
-				stroke.Transparency = if item then 0.35 else 0
-			end
-			if item then
-				local holder = drawItem(cell, item, 18)
-				-- Items on the hotbar show their key.
-				local slot = Hotbar.slotOf(item.id)
-				if slot then
-					local key = Widgets.keycap(holder, Hotbar.KEY_LABELS[slot])
-					key.Position = UDim2.fromOffset(3, 3)
-				end
-			end
-		end
-		for slot = 2, Hotbar.SLOTS do
-			local button = hotbarSlots[slot]
-			local old = button:FindFirstChild("Item")
-			if old then
-				old:Destroy()
-			end
-			local item = Hotbar.get(slot)
-			hotbarStrokes[slot].Transparency = if item then 0.2 else 0.65
-			if item then
-				drawItem(button, item, 20)
-			end
-		end
-	end
-	Hotbar.changed:connect(function()
+	Items.changed:connect(function()
 		if root.Visible then
 			refreshItems()
+			task.defer(refreshAvatar)
 		end
 	end)
 
 	local function refresh()
 		local level = CharLevel.levelFromXp(getNumber("CharXp"))
 		WindowParts.fillHeader(header, level)
-
-		local character = player.Character
-		local hasWeapon = false
-		local weaponModel = if character then character:FindFirstChild("Weapon") else nil
-		local icon = weaponIcon
-		local slot = weaponSlot
-		if icon and slot then
-			if weaponModel and weaponModel:IsA("Model") then
-				hasWeapon = ItemIcon.weapon(icon, weaponModel)
-			end
-			icon.Visible = hasWeapon
-			local empty = slot:FindFirstChild("Empty")
-			if empty and empty:IsA("TextLabel") then
-				empty.Visible = not hasWeapon
-			end
-			local stroke = slot:FindFirstChildOfClass("UIStroke")
-			if stroke then
-				stroke.Color = if hasWeapon then Theme.RARITY_COLORS.Common else Theme.SILVER
-				stroke.Transparency = if hasWeapon then 0.2 else 0.55
-			end
-		end
-		filledLabel.Text = `{if hasWeapon then 1 else 0} of 8 slots`
-
-		local barIcon = hotbarWeaponIcon
-		if barIcon then
-			local drawn = false
-			if weaponModel and weaponModel:IsA("Model") then
-				drawn = ItemIcon.weapon(barIcon, weaponModel)
-			end
-			barIcon.Visible = drawn
-			hotbarStrokes[1].Color = if drawn then Theme.ACCENT else Theme.SILVER
-			hotbarStrokes[1].Transparency = if drawn then 0.3 else 0.65
-		end
 		refreshItems()
-
-		if character then
-			ItemIcon.avatar(avatar, character)
-		end
-
+		refreshAvatar()
 		for _, stat: StatName in Config.STATS do
 			statValues[stat].Text = formatStat(getNumber(`Stat_{stat}`))
 			local skill = skillFor(stat)
@@ -740,6 +1114,7 @@ function Inventory.build(parent: Instance, close: () -> (), tooltip: WindowParts
 		refresh = refresh,
 		closed = function()
 			endDrag()
+			menu.close()
 			tooltip.hide()
 		end,
 	}

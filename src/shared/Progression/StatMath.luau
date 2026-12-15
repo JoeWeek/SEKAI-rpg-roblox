@@ -9,8 +9,8 @@
 -- weapon with Combat 50 (ATK% = 100 + 125 = 225) deals 50 * 225 / 100.
 --
 -- Flat values: the class's base stats, the held weapon's damage (instead
--- of the class's base Damage), and Config.CHAR_HP_PER_LEVEL Health per
--- character level.
+-- of the class's base Damage), Config.CHAR_HP_PER_LEVEL Health per
+-- character level, and worn gear's flat stats (armour's Defense...).
 
 local Config = require(script.Parent.Parent.Config)
 local SkillMath = require(script.Parent.Parent.SkillMath)
@@ -26,6 +26,8 @@ export type StatInput = {
 	skillXp: { [SkillName]: number },
 	charLevel: number,
 	weaponDamage: number?, -- nil = no weapon
+	-- Flat points per stat from worn gear (added to the flat value).
+	gearFlat: { [StatName]: number }?,
 	-- Extra % per stat from gear, buffs, ... (added to stat%).
 	bonusPercent: { [StatName]: number }?,
 }
@@ -46,6 +48,11 @@ function StatMath.compute(input: StatInput): (Stats, Stats, Stats)
 		flat[damage] = input.weaponDamage
 	end
 	flat[health] += CharLevel.flatHp(input.charLevel)
+	if input.gearFlat then
+		for _, stat: StatName in Config.STATS do
+			flat[stat] += input.gearFlat[stat] or 0
+		end
+	end
 
 	local percent: { [StatName]: number } = {}
 	for _, stat: StatName in Config.STATS do

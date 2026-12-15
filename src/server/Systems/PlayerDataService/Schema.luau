@@ -13,6 +13,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Bag = require(ReplicatedStorage.Shared.Items.Bag)
+local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 
@@ -21,10 +23,43 @@ type CharacterData = Types.CharacterData
 
 local Schema = {}
 
-Schema.CURRENT_VERSION = 1
+Schema.CURRENT_VERSION = 2
 
 -- MIGRATIONS[n] takes a version-n profile and returns it as version n + 1.
 local MIGRATIONS: { [number]: (any) -> any } = {}
+
+-- 1 -> 2 (Dec 15): items. Each character's `inventory` (itemId -> count,
+-- never used) becomes `bag` (slot -> stack), and the class's starter
+-- weapon, which used to be given out fresh every session, becomes a real
+-- item worn in the Weapon slot.
+MIGRATIONS[1] = function(data)
+	if typeof(data.characters) == "table" then
+		for _, character in data.characters do
+			if typeof(character) == "table" then
+				local bag = {}
+				local slot = 1
+				if typeof(character.inventory) == "table" then
+					for itemId, count in character.inventory do
+						if
+							typeof(itemId) == "string"
+							and typeof(count) == "number"
+							and count >= 1
+						then
+							bag[tostring(slot)] = { id = itemId, n = math.floor(count) }
+							slot += 1
+						end
+					end
+				end
+				character.inventory = nil
+				character.bag = bag
+				local starter = Weapons.STARTER[character.class]
+				character.equipped = if starter then { Weapon = { id = starter, n = 1 } } else {}
+				character.hotbar = {}
+			end
+		end
+	end
+	return data
+end
 
 local function isFiniteNumber(value: unknown): boolean
 	return typeof(value) == "number"
@@ -78,6 +113,12 @@ function Schema.newCharacter(
 		skillXp[skill] = 0
 		skillLevelsPaid[skill] = 0
 	end
+	-- Every character starts with its class's weapon in hand.
+	local equipped: { [string]: Types.ItemStack } = {}
+	local starter = Weapons.STARTER[class]
+	if starter then
+		equipped.Weapon = { id = starter, n = 1 }
+	end
 	return {
 		id = id,
 		name = name,
@@ -92,7 +133,9 @@ function Schema.newCharacter(
 		activityDay = 0,
 		activityCounts = {},
 		coins = 0,
-		inventory = {},
+		bag = {},
+		equipped = equipped,
+		hotbar = {},
 		bank = {},
 	}
 end
@@ -152,7 +195,10 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 				character.createdAt = cleanCount(raw.createdAt, now)
 				character.lastPlayedAt = cleanCount(raw.lastPlayedAt, now)
 				character.coins = cleanCount(raw.coins, 0)
-				character.inventory = cleanItemMap(raw.inventory)
+				local items = Bag.clean(raw)
+				character.bag = items.bag
+				character.equipped = items.equipped
+				character.hotbar = items.hotbar
 				character.bank = cleanItemMap(raw.bank)
 				local rawXp = if typeof(raw.skillXp) == "table" then raw.skillXp else {}
 				local rawPaid = if typeof(raw.skillLevelsPaid) == "table"

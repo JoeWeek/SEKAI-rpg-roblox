@@ -6,14 +6,14 @@
 --
 -- Every stat = flat value * stat% / 100, with all % bonuses added into
 -- stat% (see Shared/Progression/StatMath). Flat values come from the class,
--- the held weapon's damage and the character level's HP; % comes from skill
--- levels.
+-- the held weapon's damage, the character level's HP and worn armour; %
+-- comes from skill levels and worn rings and amulets.
 --
 -- Stats are always computed on the server and never taken from a client.
 -- Published as Player attributes Stat_<Name> (final value) and
 -- StatPct_<Name> (stat%) so the HUD can show them.
 --
--- TODO later: gear and buff bonuses (StatMath's bonusPercent).
+-- TODO later: buff bonuses (StatMath's bonusPercent).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +24,7 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local StatMath = require(ReplicatedStorage.Shared.Progression.StatMath)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local EquipmentService = require(script.Parent.EquipmentService)
+local InventoryService = require(script.Parent.InventoryService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 
@@ -58,11 +59,14 @@ local function recompute(player: Player, fullHeal: boolean)
 		return
 	end
 	local weapon = EquipmentService.getWeapon(player)
+	local gearFlat, gearPercent = InventoryService.gearTotals(player)
 	local stats, _flat, percent = StatMath.compute({
 		class = character.class,
 		skillXp = character.skillXp,
 		charLevel = CharLevel.levelFromXp(character.charXp),
 		weaponDamage = if weapon then weapon.damage else nil,
+		gearFlat = gearFlat :: any,
+		bonusPercent = gearPercent :: any,
 	})
 	statsByPlayer[player] = stats
 	for _, stat: StatName in Config.STATS do
@@ -98,6 +102,9 @@ function StatsService.init()
 		recompute(player, false)
 	end)
 	EquipmentService.weaponChanged:connect(function(player)
+		recompute(player, false)
+	end)
+	InventoryService.equippedChanged:connect(function(player)
 		recompute(player, false)
 	end)
 end

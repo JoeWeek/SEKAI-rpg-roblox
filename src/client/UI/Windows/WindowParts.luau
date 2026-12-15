@@ -3,6 +3,7 @@
 -- header boxes, close button, tab buttons, toggles, sliders and the item
 -- tooltip that follows the mouse).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
@@ -441,6 +442,186 @@ function WindowParts.tooltip(gui: ScreenGui): Tooltip
 				follow:Disconnect()
 				follow = nil
 			end
+		end,
+	}
+end
+
+-- One choice in a context menu. `blocked` greys it out with a reason
+-- ("Needs Combat 15") instead of running it.
+export type MenuOption = {
+	label: string,
+	run: () -> (),
+	danger: boolean?,
+	blocked: string?,
+}
+
+export type ContextMenu = {
+	open: (title: string, color: Color3, options: { MenuOption }, at: Vector2) -> (),
+	close: () -> (),
+	isOpen: () -> boolean,
+}
+
+local MENU_WIDTH = 200
+local MENU_ROW = 32
+
+-- The small menu that opens where you click an item: the item's name, then
+-- one row per choice. Clicking anywhere else closes it. Parent it to a
+-- ScreenGui with IgnoreGuiInset on (positions are screen pixels).
+function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMenu
+	local box = Widgets.make("Frame", {
+		Name = "ContextMenu",
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromOffset(MENU_WIDTH, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.02,
+		Visible = false,
+		ZIndex = 80,
+		Parent = gui,
+	})
+	Widgets.gradient(box, Theme.PANEL_TOP, Theme.PANEL_BOTTOM)
+	Widgets.corner(box, Theme.RADIUS)
+	local edge = Widgets.stroke(box, Theme.SILVER, 1, 0.3)
+	Widgets.brackets(box, 9)
+	Widgets.make("UIPadding", {
+		PaddingTop = UDim.new(0, 10),
+		PaddingBottom = UDim.new(0, 8),
+		PaddingLeft = UDim.new(0, 8),
+		PaddingRight = UDim.new(0, 8),
+		Parent = box,
+	})
+	Widgets.list(box, Enum.FillDirection.Vertical, 2)
+
+	local titleLabel = Widgets.label(box, "", 14, Theme.TITLE, Theme.FONT_TITLE)
+	titleLabel.Name = "Title"
+	titleLabel.LayoutOrder = 1
+	titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	Widgets.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 6),
+		Parent = titleLabel,
+	})
+	local rule = Widgets.make("Frame", {
+		Name = "Rule",
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.SILVER,
+		BackgroundTransparency = 0.7,
+		BorderSizePixel = 0,
+		LayoutOrder = 2,
+		Parent = box,
+	})
+	Widgets.make("UIPadding", { PaddingBottom = UDim.new(0, 4), Parent = rule })
+
+	local rows: { Instance } = {}
+	local shown = false
+
+	local function close()
+		if not shown then
+			return
+		end
+		shown = false
+		box.Visible = false
+		for _, row in rows do
+			row:Destroy()
+		end
+		table.clear(rows)
+	end
+
+	local function contains(at: Vector2): boolean
+		local corner, size = box.AbsolutePosition, box.AbsoluteSize
+		return at.X >= corner.X
+			and at.X <= corner.X + size.X
+			and at.Y >= corner.Y
+			and at.Y <= corner.Y + size.Y
+	end
+
+	local function open(title: string, color: Color3, options: { MenuOption }, at: Vector2)
+		close()
+		titleLabel.Text = title
+		titleLabel.TextColor3 = color
+		edge.Color = color
+		for index, option in options do
+			local row = Widgets.make("TextButton", {
+				Name = option.label,
+				Size = UDim2.new(1, 0, 0, MENU_ROW),
+				BackgroundColor3 = Theme.SLOT_HOVER,
+				BackgroundTransparency = 1,
+				AutoButtonColor = false,
+				Text = "",
+				LayoutOrder = 2 + index,
+				Parent = box,
+			})
+			Widgets.corner(row, 4)
+			local text = Widgets.label(
+				row,
+				option.label,
+				14,
+				if option.blocked then Theme.DIM elseif option.danger then Theme.BAD else Theme.TEXT,
+				Theme.FONT_BOLD
+			)
+			text.Position = UDim2.fromOffset(10, 0)
+			text.Size = UDim2.new(1, -20, 1, 0)
+			if option.blocked then
+				local why = Widgets.label(row, option.blocked, 11, Theme.BAD)
+				why.AnchorPoint = Vector2.new(1, 0)
+				why.Position = UDim2.new(1, -8, 0, 0)
+				why.Size = UDim2.fromScale(0.6, 1)
+				why.TextXAlignment = Enum.TextXAlignment.Right
+				why.TextTruncate = Enum.TextTruncate.AtEnd
+			end
+			row.MouseEnter:Connect(function()
+				if option.blocked == nil then
+					row.BackgroundTransparency = 0
+				end
+			end)
+			row.MouseLeave:Connect(function()
+				row.BackgroundTransparency = 1
+			end)
+			row.Activated:Connect(function()
+				if option.blocked then
+					return
+				end
+				close()
+				if onPick then
+					onPick()
+				end
+				option.run()
+			end)
+			table.insert(rows, row)
+		end
+		shown = true
+		box.Visible = true
+		-- Next to the pointer, kept on screen.
+		local screen = gui.AbsoluteSize
+		local height = 10 + 8 + 20 + 7 + #options * (MENU_ROW + 2)
+		local x = math.clamp(at.X + 6, 8, math.max(8, screen.X - MENU_WIDTH - 8))
+		local y = math.clamp(at.Y + 6, 8, math.max(8, screen.Y - height - 8))
+		box.Position = UDim2.fromOffset(x, y)
+		Widgets.pop(box)
+	end
+
+	-- A press anywhere else closes it.
+	UserInputService.InputBegan:Connect(function(input)
+		if not shown then
+			return
+		end
+		local kind = input.UserInputType
+		if
+			kind == Enum.UserInputType.MouseButton1
+			or kind == Enum.UserInputType.MouseButton2
+			or kind == Enum.UserInputType.Touch
+		then
+			local inset = GuiService:GetGuiInset()
+			local at = Vector2.new(input.Position.X, input.Position.Y) + inset
+			if not contains(at) then
+				close()
+			end
+		end
+	end)
+
+	return {
+		open = open,
+		close = close,
+		isOpen = function()
+			return shown
 		end,
 	}
 end

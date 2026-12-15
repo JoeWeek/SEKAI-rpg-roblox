@@ -9,7 +9,8 @@
 --   /newchar               make a Warrior in a free slot and switch to it
 --   /char <slot>           switch to the character in that slot (1, 2, ...)
 --   /whoami                print account and character info to Output
---   /weapon [id]           hold a different weapon; no id lists them
+--   /weapon [id]           put on a different weapon (given to you if you
+--                          don't have it); no id lists them
 --   /charlevel <lvl>       set character level, e.g. /charlevel 50
 --   /charxp <amount>       add character XP
 --   /activity <name> [level] [key]
@@ -18,9 +19,13 @@
 --   /resetchar             character level 0, AP refunded, activities forgotten
 --   /arena [off]           spawn the practice mobs in front of you; off
 --                          removes them
---   /items <count>         put up to 9 test consumables in your bag, to try
---                          binding them to the hotbar in the Inventory
---                          (0 empties it)
+--   /give <item> [count]   put an item in your bag, by id or name, e.g.
+--                          /give iron sword, /give potion 20. No item lists
+--                          every item id
+--   /items                 one of every item (a stack of each stackable
+--                          one), to see the Inventory full
+--   /clearbag              empty your bag (worn gear stays on)
+--   /cleardrops            remove every dropped item lying around
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,11 +35,14 @@ local TextChatService = game:GetService("TextChatService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local EquipmentService = require(script.Parent.EquipmentService)
+local InventoryService = require(script.Parent.InventoryService)
+local WorldDrops = require(script.Parent.InventoryService.WorldDrops)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 local TestArena = require(script.Parent.TestArena)
@@ -163,7 +171,7 @@ commands.weapon = function(player, args)
 		)
 		return
 	end
-	local ok, reason = EquipmentService.setWeapon(player, weapon.id)
+	local ok, reason = InventoryService.equipItem(player, weapon.id)
 	say(player, if ok then `now holding {weapon.displayName}` else `can't: {reason}`)
 end
 
@@ -239,12 +247,63 @@ commands.arena = function(player, args)
 	say(player, `spawned {count} practice mobs in front of you (/arena off removes them)`)
 end
 
--- Test items only exist on the client for now (there's no item system
--- yet); this just tells the Inventory how many to put in your bag.
-commands.items = function(player, args)
-	local count = math.clamp(math.floor(parseNumber(args[2]) or 9), 0, 9)
-	player:SetAttribute("DevItems", if count > 0 then count else nil)
-	say(player, `your bag holds {count} test item{if count == 1 then "" else "s"}`)
+commands.give = function(player, args)
+	-- The count is the last word if it's a number: /give health potion 5.
+	local words = table.clone(args)
+	table.remove(words, 1)
+	local count = 1
+	local last = parseNumber(words[#words])
+	if last and #words > 1 then
+		count = math.max(1, math.floor(last))
+		table.remove(words)
+	end
+	local def = ItemDefs.find(table.concat(words, " "))
+	if def == nil then
+		local ids = {}
+		for _, item in ItemDefs.all() do
+			table.insert(ids, item.id)
+		end
+		say(player, `usage: /give <item> [count]. items: {table.concat(ids, ", ")}`)
+		return
+	end
+	if InventoryService.give(player, def.id, count) then
+		say(player, `+{count} {def.name}`)
+	else
+		local space = InventoryService.spaceFor(player, def.id)
+		say(player, `no room for {count} {def.name} (room for {space})`)
+	end
+end
+
+-- How many of each stackable item /items hands out.
+local SAMPLE_COUNTS: { [string]: number } = {
+	Consumable = 12,
+	Material = 25,
+}
+
+commands.items = function(player)
+	local given, skipped = 0, 0
+	for index, def in ItemDefs.all() do
+		local count = if def.stack > 1
+			then math.min(def.stack, (SAMPLE_COUNTS[def.kind] or 1) + index % 7)
+			else 1
+		if
+			InventoryService.count(player, def.id) == 0
+			and InventoryService.give(player, def.id, count)
+		then
+			given += 1
+		else
+			skipped += 1
+		end
+	end
+	say(player, `gave {given} items ({skipped} skipped: already had them, or no room)`)
+end
+
+commands.clearbag = function(player)
+	say(player, `emptied {InventoryService.clearBag(player)} bag slots`)
+end
+
+commands.cleardrops = function(player)
+	say(player, `removed {WorldDrops.clear()} dropped items`)
 end
 
 local function run(player: Player, text: string)
@@ -291,7 +350,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /items"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /give, /items, /clearbag, /cleardrops"
 	)
 end
 

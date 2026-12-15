@@ -135,6 +135,24 @@ local LOCOMOTION_ANIMATIONS = {
 }
 table.freeze(LOCOMOTION_ANIMATIONS)
 
+-- Items and the bag (see Shared/Items and InventoryService).
+local ITEMS = {
+	BAG_SLOTS = 60, -- the Inventory shows them as 10 x 6
+	HOTBAR_SLOTS = 10, -- keys 1-9 and 0; slot 1 is always the weapon
+	-- Most of one item a bag slot holds, unless the item says otherwise.
+	-- Gear and tools never stack.
+	DEFAULT_STACK = 99,
+	-- Dropped items lie on the ground for DROP_LIFETIME seconds. For the
+	-- first DROP_PRIVATE_TIME only the player who dropped them can pick
+	-- them up (so a slip of the mouse isn't a gift to a passer-by).
+	DROP_PRIVATE_TIME = 60,
+	DROP_LIFETIME = 180,
+	DROP_PICKUP_DISTANCE = 10, -- studs
+	-- The key that picks a dropped item up (E and F are Warrior skills).
+	PICKUP_KEY = Enum.KeyCode.G,
+}
+table.freeze(ITEMS)
+
 -- Character level each region opens at. Region 1 is the starting village.
 local REGION_LEVELS: { number } = { 0, 15, 30, 45, 60, 75 }
 table.freeze(REGION_LEVELS)
@@ -189,6 +207,9 @@ local Config = {
 	-- Stamina and mana (VitalsService). Both refill on their own. Stamina
 	-- pays for sprinting and dodging; nothing spends mana yet.
 	VITALS = VITALS,
+
+	-- Bag size, stacking and dropped items.
+	ITEMS = ITEMS,
 
 	-- true: spawn practice enemies in front of the spawn point every
 	-- playtest (see TestArena). Off so the world stays clear for building;
