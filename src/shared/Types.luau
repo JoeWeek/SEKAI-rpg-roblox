@@ -71,6 +71,11 @@ export type CharacterData = {
 	-- Daily-limited activity counts for day `activityDay` (UTC days since 1970).
 	activityDay: number,
 	activityCounts: { [string]: number },
+	-- NPCs this character has talked to (NpcId -> true); their first-talk
+	-- gift has been handed over.
+	npcMet: { [string]: boolean },
+	-- What NPCs have taught this character ("Mining", "Smelting"...).
+	lessons: { [string]: boolean },
 	coins: number,
 	-- What the character carries (see InventoryData).
 	bag: { [string]: ItemStack },

@@ -24,7 +24,13 @@ type Pose = { number }
 local POSES: { [string]: { Pose } } = {
 	Skill = { { 0, 0, 0, 0 }, { 0.38, 170, 0, 0 }, { 0.52, 10, 0, 0 }, { 0.85, 0, 0, 0 } },
 	Ultimate = { { 0, 0, 0, 0 }, { 0.15, 50, -60, 10 }, { 1.55, 50, -60, 10 }, { 1.7, 0, 0, 0 } },
+	-- A held tool (pickaxe, sickle): up over the shoulder, then down onto the
+	-- node in front (lands at Config.GATHERING.HIT_DELAY).
+	ToolSwing = { { 0, 0, 0, 0 }, { 0.12, 155, 15, 5 }, { 0.2, 40, -5, 0 }, { 0.45, 0, 0, 0 } },
 }
+
+-- Moves that swing something other than the sword: no sword trail.
+local NO_TRAIL: { [string]: boolean } = { ToolSwing = true }
 
 type Shoulder = {
 	joint: Motor6D | AnimationConstraint,
@@ -127,7 +133,7 @@ function MoveAnimator.play(character: Model, moveId: string)
 	if previous then
 		finish(character, previous)
 	end
-	local trail = findTrail(character)
+	local trail = if NO_TRAIL[moveId] then nil else findTrail(character)
 	if trail then
 		trail.Enabled = true
 	end
