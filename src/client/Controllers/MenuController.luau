@@ -561,6 +561,7 @@ function MenuController.start()
 	end
 	player:GetAttributeChangedSignal("DataLoaded"):Connect(onDataLoaded)
 	onDataLoaded()
+	HudEvents.toast:connect(showToast)
 
 	-- Keep the open window's numbers live (XP, levels, stats, weapon).
 	player.AttributeChanged:Connect(queueRefresh)

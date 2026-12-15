@@ -16,6 +16,10 @@ local HudEvents = {
 	-- always the primary weapon: combat draws or sheathes it.
 	hotbarUsed = Signal.new() :: Signal.Signal<number>,
 
+	-- (text) A short note to show at the top of the screen ("Your bag is
+	-- full."). MenuController shows it.
+	toast = Signal.new() :: Signal.Signal<string>,
+
 	-- The window open right now ("Inventory", "Profile", "Menu"), or nil.
 	-- While one is open, clicks don't swing the sword and the HUD hides.
 	openWindow = nil :: string?,

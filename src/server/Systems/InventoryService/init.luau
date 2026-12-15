@@ -475,11 +475,12 @@ HANDLERS.Hold = function(player, data, slot)
 end
 
 local function onRequest(player: Player, seq: unknown, action: unknown, ...: any)
-	if not RateLimiter.allow(player, "Inventory", 20, 30) then
-		return
-	end
 	if isWhole(seq) then
 		acks[player] = seq :: number
+	end
+	if not RateLimiter.allow(player, "Inventory", 20, 30) then
+		queueSync(player) -- undo what the client showed early
+		return
 	end
 	local data = dataFor(player)
 	local handler = if typeof(action) == "string" then HANDLERS[action] else nil

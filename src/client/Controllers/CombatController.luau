@@ -320,6 +320,17 @@ local function canUse(action: ActionName, now: number): boolean
 	return true
 end
 
+-- A gathering tool in hand (attribute "HeldItem", set by InventoryService):
+-- sword moves are off until it's put away (key 1 or the tool's key).
+local function holdingTool(): boolean
+	return player:GetAttribute("HeldItem") ~= nil
+end
+
+-- Nothing equipped in the weapon slot: nothing to draw or swing.
+local function hasWeapon(): boolean
+	return player:GetAttribute("Weapon") ~= nil
+end
+
 -- Plays the draw animation; you're busy until it ends.
 local function startDraw(character: Model)
 	local length = SwordSheath.draw(character, requestRemote)
@@ -336,7 +347,7 @@ local function toggleSword()
 	if character == nil or player:GetAttribute("CharacterClass") ~= "Warrior" then
 		return
 	end
-	if os.clock() < busyUntil then
+	if os.clock() < busyUntil or not hasWeapon() then
 		return
 	end
 	if SwordSheath.isDrawn(character) then
@@ -355,6 +366,9 @@ local function tryAction(action: ActionName)
 		return
 	end
 	if player:GetAttribute("CharacterClass") ~= "Warrior" then
+		return
+	end
+	if action ~= "Dodge" and (holdingTool() or not hasWeapon()) then
 		return
 	end
 	local now = os.clock()
@@ -460,6 +474,9 @@ local function startAim()
 		return
 	end
 	if player:GetAttribute("CharacterClass") ~= "Warrior" then
+		return
+	end
+	if holdingTool() or not hasWeapon() then
 		return
 	end
 	local now = os.clock()
