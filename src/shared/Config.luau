@@ -108,6 +108,29 @@ local VITALS = {
 }
 table.freeze(VITALS)
 
+-- Joseph's running and sprinting animations (Moon Animator 2), played while
+-- you move on the ground (see Client/Movement/RunAnimations).
+local RUN_ANIMATIONS = {
+	RUN_ID = "rbxassetid://73216431558542",
+	SPRINT_ID = "rbxassetid://106260198067641",
+	-- The walk speed each one plays at its normal speed at: SEKAI's walk and
+	-- sprint at Foraging 0. Faster or slower than that (Foraging, a swing's
+	-- slow, a half-tilted thumbstick) it plays faster or slower to match,
+	-- within MIN_RATE and MAX_RATE times its normal speed.
+	RUN_SPEED = 24,
+	SPRINT_SPEED = 40,
+	MIN_RATE = 0.5,
+	MAX_RATE = 1.5,
+	-- Where the sprint's cycle is (0..1) when the run's is at its start, so
+	-- the legs line up while one blends into the other. Both lift the left
+	-- knee highest there: the run at the start, the sprint halfway through.
+	SPRINT_PHASE_OFFSET = 0.5,
+	-- Seconds to blend in when you start moving, and out when you stop or
+	-- leave the ground.
+	FADE_TIME = 0.15,
+}
+table.freeze(RUN_ANIMATIONS)
+
 -- Character level each region opens at. Region 1 is the starting village.
 local REGION_LEVELS: { number } = { 0, 15, 30, 45, 60, 75 }
 table.freeze(REGION_LEVELS)
@@ -155,6 +178,9 @@ local Config = {
 	SPRINT_SPEED_MULTIPLIER = 2.5 / 1.5,
 	SPRINT_FOV_BOOST = 10, -- the camera widens by this many degrees (70 -> 80)
 	SPRINT_RAMP_TIME = 0.5, -- seconds to speed up to a sprint, and to slow back down
+	-- Running and sprinting animations. The run blends into the sprint over
+	-- SPRINT_RAMP_TIME as you speed up, and back as you slow down.
+	RUN_ANIMATIONS = RUN_ANIMATIONS,
 
 	-- Stamina and mana (VitalsService). Both refill on their own. Stamina
 	-- pays for sprinting and dodging; nothing spends mana yet.

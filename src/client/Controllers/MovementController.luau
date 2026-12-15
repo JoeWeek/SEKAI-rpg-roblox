@@ -1,5 +1,5 @@
 --!strict
--- MovementController: sprinting.
+-- MovementController: sprinting, and the running and sprinting animations.
 --
 --   Sprint  hold Left Shift / click the left stick (L3) / "Run" on touch
 --
@@ -22,6 +22,9 @@
 --
 -- Also re-applies MoveSpeed every frame, so the server's own WalkSpeed
 -- writes (stat changes, respawns) can't undo a sprint or a combat lock.
+--
+-- Moving plays Joseph's running animation, which blends into his sprinting
+-- one as a sprint speeds up (see Movement/RunAnimations).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +36,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
+script.Parent.Parent.Movement:WaitForChild("RunAnimations")
+local RunAnimations = require(script.Parent.Parent.Movement.RunAnimations)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 uiFolder:WaitForChild("HudEvents")
 uiFolder:WaitForChild("Theme")
@@ -226,6 +231,7 @@ local function onHeartbeat(dt: number)
 	-- Also applies every other multiplier and the current Speed stat.
 	MoveSpeed.set("Sprint", 1 + (Config.SPRINT_SPEED_MULTIPLIER - 1) * amount)
 	updateCamera(amount)
+	RunAnimations.update(dt, amount)
 end
 
 function MovementController.start()
