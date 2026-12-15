@@ -252,7 +252,7 @@ function Widgets.titleRule(parent: Instance, text: string, order: number?): Fram
 		Name = "Rule",
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
-		Size = UDim2.new(0, 0, 0, 1),
+		Size = UDim2.fromOffset(0, 1),
 		LayoutOrder = 3,
 		Parent = row,
 	})
