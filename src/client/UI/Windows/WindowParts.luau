@@ -563,7 +563,7 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 				local why = Widgets.label(row, option.blocked, 11, Theme.BAD)
 				why.AnchorPoint = Vector2.new(1, 0)
 				why.Position = UDim2.new(1, -8, 0, 0)
-				why.Size = UDim2.new(0.6, 0, 1, 0)
+				why.Size = UDim2.fromScale(0.6, 1)
 				why.TextXAlignment = Enum.TextXAlignment.Right
 				why.TextTruncate = Enum.TextTruncate.AtEnd
 			end
