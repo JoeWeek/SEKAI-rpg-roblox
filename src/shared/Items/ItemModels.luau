@@ -6,11 +6,16 @@
 --   ItemModels.build(def)      any item's model, or nil if it has no look
 --
 -- Where a look comes from, first match wins:
---   1. weapons: ReplicatedStorage > Assets > Weapons > <weapon asset>, else
---      the weapon's parts (see Weapons)
---   2. ReplicatedStorage > Assets > Items > <item id> (a Model you make, e.g.
---      in the ModelBank place, saved to the repo's assets/Items folder)
+--   1. weapons: <assets> > Weapons > <weapon asset>, else the weapon's
+--      parts (see Weapons)
+--   2. <assets> > Items > <item id> (a Model you make, e.g. in the
+--      ModelBank place)
 --   3. the item's part-built `icon` (see IconShapes)
+--
+-- <assets> is ReplicatedStorage > Assets (the repo's assets/ folder, synced
+-- by Rojo), then ReplicatedStorage > PlaceAssets, a folder kept in the place
+-- itself. Models made of MeshParts go in PlaceAssets, because Rojo can't
+-- sync a MeshPart's mesh.
 --
 -- Every model comes back unanchored with nothing welded; the caller
 -- anchors or welds it. Its first part (a weapon's or tool's grip) is named
@@ -33,11 +38,21 @@ local SHAPES: { [string]: Enum.PartType } = {
 	Cylinder = Enum.PartType.Cylinder,
 }
 
--- ReplicatedStorage > Assets > `folderName` > `name`, if it's there.
+-- Where item and weapon models are kept, in the order they're searched:
+-- the repo's assets (Rojo), then the place's own (MeshPart models).
+local ASSET_ROOTS = { "Assets", "PlaceAssets" }
+
+-- <root> > `folderName` > `name` from the first root that has it.
 local function findAsset(folderName: string, name: string): Instance?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local folder = if assets then assets:FindFirstChild(folderName) else nil
-	return if folder then folder:FindFirstChild(name) else nil
+	for _, rootName in ASSET_ROOTS do
+		local root = ReplicatedStorage:FindFirstChild(rootName)
+		local folder = if root then root:FindFirstChild(folderName) else nil
+		local found = if folder then folder:FindFirstChild(name) else nil
+		if found then
+			return found
+		end
+	end
+	return nil
 end
 
 local function makePart(shape: string?): BasePart

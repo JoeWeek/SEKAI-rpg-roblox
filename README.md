@@ -96,6 +96,20 @@ In game, the weapon is a model named `Weapon` inside the character. It has an in
 
 Export looping animations and held poses with **Looped** on: Roblox doesn't pass a Looped change made in code on to other players. And close the Moon Animator file you were working in before you start a new one: a new file saves the rig's current pose as its standing pose, and every export from it comes out twisted by that much (this is what broke the first SwordRun upload).
 
+## Item and world models
+
+An item's look (Inventory icon, dropped item, held tool) comes from the first of these that has a model named after the item id:
+
+1. **ReplicatedStorage › Assets › Items** (the repo's `assets/Items`, synced by Rojo; parts only),
+2. **ReplicatedStorage › PlaceAssets › Items** (kept in the place itself, not in the repo, because Rojo can't sync a MeshPart's mesh),
+3. the item's part-built `icon` in its catalog entry.
+
+The consumables, materials, ores, bars and the three gathering tools all live in PlaceAssets. Each model has an invisible 0.2-stud `Handle` as its PrimaryPart and is pivoted at the origin; a tool's `Handle` is its grip with the head along +Y. In the place's **ServerStorage › ItemKit**, `Adopt` turns one of the meshes in `Meshes` into an item model, and `Tools` and `Ores` build the part-made tools, ores and bars.
+
+The world models (fountain, forest shrine, auction house, dungeon entrance, ore rocks, wheat and corn, orchard trees, berry bushes) are built by the modules in the place's **ServerStorage › ItemKit** (`Fountain`, `Shrine`, `AuctionHouse`, `Dungeon`, `Ores`, `Plants`, with shared helpers in `WorldKit` and `Walls`, and AI-made meshes in `Meshes`). The models they replaced are in **ServerStorage › ModelUpgradeBackup**; their CollectionService tags were taken off so the game ignores them, and saved in each one's `RestoreTags` attribute.
+
+Gathering nodes find their resource parts by name, so a new ore rock, crop, bush or tree needs the same names: `Ore` (CopperRock, IronRock), `Crop` plus a `Stubble` (Wheat, Corn), `Berry` (BerryBush) and `Fruit` (AppleTree).
+
 ## Checks
 
 Every pull request runs these automatically. Run them locally before pushing:
