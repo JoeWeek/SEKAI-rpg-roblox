@@ -10,6 +10,11 @@
 --   SprintState    client -> server  (sprinting: boolean)  see VitalsService
 --   InventoryRequest  client -> server  (seq, action, ...)  see InventoryService
 --   InventorySync     server -> owner   (snapshot)          see InventoryService
+--   GatherSwing    client -> server  (node: Model?)  a tool swing; see GatheringService
+--   GatherEvent    server -> clients (kind, ...)     swings, hits and breaks
+--   DialogueEvent  server -> owner   (kind, ...)     see NpcService
+--   DialogueRequest client -> server (kind, ...)     see NpcService
+--   Notice         server -> owner   (text)          a short message on screen
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,6 +27,11 @@ export type RemoteName =
 	| "SprintState"
 	| "InventoryRequest"
 	| "InventorySync"
+	| "GatherSwing"
+	| "GatherEvent"
+	| "DialogueEvent"
+	| "DialogueRequest"
+	| "Notice"
 
 local FOLDER_NAME = "Remotes"
 

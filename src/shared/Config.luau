@@ -157,6 +157,164 @@ table.freeze(ITEMS)
 local REGION_LEVELS: { number } = { 0, 15, 30, 45, 60, 75 }
 table.freeze(REGION_LEVELS)
 
+-- Gathering nodes (GatheringService). Every node is shared by the whole
+-- server: hold the right tool from your hotbar and left-click it. The swing
+-- that breaks it sends its items flying into that player's bag, the node
+-- vanishes for everyone, and it grows back `regrow` seconds later.
+--
+--   tool    the Tool kind that works on it (the item's `tool` in ItemDefs)
+--   skill   the skill it trains; `level` = the skill level it needs
+--   hits    swings it takes to break
+--   item    what it gives, `amount` = { min, max }
+--   parts   name of the parts that vanish ("Ore" on the ore rocks, "Crop"
+--           on crops); nil = the whole model vanishes
+--   growsUp true: it grows back up out of the ground (crops); otherwise
+--           the parts swell back in place (ore, berries, apples)
+--
+-- In the place, a node is a Model with the CollectionService tag
+-- "GatherNode" and a NodeType attribute naming one of these.
+export type GatherNodeType = {
+	label: string,
+	tool: string,
+	skill: SkillName,
+	level: number,
+	hits: number,
+	xp: number,
+	item: string,
+	amount: { number },
+	regrow: number,
+	parts: string?,
+	growsUp: boolean?,
+}
+
+local GATHER_NODES: { [string]: GatherNodeType } = {
+	CopperRock = {
+		label = "Copper Rock",
+		tool = "Pickaxe",
+		skill = "Mining",
+		level = 0,
+		hits = 3,
+		xp = 15,
+		item = "CopperOre",
+		amount = { 1, 2 },
+		regrow = 60,
+		parts = "Ore",
+	},
+	IronRock = {
+		label = "Iron Rock",
+		tool = "Pickaxe",
+		skill = "Mining",
+		level = 5,
+		hits = 4,
+		xp = 30,
+		item = "IronOre",
+		amount = { 1, 2 },
+		regrow = 75,
+		parts = "Ore",
+	},
+	Wheat = {
+		label = "Wheat",
+		tool = "Sickle",
+		skill = "Farming",
+		level = 0,
+		hits = 1,
+		xp = 8,
+		item = "Wheat",
+		amount = { 1, 2 },
+		regrow = 45,
+		parts = "Crop",
+		growsUp = true,
+	},
+	Corn = {
+		label = "Corn",
+		tool = "Sickle",
+		skill = "Farming",
+		level = 0,
+		hits = 1,
+		xp = 10,
+		item = "Corn",
+		amount = { 1, 2 },
+		regrow = 45,
+		parts = "Crop",
+		growsUp = true,
+	},
+	BerryBush = {
+		label = "Berry Bush",
+		tool = "Sickle",
+		skill = "Foraging",
+		level = 0,
+		hits = 2,
+		xp = 8,
+		item = "Berries",
+		amount = { 2, 4 },
+		regrow = 40,
+		parts = "Berry",
+	},
+	AppleTree = {
+		label = "Apple Tree",
+		tool = "Sickle",
+		skill = "Farming",
+		level = 0,
+		hits = 2,
+		xp = 10,
+		item = "Apple",
+		amount = { 1, 3 },
+		regrow = 60,
+		parts = "Fruit",
+	},
+}
+for _, node in GATHER_NODES do
+	table.freeze(node.amount)
+	table.freeze(node)
+end
+table.freeze(GATHER_NODES)
+
+local GATHERING = {
+	NODES = GATHER_NODES,
+	SWING_COOLDOWN = 0.6, -- seconds between tool swings (hold left click to keep swinging)
+	HIT_DELAY = 0.2, -- seconds from the click to the tool landing
+	-- How close you must be: studs from your character to the node's edge.
+	REACH = 6,
+	-- A node nobody has hit for this many seconds heals back to full hits.
+	HEAL_AFTER = 10,
+	-- Joseph's tool swing animation (Moon Animator 2). Empty = the arm swing
+	-- made in code (Client/Combat/MoveAnimator "ToolSwing").
+	SWING_ANIMATION_ID = "",
+}
+table.freeze(GATHERING)
+
+-- Smelting at the furnace by the mine (the Smelter's FurnaceMouth). One bar
+-- per use, first recipe you have the ore for. Gives Artisanry XP. Needs the
+-- Smith's lesson.
+local SMELTING: { { ore: string, oreCount: number, bar: string, xp: number } } = {
+	{ ore = "CopperOre", oreCount = 2, bar = "CopperBar", xp = 12 },
+	{ ore = "IronOre", oreCount = 2, bar = "IronBar", xp = 25 },
+}
+for _, recipe in SMELTING do
+	table.freeze(recipe)
+end
+table.freeze(SMELTING)
+
+-- NPCs and other things you walk up to: the key that talks or uses them
+-- (E is the Warrior's Slam and F the Throw). D-pad right on a gamepad.
+local INTERACT = {
+	KEY = Enum.KeyCode.G,
+	GAMEPAD_KEY = Enum.KeyCode.DPadRight,
+	DISTANCE = 10, -- studs
+}
+table.freeze(INTERACT)
+
+-- NPC animations. Empty = made in code until Joseph animates them.
+local NPC_ANIMATIONS = {
+	-- The Smith's hammering loop at the anvil (Looped on).
+	SMITH_HAMMER_ID = "",
+	-- Standing idle for every NPC (Roblox's own R15 idle until then).
+	IDLE_ID = "rbxassetid://507766666",
+	-- The anvil's clang on each strike. Paste a sound ID here.
+	ANVIL_SOUND_ID = "",
+}
+table.freeze(NPC_ANIMATIONS)
+
 local Config = {
 	SKILLS = SKILLS,
 	-- Which stat each skill boosts.
@@ -210,6 +368,11 @@ local Config = {
 
 	-- Bag size, stacking and dropped items.
 	ITEMS = ITEMS,
+	-- Gathering, smelting, NPCs (see the tables above).
+	GATHERING = GATHERING,
+	SMELTING = SMELTING,
+	INTERACT = INTERACT,
+	NPC_ANIMATIONS = NPC_ANIMATIONS,
 
 	-- true: spawn practice enemies in front of the spawn point every
 	-- playtest (see TestArena). Off so the world stays clear for building;

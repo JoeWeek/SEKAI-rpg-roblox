@@ -90,6 +90,19 @@ local function cleanItemMap(value: unknown): { [string]: number }
 	return result
 end
 
+-- { [string]: true }, dropping anything else.
+local function cleanFlags(value: unknown): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	if typeof(value) == "table" then
+		for key, flag in value :: { [any]: any } do
+			if typeof(key) == "string" and flag == true then
+				result[key] = true
+			end
+		end
+	end
+	return result
+end
+
 function Schema.deepCopy<T>(value: T): T
 	if typeof(value) ~= "table" then
 		return value
@@ -132,6 +145,8 @@ function Schema.newCharacter(
 		activityDone = {},
 		activityDay = 0,
 		activityCounts = {},
+		npcMet = {},
+		lessons = {},
 		coins = 0,
 		bag = {},
 		equipped = equipped,
@@ -223,6 +238,8 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 				end
 				character.activityDay = cleanCount(raw.activityDay, 0)
 				character.activityCounts = cleanItemMap(raw.activityCounts)
+				character.npcMet = cleanFlags(raw.npcMet)
+				character.lessons = cleanFlags(raw.lessons)
 				table.insert(characters, character)
 			end
 		end

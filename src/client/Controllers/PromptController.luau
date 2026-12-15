@@ -1,0 +1,245 @@
+--!strict
+-- PromptController: draws ProximityPrompts whose Style is Custom (talking
+-- to NPCs, the furnace) in SEKAI's look: a small dark plate with a silver
+-- edge, the key in a keycap, and what it does. A hold prompt fills a ruby
+-- line under it as you hold. On a phone, tap the plate.
+--
+-- Prompts with the Default style keep Roblox's look.
+
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local uiFolder = script.Parent.Parent:WaitForChild("UI")
+for _, name in { "Theme", "Widgets", "HudEvents" } do
+	uiFolder:WaitForChild(name)
+end
+local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local Widgets = require(script.Parent.Parent.UI.Widgets)
+
+local make = Widgets.make
+
+local player = Players.LocalPlayer
+
+local PromptController = {}
+
+local GAMEPAD_NAMES: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.ButtonA] = "A",
+	[Enum.KeyCode.ButtonB] = "B",
+	[Enum.KeyCode.ButtonX] = "X",
+	[Enum.KeyCode.ButtonY] = "Y",
+	[Enum.KeyCode.DPadRight] = "→",
+	[Enum.KeyCode.DPadLeft] = "←",
+	[Enum.KeyCode.DPadUp] = "↑",
+	[Enum.KeyCode.DPadDown] = "↓",
+}
+
+local function keyText(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType): string?
+	if inputType == Enum.ProximityPromptInputType.Touch then
+		return nil
+	elseif inputType == Enum.ProximityPromptInputType.Gamepad then
+		return GAMEPAD_NAMES[prompt.GamepadKeyCode] or prompt.GamepadKeyCode.Name
+	end
+	local name = UserInputService:GetStringForKeyCode(prompt.KeyboardKeyCode)
+	return if name ~= "" then name:upper() else prompt.KeyboardKeyCode.Name
+end
+
+local function build(
+	prompt: ProximityPrompt,
+	inputType: Enum.ProximityPromptInputType,
+	gui: Folder
+): () -> ()
+	local billboard = make("BillboardGui", {
+		Name = "Prompt",
+		AlwaysOnTop = true,
+		Size = UDim2.fromOffset(240, 60),
+		-- Above the part, unless the prompt says where (Offset attribute,
+		-- in screen-facing studs: NPCs put it beside them).
+		StudsOffset = if typeof(prompt:GetAttribute("Offset")) == "Vector3"
+			then prompt:GetAttribute("Offset") :: Vector3
+			else Vector3.new(0, 2.2, 0),
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		Active = true,
+		Parent = gui,
+	})
+	billboard.Adornee = prompt.Parent :: Instance
+	-- The plate, and the hold line under it, in one holder that sizes to
+	-- the plate.
+	local holder = make("Frame", {
+		Name = "Holder",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 40),
+		BackgroundTransparency = 1,
+		Parent = billboard,
+	})
+	local scale = make("UIScale", { Scale = 0.6, Parent = holder })
+	local plate = make("TextButton", {
+		Name = "Plate",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 40),
+		BackgroundColor3 = Color3.fromHex("#100d0b"),
+		BackgroundTransparency = 0.08,
+		AutoButtonColor = false,
+		Text = "",
+		Parent = holder,
+	})
+	Widgets.corner(plate, 5)
+	local edge = Widgets.stroke(plate, Theme.SILVER, 1, 0.35)
+	Widgets.padding(plate, 12, 0)
+	Widgets.list(plate, Enum.FillDirection.Horizontal, 10, nil, Enum.VerticalAlignment.Center)
+
+	local key = keyText(prompt, inputType)
+	if key then
+		local cap = Widgets.keycap(plate, key)
+		cap.Size = UDim2.fromOffset(20, 22)
+		cap.TextSize = 14
+		cap.LayoutOrder = 1
+	end
+	local words = make("Frame", {
+		Name = "Words",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 34),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = plate,
+	})
+	Widgets.list(words, Enum.FillDirection.Vertical, 0, nil, Enum.VerticalAlignment.Center)
+	local object = Widgets.label(words, prompt.ObjectText:upper(), 11, Theme.MUTED, Theme.FONT_BOLD)
+	object.AutomaticSize = Enum.AutomaticSize.X
+	object.Size = UDim2.fromOffset(0, 13)
+	object.Visible = prompt.ObjectText ~= ""
+	object.LayoutOrder = 1
+	local action = Widgets.label(words, prompt.ActionText, 16, Theme.TEXT, Theme.FONT_BOLD)
+	action.AutomaticSize = Enum.AutomaticSize.X
+	action.Size = UDim2.fromOffset(0, 19)
+	action.LayoutOrder = 2
+
+	-- The hold line along the bottom edge.
+	local track = make("Frame", {
+		Name = "Hold",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -1),
+		Size = UDim2.new(1, -10, 0, 2),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Visible = prompt.HoldDuration > 0,
+		ZIndex = 3,
+		Parent = holder,
+	})
+	local fill = make("Frame", {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Theme.ACCENT,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+		Parent = track,
+	})
+
+	local connections: { RBXScriptConnection } = {}
+	local holdTween: Tween? = nil
+
+	table.insert(
+		connections,
+		prompt.PromptButtonHoldBegan:Connect(function()
+			if holdTween then
+				holdTween:Cancel()
+			end
+			fill.Size = UDim2.fromScale(0, 1)
+			holdTween = TweenService:Create(
+				fill,
+				TweenInfo.new(prompt.HoldDuration, Enum.EasingStyle.Linear),
+				{ Size = UDim2.fromScale(1, 1) }
+			)
+			local tween = holdTween :: Tween
+			tween:Play()
+			TweenService:Create(edge, Theme.FAST, { Color = Theme.ACCENT, Transparency = 0 }):Play()
+		end)
+	)
+	table.insert(
+		connections,
+		prompt.PromptButtonHoldEnded:Connect(function()
+			if holdTween then
+				holdTween:Cancel()
+			end
+			TweenService:Create(fill, Theme.FAST, { Size = UDim2.fromScale(0, 1) }):Play()
+			TweenService:Create(edge, Theme.FAST, { Color = Theme.SILVER, Transparency = 0.35 })
+				:Play()
+		end)
+	)
+	table.insert(
+		connections,
+		prompt.Triggered:Connect(function()
+			Widgets.pop(plate)
+		end)
+	)
+	-- Phones: hold (or tap) the plate itself.
+	if inputType == Enum.ProximityPromptInputType.Touch or prompt.ClickablePrompt then
+		table.insert(
+			connections,
+			plate.InputBegan:Connect(function(input)
+				if
+					input.UserInputType == Enum.UserInputType.Touch
+					or input.UserInputType == Enum.UserInputType.MouseButton1
+				then
+					prompt:InputHoldBegin()
+				end
+			end)
+		)
+		table.insert(
+			connections,
+			plate.InputEnded:Connect(function(input)
+				if
+					input.UserInputType == Enum.UserInputType.Touch
+					or input.UserInputType == Enum.UserInputType.MouseButton1
+				then
+					prompt:InputHoldEnd()
+				end
+			end)
+		)
+	end
+
+	TweenService:Create(scale, Theme.POP, { Scale = 1 }):Play()
+
+	return function()
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		if holdTween then
+			holdTween:Cancel()
+		end
+		billboard:Destroy()
+	end
+end
+
+function PromptController.start()
+	-- A plain Folder: a BillboardGui inside a ScreenGui is never drawn.
+	local gui = make("Folder", {
+		Name = "SekaiPrompts",
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+
+	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
+		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
+			return
+		end
+		local cleanup = build(prompt, inputType, gui)
+		local hidden: RBXScriptConnection? = nil
+		hidden = prompt.PromptHidden:Connect(function()
+			if hidden then
+				hidden:Disconnect()
+			end
+			cleanup()
+		end)
+	end)
+
+	-- No prompts while a window or a talk is open.
+	HudEvents.windowChanged:connect(function(name)
+		ProximityPromptService.Enabled = name == nil
+	end)
+end
+
+return PromptController

@@ -29,6 +29,7 @@ Edit code in files, not in Studio. Studio-side script edits are overwritten on t
 | `src/server/Systems` | | One module per system (`init()` then `start()`). |
 | `src/client` | StarterPlayerScripts › Client | Input, camera, UI, effects. |
 | `src/client/Controllers` | | One module per controller, same `init()`/`start()` contract. |
+| `tools` | (not synced) | Studio build tools you paste in by hand, like `Interiors.luau`, which furnishes the walk-in buildings. |
 
 Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math), an `Items/` folder (weapon catalog) and `Remotes.luau`, the one place every RemoteEvent is listed. `src/client/Combat` holds client-only effects, placeholder animations and the sword draw.
 
@@ -44,6 +45,9 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `EquipmentService` | Gives each player their weapon and its sheath on the left hip, keeps track of whether it's drawn, and rebuilds both if Roblox swaps body parts when the avatar loads. |
 | `MobService` | Enemies: health, kills, Combat XP rewards, respawns, Stone Brute's slam. |
 | `TestArena` | 2 Training Dummies and a Stone Brute for testing combat. Off by default so the world stays clear for building: type `/arena` in Studio chat to spawn them in front of you. `Config.TEST_ARENA = true` spawns them by the spawn point every playtest. |
+| `GatheringService` | Ore rocks, crops, berry bushes and apple trees (any Model tagged `GatherNode` with a `NodeType` attribute). Every node is shared by the whole server. Hit it with the right tool until it breaks. Then it vanishes for everyone, the drop flies straight into the bag of whoever broke it, and it grows back later. Node types, levels, XP and regrow times are in `Config.GATHERING`. |
+| `NpcService` | Talking to NPCs (Models in Workspace.NPCs with an `NpcId` attribute). It picks the conversation, hands over the first-talk gift (Farmer: sickle, Miner: pickaxe, Smith: hammer) and saves the lessons they teach. What they say is in `src/shared/Npc/NpcDefs.luau`. |
+| `SmeltingService` | Once the Smith has taught you smelting, the furnace by the mine turns 2 ore into 1 bar (recipes in `Config.SMELTING`). |
 | `DevCommands` | Chat commands for testing, Studio only. |
 
 On the client, `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`).
@@ -72,6 +76,8 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
 /resetchar           character level back to 1, activities forgotten
 /arena               spawn the practice mobs in front of you
 /arena off           remove them
+/regrow              grow back every gathering node now
+/forgetnpcs          NPCs forget you, so their gifts and lessons come again
 ```
 
 **Saving in Studio:** Studio uses a separate `_Studio` DataStore so tests never touch real players. If the place isn't published or *Game Settings › Security › Enable Studio Access to API Services* is off, it uses a temporary in-memory store instead (Output says so) and nothing persists between playtests.
