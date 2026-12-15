@@ -49,7 +49,7 @@ end
 local function build(
 	prompt: ProximityPrompt,
 	inputType: Enum.ProximityPromptInputType,
-	gui: ScreenGui
+	gui: Folder
 ): () -> ()
 	local billboard = make("BillboardGui", {
 		Name = "Prompt",
@@ -216,9 +216,9 @@ local function build(
 end
 
 function PromptController.start()
-	local gui = make("ScreenGui", {
+	-- A plain Folder: a BillboardGui inside a ScreenGui is never drawn.
+	local gui = make("Folder", {
 		Name = "SekaiPrompts",
-		ResetOnSpawn = false,
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 
