@@ -6,7 +6,7 @@
 --   Sword throw   Hold right click or F / Y / "Throw" to aim, let go to throw
 --   Skill         E / R1 / "Slam"
 --   Ultimate      R / L1 / "Ult" (needs a full charge from landing hits)
---   Dodge         Q / B / "Dodge"
+--   Dodge         Q / B / "Dodge" (costs stamina)
 --   Draw/sheathe  Z / D-pad up / "Sword"
 --
 -- You spawn with the sword in its sheath. Any attack (not dodge) while it's
@@ -32,6 +32,7 @@ local Workspace = game:GetService("Workspace")
 
 local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
@@ -49,6 +50,8 @@ local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
+script.Parent.Parent:WaitForChild("UI"):WaitForChild("HudEvents")
+local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 
 type ActionName = WarriorKit.ActionName
 type Move = WarriorKit.Move
@@ -293,9 +296,17 @@ local function predictThrowHits(character: Model)
 	end
 end
 
+local function hasDodgeStamina(): boolean
+	local stamina = player:GetAttribute("Stamina")
+	return typeof(stamina) ~= "number" or stamina >= Config.VITALS.DODGE_STAMINA_COST
+end
+
 local function canUse(action: ActionName, now: number): boolean
 	if now < (readyAt[action] or 0) then
 		return false
+	end
+	if action == "Dodge" then
+		return hasDodgeStamina()
 	end
 	if action == "Ultimate" then
 		local charge = player:GetAttribute("UltCharge")
@@ -360,6 +371,9 @@ local function tryAction(action: ActionName)
 		return
 	end
 	if not canUse(action, now) then
+		if action == "Dodge" and now >= (readyAt.Dodge or 0) and not hasDodgeStamina() then
+			HudEvents.notEnough:fire("Stamina")
+		end
 		return
 	end
 
