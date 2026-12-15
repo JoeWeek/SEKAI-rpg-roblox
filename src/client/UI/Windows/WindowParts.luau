@@ -1,0 +1,462 @@
+--!strict
+-- WindowParts: pieces the Inventory, Profile and Menu windows share (the
+-- header boxes, close button, tab buttons, toggles, sliders and the item
+-- tooltip that follows the mouse).
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local Theme = require(script.Parent.Parent.Theme)
+local Widgets = require(script.Parent.Parent.Widgets)
+
+export type Header = {
+	nameLabel: TextLabel,
+	subLabel: TextLabel,
+	initial: TextLabel,
+	center: Frame,
+	right: Frame,
+}
+
+export type Tooltip = {
+	show: (lines: { { text: string, color: Color3, size: number?, title: boolean? } }) -> (),
+	hide: () -> (),
+}
+
+export type Tabs = {
+	frame: Frame,
+	select: (id: string) -> (),
+}
+
+local WindowParts = {}
+
+WindowParts.HEADER_HEIGHT = 60
+
+-- An X drawn from two bars, `size` across.
+local function cross(parent: Instance, size: number, color: Color3): Frame
+	local holder = Widgets.make("Frame", {
+		Name = "Cross",
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	for _, angle in { 45, -45 } do
+		Widgets.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1.25, 0, 0, 2),
+			Rotation = angle,
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			Parent = holder,
+		})
+	end
+	return holder
+end
+
+-- The close button: [key] X. Modal, so it frees the mouse from camera lock
+-- while its window is open.
+function WindowParts.closeButton(parent: Instance, key: string, onClose: () -> ()): TextButton
+	local button = Widgets.make("TextButton", {
+		Name = "Close",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 44),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.7,
+		AutoButtonColor = false,
+		Text = "",
+		Modal = true,
+		Parent = parent,
+	})
+	Widgets.corner(button, 5)
+	local stroke = Widgets.stroke(button, Theme.SILVER, 1, 0.7)
+	Widgets.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 10),
+		PaddingRight = UDim.new(0, 12),
+		Parent = button,
+	})
+	Widgets.list(button, Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center)
+	local cap = Widgets.keycap(button, key)
+	cap.LayoutOrder = 1
+	local x = cross(button, 13, Theme.TEXT)
+	x.LayoutOrder = 2
+	button.MouseEnter:Connect(function()
+		stroke.Transparency = 0.2
+	end)
+	button.MouseLeave:Connect(function()
+		stroke.Transparency = 0.7
+	end)
+	button.Activated:Connect(onClose)
+	return button
+end
+
+-- The header row: a name box on the left, a centre slot (title plate or
+-- tabs) and a box on the right that ends with the close button.
+function WindowParts.header(parent: Instance, width: number): Header
+	local row = Widgets.make("Frame", {
+		Name = "Header",
+		Size = UDim2.fromOffset(width, WindowParts.HEADER_HEIGHT),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+
+	local leftBox, left = Widgets.panel(row, "Who")
+	leftBox.Size = UDim2.fromOffset(300, WindowParts.HEADER_HEIGHT)
+	local badge = Widgets.make("Frame", {
+		Name = "Badge",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundColor3 = Color3.fromHex("#3a322b"),
+		Parent = left,
+	})
+	Widgets.corner(badge, 20)
+	Widgets.stroke(badge, Theme.ACCENT, 2, 0)
+	local initial = Widgets.label(badge, "", 18, Theme.TITLE, Theme.FONT_TITLE)
+	initial.Size = UDim2.fromScale(1, 1)
+	initial.TextXAlignment = Enum.TextXAlignment.Center
+	local nameLabel = Widgets.label(left, "", 16, Theme.TITLE, Theme.FONT_TITLE)
+	nameLabel.Position = UDim2.fromOffset(64, 10)
+	nameLabel.Size = UDim2.new(1, -76, 0, 20)
+	nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	local subLabel = Widgets.label(left, "", 13, Theme.MUTED)
+	subLabel.Position = UDim2.fromOffset(64, 32)
+	subLabel.Size = UDim2.new(1, -76, 0, 16)
+
+	local center = Widgets.make("Frame", {
+		Name = "Center",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(1, -640, 1, 0),
+		BackgroundTransparency = 1,
+		Parent = row,
+	})
+
+	local rightBox, right = Widgets.panel(row, "Actions")
+	rightBox.AnchorPoint = Vector2.new(1, 0)
+	rightBox.Position = UDim2.fromScale(1, 0)
+	rightBox.Size = UDim2.fromOffset(300, WindowParts.HEADER_HEIGHT)
+	Widgets.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 18),
+		PaddingRight = UDim.new(0, 8),
+		Parent = right,
+	})
+	Widgets.list(
+		right,
+		Enum.FillDirection.Horizontal,
+		12,
+		Enum.HorizontalAlignment.Right,
+		Enum.VerticalAlignment.Center
+	)
+
+	return {
+		nameLabel = nameLabel,
+		subLabel = subLabel,
+		initial = initial,
+		center = center,
+		right = right,
+	}
+end
+
+-- Fills a header with the player's name, class and level.
+function WindowParts.fillHeader(header: Header, level: number)
+	local player = Players.LocalPlayer
+	local name = player:GetAttribute("CharacterName")
+	local class = player:GetAttribute("CharacterClass")
+	local nameText = if typeof(name) == "string" then name else player.DisplayName
+	header.nameLabel.Text = nameText:upper()
+	header.initial.Text = nameText:sub(1, 1):upper()
+	header.subLabel.Text =
+		`{if typeof(class) == "string" then class else "Adventurer"} · Lv {level}`
+end
+
+-- "◆ TITLE ◆" plate.
+function WindowParts.titlePlate(parent: Instance, text: string): Frame
+	local box, content = Widgets.panel(parent, "TitlePlate", true)
+	box.AnchorPoint = Vector2.new(0.5, 0)
+	box.Position = UDim2.fromScale(0.5, 0)
+	box.Size = UDim2.fromOffset(300, WindowParts.HEADER_HEIGHT)
+	Widgets.list(
+		content,
+		Enum.FillDirection.Horizontal,
+		16,
+		Enum.HorizontalAlignment.Center,
+		Enum.VerticalAlignment.Center
+	)
+	Widgets.diamond(content, 8, Theme.ACCENT).LayoutOrder = 1
+	Widgets.title(content, text, 20).LayoutOrder = 2
+	Widgets.diamond(content, 8, Theme.ACCENT).LayoutOrder = 3
+	return box
+end
+
+-- A row of tab buttons in a framed box. `onPick(id)` runs on a click.
+function WindowParts.tabs(
+	parent: Instance,
+	options: { { id: string, label: string } },
+	onPick: (id: string) -> (),
+	vertical: boolean?
+): Tabs
+	local box, content = Widgets.panel(parent, "Tabs", not vertical)
+	Widgets.padding(content, if vertical then 14 else 7, if vertical then 14 else 7)
+	local layout = Widgets.list(
+		content,
+		if vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal,
+		if vertical then 6 else 4,
+		nil,
+		if vertical then nil else Enum.VerticalAlignment.Center
+	)
+	if not vertical then
+		-- A row of tabs sizes its box to fit, centred in the parent.
+		box.AnchorPoint = Vector2.new(0.5, 0)
+		box.Position = UDim2.fromScale(0.5, 0)
+		local function fit()
+			-- AbsoluteContentSize is in screen pixels; undo any UIScale.
+			local scale = box.AbsoluteSize.Y / WindowParts.HEADER_HEIGHT
+			if scale <= 0 then
+				scale = 1
+			end
+			box.Size = UDim2.fromOffset(
+				layout.AbsoluteContentSize.X / scale + 14,
+				WindowParts.HEADER_HEIGHT
+			)
+		end
+		box.Size = UDim2.fromOffset(300, WindowParts.HEADER_HEIGHT)
+		layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+		box:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
+	end
+	local buttons: { [string]: TextButton } = {}
+	local selected = ""
+
+	local function paint(id: string, hover: boolean)
+		local button = buttons[id]
+		local on = id == selected
+		button.BackgroundColor3 = if on then Theme.ACCENT else Color3.new(1, 1, 1)
+		button.BackgroundTransparency = if on then 0 elseif hover then 0.92 else 1
+		local text = button:FindFirstChild("Text")
+		if text and text:IsA("TextLabel") then
+			text.TextColor3 = if on then Color3.new(1, 1, 1) else Theme.TEXT
+		end
+	end
+
+	for index, option in options do
+		local button = Widgets.make("TextButton", {
+			Name = option.id,
+			AutomaticSize = if vertical then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
+			Size = if vertical then UDim2.new(1, 0, 0, 44) else UDim2.fromOffset(0, 44),
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
+			Text = "",
+			LayoutOrder = index,
+			Parent = content,
+		})
+		Widgets.corner(button, 4)
+		Widgets.make("UIPadding", {
+			PaddingLeft = UDim.new(0, if vertical then 14 else 26),
+			PaddingRight = UDim.new(0, if vertical then 14 else 26),
+			Parent = button,
+		})
+		local text = Widgets.label(button, option.label:upper(), 15, Theme.TEXT, Theme.FONT_TITLE)
+		text.Name = "Text"
+		text.AutomaticSize = if vertical then Enum.AutomaticSize.None else Enum.AutomaticSize.X
+		text.Size = if vertical then UDim2.fromScale(1, 1) else UDim2.fromScale(0, 1)
+		buttons[option.id] = button
+		button.MouseEnter:Connect(function()
+			paint(option.id, true)
+		end)
+		button.MouseLeave:Connect(function()
+			paint(option.id, false)
+		end)
+		button.Activated:Connect(function()
+			onPick(option.id)
+		end)
+	end
+
+	return {
+		frame = box,
+		select = function(id: string)
+			selected = id
+			for otherId in buttons do
+				paint(otherId, false)
+			end
+		end,
+	}
+end
+
+-- An on/off switch with a diamond knob.
+function WindowParts.toggle(parent: Instance, on: boolean, onChange: (boolean) -> ()): TextButton
+	local button = Widgets.make("TextButton", {
+		Name = "Toggle",
+		Size = UDim2.fromOffset(52, 28),
+		BackgroundColor3 = Theme.TRACK,
+		AutoButtonColor = false,
+		Text = "",
+		Parent = parent,
+	})
+	Widgets.corner(button, 4)
+	Widgets.stroke(button, Theme.SILVER, 1, 0.5)
+	local knob = Widgets.diamond(button, 14, Theme.TITLE)
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	local state = on
+	local function paint()
+		button.BackgroundColor3 = if state then Theme.ACCENT else Theme.TRACK
+		knob.Position = UDim2.new(if state then 1 else 0, if state then -14 else 14, 0.5, 0)
+	end
+	paint()
+	button.Activated:Connect(function()
+		state = not state
+		paint()
+		onChange(state)
+	end)
+	return button
+end
+
+-- A 0..1 slider: framed track, accent fill and a diamond knob.
+function WindowParts.slider(parent: Instance, value: number, onChange: (number) -> ()): Frame
+	local track = Widgets.make("Frame", {
+		Name = "Slider",
+		Size = UDim2.new(1, 0, 0, 10),
+		BackgroundColor3 = Theme.TRACK,
+		Active = true,
+		Parent = parent,
+	})
+	Widgets.corner(track, 3)
+	Widgets.stroke(track, Theme.SILVER, 1, 0.5)
+	local fill = Widgets.make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(value, 1),
+		BackgroundColor3 = Theme.ACCENT,
+		BorderSizePixel = 0,
+		Parent = track,
+	})
+	Widgets.corner(fill, 3)
+	local knob = Widgets.diamond(track, 14, Theme.TITLE, Theme.PANEL_BOTTOM)
+	knob.AnchorPoint = Vector2.new(0.5, 0.5)
+	knob.Position = UDim2.fromScale(value, 0.5)
+	knob.ZIndex = 2
+
+	local dragging = false
+	local function setFromX(x: number)
+		local width = math.max(track.AbsoluteSize.X, 1)
+		local fraction = math.clamp((x - track.AbsolutePosition.X) / width, 0, 1)
+		fraction = math.floor(fraction * 20 + 0.5) / 20 -- steps of 5%
+		fill.Size = UDim2.fromScale(fraction, 1)
+		knob.Position = UDim2.fromScale(fraction, 0.5)
+		onChange(fraction)
+	end
+	track.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			dragging = true
+			setFromX(input.Position.X)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if
+			dragging
+			and (
+				input.UserInputType == Enum.UserInputType.MouseMovement
+				or input.UserInputType == Enum.UserInputType.Touch
+			)
+		then
+			setFromX(input.Position.X)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			dragging = false
+		end
+	end)
+	return track
+end
+
+-- The item tooltip: a framed card that follows the mouse. Parent it to a
+-- ScreenGui with IgnoreGuiInset on, so screen and mouse positions match.
+function WindowParts.tooltip(gui: ScreenGui): Tooltip
+	local card = Widgets.make("Frame", {
+		Name = "Tooltip",
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.fromOffset(250, 0),
+		BackgroundColor3 = Color3.fromHex("#140f0c"),
+		BackgroundTransparency = 0.03,
+		Visible = false,
+		ZIndex = 50,
+		Parent = gui,
+	})
+	Widgets.corner(card, 4)
+	local edge = Widgets.stroke(card, Theme.SILVER, 1, 0)
+	Widgets.padding(card, 14, 12)
+	Widgets.list(card, Enum.FillDirection.Vertical, 3)
+	local follow: RBXScriptConnection? = nil
+
+	local function place()
+		local mouse = UserInputService:GetMouseLocation()
+		local viewport = gui.AbsoluteSize
+		local x = mouse.X + 18
+		if x + card.AbsoluteSize.X > viewport.X - 8 then
+			x = mouse.X - 18 - card.AbsoluteSize.X
+		end
+		local y = math.clamp(mouse.Y - 10, 8, math.max(8, viewport.Y - card.AbsoluteSize.Y - 8))
+		card.Position = UDim2.fromOffset(x, y)
+	end
+
+	return {
+		show = function(lines)
+			for _, child in card:GetChildren() do
+				if child:IsA("TextLabel") then
+					child:Destroy()
+				end
+			end
+			for index, line in lines do
+				local l = Widgets.label(
+					card,
+					line.text,
+					line.size or 13,
+					line.color,
+					if line.title then Theme.FONT_TITLE else Theme.FONT_BODY
+				)
+				l.LayoutOrder = index
+				l.TextWrapped = true
+				l.AutomaticSize = Enum.AutomaticSize.Y
+				l.ZIndex = 51
+			end
+			edge.Color = lines[1] and lines[1].color or Theme.SILVER
+			card.Visible = true
+			place()
+			if follow == nil then
+				follow = UserInputService.InputChanged:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseMovement then
+						place()
+					end
+				end)
+			end
+		end,
+		hide = function()
+			card.Visible = false
+			if follow then
+				follow:Disconnect()
+				follow = nil
+			end
+		end,
+	}
+end
+
+-- A list row: dark inset strip.
+function WindowParts.row(parent: Instance, height: number, order: number): Frame
+	local row = Widgets.make("Frame", {
+		Name = `Row{order}`,
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundColor3 = Theme.ROW,
+		LayoutOrder = order,
+		Parent = parent,
+	})
+	Widgets.corner(row, 4)
+	Widgets.stroke(row, Theme.ROW_EDGE, 1, 0)
+	return row
+end
+
+return WindowParts

@@ -243,31 +243,26 @@ function Widgets.titleRule(parent: Instance, text: string, order: number?): Fram
 		LayoutOrder = order or 0,
 		Parent = parent,
 	})
+	Widgets.list(row, Enum.FillDirection.Horizontal, 10, nil, Enum.VerticalAlignment.Center)
 	local d = Widgets.diamond(row, 7, Theme.ACCENT)
-	d.AnchorPoint = Vector2.new(0.5, 0.5)
-	d.Position = UDim2.new(0, 5, 0.5, 0)
+	d.LayoutOrder = 1
 	local t = Widgets.title(row, text, 16)
-	t.AnchorPoint = Vector2.new(0, 0.5)
-	t.Position = UDim2.new(0, 18, 0.5, 0)
+	t.LayoutOrder = 2
 	local line = make("Frame", {
 		Name = "Rule",
-		AnchorPoint = Vector2.new(0, 0.5),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
+		Size = UDim2.new(0, 0, 0, 1),
+		LayoutOrder = 3,
 		Parent = row,
 	})
+	-- The rule stretches over whatever room the title leaves.
+	make("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill, Parent = line })
 	make("UIGradient", {
 		Color = ColorSequence.new(Theme.SILVER),
 		Transparency = NumberSequence.new(0.5, 0.96),
 		Parent = line,
 	})
-	local function place()
-		local x = 18 + t.TextBounds.X + 12
-		line.Position = UDim2.new(0, x, 0.5, 0)
-		line.Size = UDim2.new(1, -x, 0, 1)
-	end
-	t:GetPropertyChangedSignal("TextBounds"):Connect(place)
-	place()
 	return row
 end
 

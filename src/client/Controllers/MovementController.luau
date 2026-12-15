@@ -33,8 +33,11 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
-script.Parent.Parent:WaitForChild("UI"):WaitForChild("HudEvents")
+local uiFolder = script.Parent.Parent:WaitForChild("UI")
+uiFolder:WaitForChild("HudEvents")
+uiFolder:WaitForChild("Theme")
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 local MOVING = 0.1 -- MoveDirection length that counts as moving
 local TOGGLE_STOP_GRACE = 0.25 -- seconds standing still before a switched-on sprint ends
@@ -89,12 +92,12 @@ local function buildTouchButton(): TextButton
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.Position = UDim2.new(1, -150, 1, -240)
 	button.Size = UDim2.fromOffset(62, 62)
-	button.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
-	button.BackgroundTransparency = 0.35
+	button.BackgroundColor3 = Theme.PANEL_BOTTOM
+	button.BackgroundTransparency = 0.25
 	button.Text = "Run"
 	button.TextSize = 16
-	button.FontFace = Font.fromEnum(Enum.Font.GothamBold)
-	button.TextColor3 = Color3.fromRGB(235, 237, 245)
+	button.FontFace = Theme.FONT_BOLD
+	button.TextColor3 = Theme.TEXT
 	button.AutoButtonColor = false
 	button.Parent = gui
 	local corner = Instance.new("UICorner")
@@ -102,14 +105,16 @@ local function buildTouchButton(): TextButton
 	corner.Parent = button
 	local stroke = Instance.new("UIStroke")
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = Color3.fromRGB(70, 74, 95)
+	stroke.Color = Theme.SILVER
+	stroke.Transparency = 0.5
 	stroke.Thickness = 1.5
 	stroke.Parent = button
 
-	-- Gold ring while sprinting.
+	-- Accent ring while sprinting.
 	RunService.Heartbeat:Connect(function()
 		local on = toggled or ramp > 0
-		stroke.Color = if on then Color3.fromRGB(255, 200, 80) else Color3.fromRGB(70, 74, 95)
+		stroke.Color = if on then Theme.ACCENT else Theme.SILVER
+		stroke.Transparency = if on then 0 else 0.5
 	end)
 
 	local function updateVisible()

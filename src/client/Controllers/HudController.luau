@@ -6,15 +6,17 @@
 --     stamina from the Mana/MaxMana and Stamina/MaxStamina attributes that
 --     VitalsService publishes). A bar flashes when something needs more
 --     than you have.
---   * The hotbar: slot 1 is always your primary weapon; more slots appear
---     as items are put on the hotbar, up to 10 (keys 1-9 and 0). Hovering a
+--   * The hotbar: slot 1 is always your primary weapon; the other slots
+--     (keys 2-9 and 0) show only once you bind an item to them in the
+--     Inventory (UI/Hotbar), so empty slots don't take room. Hovering a
 --     slot names the item above it. Pressing slot 1's key (or clicking it)
---     draws or sheathes the weapon. Until there's an item system, the
---     Studio chat command /hotbar <count> fills slots with test items.
---   * A small character XP bar with your level under the hotbar.
+--     draws or sheathes the weapon.
+--   * A small character XP bar with your level, above the health bar. It
+--     only shows for a few seconds after your XP changes.
 --
--- Skills, levels and stats moved to the Profile window (MenuController).
--- The skill keys are CombatController's bar in the bottom left.
+-- Skill levels and stats are in the Profile window, the Warrior's moves in
+-- the Skills window (MenuController). The skill keys are CombatController's
+-- list in the bottom right.
 --
 -- Display only: reads what the server publishes and never changes game
 -- state.
@@ -33,9 +35,10 @@ local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Theme", "Widgets", "HudEvents", "Settings", "UiSounds", "ItemIcon" } do
+for _, name in { "Theme", "Widgets", "HudEvents", "Hotbar", "Settings", "UiSounds", "ItemIcon" } do
 	uiFolder:WaitForChild(name)
 end
+local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local ItemIcon = require(script.Parent.Parent.UI.ItemIcon)
 local Settings = require(script.Parent.Parent.UI.Settings)
@@ -59,36 +62,11 @@ type SlotView = {
 	glow: Frame?,
 }
 
-local MAX_SLOTS = 10
 local SLOT_SIZE = 54
 local SLOT_GAP = 6
 local BAR_WIDTH = 470
-local HOTBAR_KEYS = {
-	Enum.KeyCode.One,
-	Enum.KeyCode.Two,
-	Enum.KeyCode.Three,
-	Enum.KeyCode.Four,
-	Enum.KeyCode.Five,
-	Enum.KeyCode.Six,
-	Enum.KeyCode.Seven,
-	Enum.KeyCode.Eight,
-	Enum.KeyCode.Nine,
-	Enum.KeyCode.Zero,
-}
-local KEY_LABELS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" }
-
--- What /hotbar fills slots 2-10 with (Studio testing only).
-local TEST_ITEMS: { HotbarItem } = {
-	{ name = "Health Potion", rarity = "Common", weapon = false, count = 12 },
-	{ name = "Baked Bread", rarity = "Common", weapon = false, count = 5 },
-	{ name = "Speed Tonic", rarity = "Uncommon", weapon = false, count = 4 },
-	{ name = "Mana Draught", rarity = "Uncommon", weapon = false, count = 3 },
-	{ name = "Moonleaf", rarity = "Rare", weapon = false, count = 9 },
-	{ name = "Ember Bomb", rarity = "Epic", weapon = false, count = 2 },
-	{ name = "Torch", rarity = "Common", weapon = false },
-	{ name = "Antidote", rarity = "Common", weapon = false, count = 6 },
-	{ name = "Dragon Scale", rarity = "Legendary", weapon = false, count = 1 },
-}
+local HOTBAR_HEIGHT = SLOT_SIZE + 20
+local XP_SHOW_TIME = 4 -- seconds the XP bar stays up after a change
 
 local player = Players.LocalPlayer
 
@@ -100,13 +78,16 @@ local healthBar: Widgets.Bar
 local manaBar: Widgets.Bar
 local staminaBar: Widgets.Bar
 local xpBar: Widgets.Bar
+local xpRow: CanvasGroup
+local xpToken = 0
+local lastCharXp: number? = nil
 local levelLabel: TextLabel
 local xpLabel: TextLabel
 local hotbarBox: Frame
 local hotbarContent: Frame
 local popupList: Frame
-local slotViews: { SlotView } = {}
-local items: { HotbarItem } = {}
+local slotViews: { [number]: SlotView } = {}
+local slotItems: { [number]: HotbarItem } = {}
 local lastCharLevel = -1
 local refreshQueued = false
 local hotbarQueued = false
@@ -158,16 +139,20 @@ end
 
 -- Hotbar ---------------------------------------------------------------------
 
-local function currentItems(): { HotbarItem }
-	local list: { HotbarItem } = {}
+-- Slot 1 (the weapon) and every bound slot, by slot number.
+local function currentItems(): { [number]: HotbarItem }
+	local list: { [number]: HotbarItem } = {}
 	local weaponId = player:GetAttribute("Weapon")
 	local weapon = if typeof(weaponId) == "string" then Weapons.get(weaponId) else nil
 	if weapon then
-		table.insert(list, { name = weapon.displayName, rarity = "Common", weapon = true })
+		list[1] = { name = weapon.displayName, rarity = "Common", weapon = true }
 	end
-	local extra = getNumber("DevHotbarItems")
-	for index = 1, math.min(extra - 1, MAX_SLOTS - 1, #TEST_ITEMS) do
-		table.insert(list, TEST_ITEMS[index])
+	for slot = 2, Hotbar.SLOTS do
+		local item = Hotbar.get(slot)
+		if item then
+			list[slot] =
+				{ name = item.name, rarity = item.rarity, weapon = false, count = item.count }
+		end
 	end
 	return list
 end
@@ -185,7 +170,7 @@ end
 
 local function refreshDrawn()
 	local view = slotViews[1]
-	local item = items[1]
+	local item = slotItems[1]
 	if view and item and item.weapon then
 		local drawn = weaponDrawn()
 		if view.glow then
@@ -254,7 +239,7 @@ local function buildSlot(index: number, item: HotbarItem): SlotView
 		gem.BackgroundTransparency = 0.15
 	end
 
-	local key = Widgets.label(button, KEY_LABELS[index], 12, Theme.MUTED, Theme.FONT_BOLD)
+	local key = Widgets.label(button, Hotbar.KEY_LABELS[index], 12, Theme.MUTED, Theme.FONT_BOLD)
 	key.Position = UDim2.fromOffset(5, 2)
 	key.Size = UDim2.fromOffset(16, 14)
 	key.ZIndex = 4
@@ -298,34 +283,40 @@ local function rebuildHotbar()
 		end
 	end
 	table.clear(slotViews)
-	items = currentItems()
-	hotbarBox.Visible = #items > 0
+	slotItems = currentItems()
 
-	for index, item in items do
-		slotViews[index] = buildSlot(index, item)
-		if index == 1 and #items > 1 then
-			-- A small stud sets the primary weapon apart from the rest.
-			local divider = Widgets.make("Frame", {
-				Name = "Divider",
-				Size = UDim2.fromOffset(8, SLOT_SIZE),
-				BackgroundTransparency = 1,
-				LayoutOrder = 3,
-				Parent = hotbarContent,
-			})
-			local d = Widgets.diamond(divider, 6, Theme.SILVER)
-			d.AnchorPoint = Vector2.new(0.5, 0.5)
-			d.Position = UDim2.fromScale(0.5, 0.5)
+	local count = 0
+	for slot = 1, Hotbar.SLOTS do
+		local item = slotItems[slot]
+		if item then
+			slotViews[slot] = buildSlot(slot, item)
+			count += 1
 		end
 	end
-	local count = #items
+	hotbarBox.Visible = count > 0
+	local hasExtras = count > (if slotItems[1] then 1 else 0)
+	if slotItems[1] and hasExtras then
+		-- A small stud sets the primary weapon apart from the rest.
+		local divider = Widgets.make("Frame", {
+			Name = "Divider",
+			Size = UDim2.fromOffset(8, SLOT_SIZE),
+			BackgroundTransparency = 1,
+			LayoutOrder = 3,
+			Parent = hotbarContent,
+		})
+		local d = Widgets.diamond(divider, 6, Theme.SILVER)
+		d.AnchorPoint = Vector2.new(0.5, 0.5)
+		d.Position = UDim2.fromScale(0.5, 0.5)
+	end
 	local width = 20 + count * SLOT_SIZE + math.max(count - 1, 0) * SLOT_GAP
-	if count > 1 then
+	if slotItems[1] and hasExtras then
 		width += 8 + SLOT_GAP
 	end
-	hotbarBox.Size = UDim2.fromOffset(width, SLOT_SIZE + 20)
+	hotbarBox.Size = UDim2.fromOffset(width, HOTBAR_HEIGHT)
 
-	if items[1] and items[1].weapon then
-		drawWeaponIcon(slotViews[1])
+	local weaponView = slotViews[1]
+	if weaponView then
+		drawWeaponIcon(weaponView)
 	end
 	refreshDrawn()
 end
@@ -341,8 +332,8 @@ local function onHotbarKey(_: string, state: Enum.UserInputState, input: InputOb
 	if state ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
 	end
-	local index = table.find(HOTBAR_KEYS, input.KeyCode)
-	if index == nil or index > #items or HudEvents.openWindow ~= nil then
+	local index = table.find(Hotbar.KEY_CODES, input.KeyCode)
+	if index == nil or slotItems[index] == nil or HudEvents.openWindow ~= nil then
 		return Enum.ContextActionResult.Pass
 	end
 	local view = slotViews[index]
@@ -367,17 +358,19 @@ local function buildHud()
 		Name = "Bottom",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -14),
-		Size = UDim2.fromOffset(660, 160),
+		Size = UDim2.fromOffset(660, 150),
 		BackgroundTransparency = 1,
 		Parent = screenGui,
 	})
 	Widgets.autoScale(bottom, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
 
-	-- Health on top, mana and stamina side by side under it.
+	-- Bottom up: hotbar, then health with mana and stamina side by side
+	-- under it, then the XP bar.
+	local vitalsBottom = HOTBAR_HEIGHT + 10
 	local vitals = Widgets.make("Frame", {
 		Name = "Vitals",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -(16 + 9 + SLOT_SIZE + 20 + 10)),
+		Position = UDim2.new(0.5, 0, 1, -vitalsBottom),
 		Size = UDim2.fromOffset(BAR_WIDTH, 39),
 		BackgroundTransparency = 1,
 		Parent = bottom,
@@ -394,7 +387,7 @@ local function buildHud()
 	-- Hotbar.
 	hotbarBox, hotbarContent = Widgets.panel(bottom, "Hotbar", true)
 	hotbarBox.AnchorPoint = Vector2.new(0.5, 1)
-	hotbarBox.Position = UDim2.new(0.5, 0, 1, -(16 + 9))
+	hotbarBox.Position = UDim2.fromScale(0.5, 1)
 	Widgets.padding(hotbarContent, 10, 10)
 	Widgets.list(
 		hotbarContent,
@@ -404,13 +397,16 @@ local function buildHud()
 		Enum.VerticalAlignment.Center
 	)
 
-	-- Character XP: "LV 12  [=====-----]  2,140 / 4,687 XP".
-	local xpRow = Widgets.make("Frame", {
+	-- Character XP above the health bar: "LV 12  [=====-----]  2,140 /
+	-- 4,687 XP". A CanvasGroup, so the whole row fades in and out at once.
+	xpRow = Widgets.make("CanvasGroup", {
 		Name = "Xp",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -(vitalsBottom + 39 + 10)),
 		Size = UDim2.fromOffset(BAR_WIDTH, 16),
 		BackgroundTransparency = 1,
+		GroupTransparency = 1,
+		Visible = false,
 		Parent = bottom,
 	})
 	levelLabel = Widgets.label(xpRow, "LV 0", 13, Theme.TITLE, Theme.FONT_TITLE)
@@ -447,9 +443,37 @@ end
 
 -- Refresh --------------------------------------------------------------------
 
+-- Shows the XP bar for XP_SHOW_TIME seconds (longer if XP keeps coming).
+local function showXpBar()
+	xpToken += 1
+	local token = xpToken
+	xpRow.Visible = true
+	TweenService:Create(xpRow, Theme.SMOOTH, { GroupTransparency = 0 }):Play()
+	task.delay(XP_SHOW_TIME, function()
+		if xpToken ~= token then
+			return
+		end
+		local fade = TweenService:Create(xpRow, TweenInfo.new(0.6), { GroupTransparency = 1 })
+		fade.Completed:Connect(function(state)
+			if state == Enum.PlaybackState.Completed and xpToken == token then
+				xpRow.Visible = false
+			end
+		end)
+		fade:Play()
+	end)
+end
+
 local function refresh()
 	refreshQueued = false
-	local charLevel, charInto, charNeeded = CharLevel.progress(getNumber("CharXp"))
+	local charXp = getNumber("CharXp")
+	-- Only a change shows the bar, not the first load.
+	if lastCharXp ~= nil and charXp ~= lastCharXp then
+		showXpBar()
+	end
+	if player:GetAttribute("DataLoaded") == true then
+		lastCharXp = charXp
+	end
+	local charLevel, charInto, charNeeded = CharLevel.progress(charXp)
 	levelLabel.Text = `LV {charLevel}`
 	xpLabel.Text = if charNeeded > 0
 		then `{formatNumber(charInto)} / {formatNumber(charNeeded)} XP`
@@ -691,7 +715,7 @@ function HudController.start()
 
 	buildHud()
 	player.AttributeChanged:Connect(function(name)
-		if name == "Weapon" or name == "DevHotbarItems" then
+		if name == "Weapon" or name == "DevItems" then
 			queueHotbar()
 		elseif name == "Stamina" or name == "MaxStamina" or name == "Mana" or name == "MaxMana" then
 			refreshVitals()
@@ -717,7 +741,13 @@ function HudController.start()
 		bottom.Visible = window == nil
 	end)
 
-	ContextActionService:BindAction("SekaiHotbar", onHotbarKey, false, table.unpack(HOTBAR_KEYS))
+	ContextActionService:BindAction(
+		"SekaiHotbar",
+		onHotbarKey,
+		false,
+		table.unpack(Hotbar.KEY_CODES)
+	)
+	Hotbar.changed:connect(queueHotbar)
 
 	Remotes.get("XpGained").OnClientEvent:Connect(onXpGained)
 	Remotes.get("CharXpGained").OnClientEvent:Connect(onCharXpGained)

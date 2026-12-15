@@ -18,8 +18,9 @@
 --   /resetchar             character level 0, AP refunded, activities forgotten
 --   /arena [off]           spawn the practice mobs in front of you; off
 --                          removes them
---   /hotbar <count>        fill hotbar slots 2..count with test items so
---                          you can try the bigger bar (0 or 1 = weapon only)
+--   /items <count>         put up to 9 test consumables in your bag, to try
+--                          binding them to the hotbar in the Inventory
+--                          (0 empties it)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -238,12 +239,12 @@ commands.arena = function(player, args)
 	say(player, `spawned {count} practice mobs in front of you (/arena off removes them)`)
 end
 
--- Test items only exist on the client's HUD for now (there's no item
--- system yet); this just tells it how many slots to fill.
-commands.hotbar = function(player, args)
-	local count = math.clamp(math.floor(parseNumber(args[2]) or 1), 1, 10)
-	player:SetAttribute("DevHotbarItems", if count > 1 then count else nil)
-	say(player, `hotbar shows {count} slot{if count == 1 then "" else "s"}`)
+-- Test items only exist on the client for now (there's no item system
+-- yet); this just tells the Inventory how many to put in your bag.
+commands.items = function(player, args)
+	local count = math.clamp(math.floor(parseNumber(args[2]) or 9), 0, 9)
+	player:SetAttribute("DevItems", if count > 0 then count else nil)
+	say(player, `your bag holds {count} test item{if count == 1 then "" else "s"}`)
 end
 
 local function run(player: Player, text: string)
@@ -290,7 +291,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /hotbar"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /items"
 	)
 end
 
