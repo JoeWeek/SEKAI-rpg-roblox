@@ -30,6 +30,24 @@ export type Stats = {
 	Intelligence: number,
 }
 
+-- One pile of an item: `n` of item `id` (see Shared/Items/ItemDefs). Gear
+-- never stacks, so it's always n = 1.
+export type ItemStack = {
+	id: string,
+	n: number,
+}
+
+-- Where a character's items are (see Shared/Items/Bag). Saved as is, so
+-- every key is a string (DataStores can't hold tables with gaps):
+--   bag       slot "1".."60" -> stack (empty slots have no entry)
+--   equipped  equipment slot ("Helmet", "Weapon", ...) -> stack
+--   hotbar    hotbar slot "2".."10" -> item id (slot 1 is always the weapon)
+export type InventoryData = {
+	bag: { [string]: ItemStack },
+	equipped: { [string]: ItemStack },
+	hotbar: { [string]: string },
+}
+
 -- One playable character. Each character progresses from zero and keeps
 -- its own coins, inventory and bank (nothing is shared between characters).
 --
@@ -54,7 +72,10 @@ export type CharacterData = {
 	activityDay: number,
 	activityCounts: { [string]: number },
 	coins: number,
-	inventory: { [string]: number }, -- itemId -> quantity carried
+	-- What the character carries (see InventoryData).
+	bag: { [string]: ItemStack },
+	equipped: { [string]: ItemStack },
+	hotbar: { [string]: string },
 	bank: { [string]: number }, -- itemId -> quantity stored (this character only)
 }
 

@@ -1,11 +1,11 @@
 --!strict
--- EquipmentService: what each player is holding, keeping it on their
+-- EquipmentService: the weapon each player holds, keeping it on their
 -- character, and whether it's drawn or in its sheath.
 --
--- Right now that's just the weapon. It's kept in memory: switching
--- character or rejoining goes back to the class's starter weapon (see
--- Weapons.STARTER). The inventory system will call setWeapon later and
--- save the choice.
+-- The weapon is whatever is worn in the character's Weapon slot (saved;
+-- see InventoryService). With nothing there the character is unarmed and
+-- can only dodge. Taking a tool in hand (InventoryService.hold) puts the
+-- sword away, and drawing the sword puts the tool away.
 --
 -- Every character starts with the sword in its sheath on the left hip. The
 -- client draws it with the draw animation and tells the server (see
@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local WeaponHold = require(ReplicatedStorage.Shared.Items.WeaponHold)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local InventoryService = require(script.Parent.InventoryService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local DrawPose = require(script.DrawPose)
 local WeaponRig = require(script.WeaponRig)
@@ -47,7 +48,7 @@ local EquipmentService = {}
 -- (player) Fires when the weapon a player holds (or will hold) changes.
 EquipmentService.weaponChanged = Signal.new() :: Signal.Signal<Player>
 
-local equipped: { [Player]: string } = {} -- weapon id picked this session
+local lastWeapon: { [Player]: string } = {} -- to tell when it really changed
 local characterConnections: { [Player]: { RBXScriptConnection } } = {}
 local rebuildQueued: { [Player]: boolean } = {}
 
@@ -66,8 +67,8 @@ local function weaponFor(player: Player): Weapon?
 	if data == nil then
 		return nil
 	end
-	local id = equipped[player] or Weapons.STARTER[data.class]
-	local weapon = if id then Weapons.get(id) else nil
+	local worn = data.equipped.Weapon
+	local weapon = if worn then Weapons.get(worn.id) else nil
 	if weapon == nil or weapon.class ~= data.class then
 		return nil
 	end
@@ -98,6 +99,7 @@ local function refresh(player: Player, rebuild: boolean?)
 	player:SetAttribute("Weapon", if weapon then weapon.id else nil)
 	if weapon == nil then
 		WeaponRig.remove(character)
+		character:SetAttribute(WeaponHold.ATTRIBUTE, nil)
 	elseif rebuild or not WeaponRig.isHeld(character, weapon.id) then
 		WeaponRig.attach(character, weapon)
 	end
@@ -148,24 +150,20 @@ function EquipmentService.getWeapon(player: Player): Weapon?
 	return weaponFor(player)
 end
 
--- Swaps the player's weapon. Returns false and a reason ("unknownWeapon",
--- "notLoaded", "wrongClass") if it can't.
-function EquipmentService.setWeapon(player: Player, weaponId: string): (boolean, string?)
-	local weapon = Weapons.get(weaponId)
-	if weapon == nil then
-		return false, "unknownWeapon"
-	end
-	local data = PlayerDataService.getActiveCharacter(player)
-	if data == nil then
-		return false, "notLoaded"
-	end
-	if weapon.class ~= data.class then
-		return false, "wrongClass"
-	end
-	equipped[player] = weapon.id
+-- Rebuilds the weapon on the character after the Weapon slot changed,
+-- and tells listeners if it's a different weapon now.
+local function onEquippedChanged(player: Player)
 	refresh(player)
-	EquipmentService.weaponChanged:fire(player)
-	return true, nil
+	local weapon = weaponFor(player)
+	local id = if weapon then weapon.id else nil
+	if lastWeapon[player] ~= id then
+		if id then
+			lastWeapon[player] = id
+		else
+			lastWeapon[player] = nil
+		end
+		EquipmentService.weaponChanged:fire(player)
+	end
 end
 
 -- Draws the player's weapon (true) or puts it in its sheath (false).
@@ -176,6 +174,9 @@ function EquipmentService.setDrawn(player: Player, drawn: boolean): boolean
 	if character == nil or weapon == nil or not WeaponRig.isHeld(character, weapon.id) then
 		return false
 	end
+	if drawn then
+		InventoryService.hold(player, nil) -- the tool goes away
+	end
 	character:SetAttribute(WeaponHold.ATTRIBUTE, drawn)
 	WeaponHold.place(character, drawn)
 	return true
@@ -185,19 +186,24 @@ end
 -- (R6) always have it out.
 function EquipmentService.isDrawn(player: Player): boolean
 	local character = player.Character
-	if character == nil then
+	if character == nil or weaponFor(player) == nil then
 		return false
 	end
 	return WeaponHold.isDrawn(character) or WeaponRig.findSheathAnchor(character) == nil
 end
 
 function EquipmentService.init()
-	PlayerDataService.activeCharacterChanged:connect(function(player)
-		-- Each character has its own gear; start the new one with its
-		-- class's starter weapon.
-		equipped[player] = nil
-		refresh(player)
-		EquipmentService.weaponChanged:fire(player)
+	-- Each character has its own gear (InventoryService fires this on a
+	-- character switch too).
+	InventoryService.equippedChanged:connect(onEquippedChanged)
+	-- A tool in hand: the sword goes back in its sheath.
+	InventoryService.heldChanged:connect(function(player)
+		if InventoryService.getHeld(player) then
+			local character = player.Character
+			if character and WeaponHold.isDrawn(character) then
+				EquipmentService.setDrawn(player, false)
+			end
+		end
 	end)
 end
 
@@ -208,7 +214,7 @@ function EquipmentService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		disconnectAll(player)
-		equipped[player] = nil
+		lastWeapon[player] = nil
 		rebuildQueued[player] = nil
 	end)
 
