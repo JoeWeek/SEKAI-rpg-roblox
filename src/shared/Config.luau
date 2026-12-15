@@ -166,8 +166,10 @@ table.freeze(REGION_LEVELS)
 --   skill   the skill it trains; `level` = the skill level it needs
 --   hits    swings it takes to break
 --   item    what it gives, `amount` = { min, max }
---   parts   name of the parts that vanish ("Ore" on the ore rocks); nil =
---           the whole model vanishes (crops)
+--   parts   name of the parts that vanish ("Ore" on the ore rocks, "Crop"
+--           on crops); nil = the whole model vanishes
+--   growsUp true: it grows back up out of the ground (crops); otherwise
+--           the parts swell back in place (ore, berries, apples)
 --
 -- In the place, a node is a Model with the CollectionService tag
 -- "GatherNode" and a NodeType attribute naming one of these.
@@ -182,6 +184,7 @@ export type GatherNodeType = {
 	amount: { number },
 	regrow: number,
 	parts: string?,
+	growsUp: boolean?,
 }
 
 local GATHER_NODES: { [string]: GatherNodeType } = {
@@ -219,6 +222,8 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		item = "Wheat",
 		amount = { 1, 2 },
 		regrow = 45,
+		parts = "Crop",
+		growsUp = true,
 	},
 	Corn = {
 		label = "Corn",
@@ -230,6 +235,8 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		item = "Corn",
 		amount = { 1, 2 },
 		regrow = 45,
+		parts = "Crop",
+		growsUp = true,
 	},
 	BerryBush = {
 		label = "Berry Bush",

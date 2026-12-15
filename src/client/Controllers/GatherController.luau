@@ -43,6 +43,8 @@ type Node = {
 	home: CFrame, -- the model's pivot, to put it back after a wobble
 	parts: { BasePart }, -- what vanishes and grows back
 	sizes: { [BasePart]: Vector3 },
+	homes: { [BasePart]: CFrame },
+	base: Vector3?, -- crops: the ground point they grow up from
 	growToken: number,
 	connections: { RBXScriptConnection },
 }
@@ -124,6 +126,24 @@ end
 
 -- Grows the node back in: whole-model nodes (crops) rise from a sprout,
 -- resource parts (ore, berries, fruit) swell back from small.
+-- Sizes the resource parts to `scale` of their real size. Crops (growsUp)
+-- shrink toward the ground under them, so growing back rises out of the
+-- soil; everything else shrinks in place.
+local function scaleParts(node: Node, scale: number)
+	local base = node.base
+	for _, part in node.parts do
+		local size: Vector3? = node.sizes[part]
+		local home: CFrame? = node.homes[part]
+		if size == nil or home == nil then
+			continue
+		end
+		part.Size = size * scale
+		if base then
+			part.CFrame = CFrame.new(base + (home.Position - base) * scale) * home.Rotation
+		end
+	end
+end
+
 local function growBack(node: Node)
 	node.growToken += 1
 	local token = node.growToken
@@ -139,20 +159,13 @@ local function growBack(node: Node)
 			return
 		end
 		local eased = TweenService:GetValue(alpha, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		local scale = 0.15 + 0.85 * eased
+		scaleParts(node, 0.15 + 0.85 * eased)
 		for _, part in node.parts do
-			local size = node.sizes[part]
-			if size then
-				part.Size = size * scale
-			end
 			part.LocalTransparencyModifier = 1 - math.min(1, alpha * 3)
 		end
 		if alpha >= 1 then
+			scaleParts(node, 1)
 			for _, part in node.parts do
-				local size = node.sizes[part]
-				if size then
-					part.Size = size
-				end
 				part.LocalTransparencyModifier = 0
 			end
 			if connection then
@@ -165,12 +178,7 @@ end
 local function refreshDepleted(node: Node, animate: boolean)
 	if node.model:GetAttribute("Depleted") == true then
 		node.growToken += 1
-		for _, part in node.parts do
-			local size = node.sizes[part]
-			if size then
-				part.Size = size
-			end
-		end
+		scaleParts(node, 1)
 		setHidden(node, true)
 	elseif animate then
 		growBack(node)
@@ -190,8 +198,15 @@ local function register(instance: Instance)
 	end
 	local parts = resourceParts(instance, kind)
 	local sizes = {}
+	local homes = {}
 	for _, part in parts do
 		sizes[part] = part.Size
+		homes[part] = part.CFrame
+	end
+	local base: Vector3? = nil
+	if kind.growsUp then
+		local cframe, size = instance:GetBoundingBox()
+		base = cframe.Position - Vector3.new(0, size.Y / 2, 0)
 	end
 	local node: Node = {
 		model = instance,
@@ -199,6 +214,8 @@ local function register(instance: Instance)
 		home = instance:GetPivot(),
 		parts = parts,
 		sizes = sizes,
+		homes = homes,
+		base = base,
 		growToken = 0,
 		connections = {},
 	}

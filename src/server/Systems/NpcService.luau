@@ -231,7 +231,9 @@ local function addPrompt(model: Model, npc: NpcDef)
 	prompt.HoldDuration = 0
 	prompt.RequiresLineOfSight = false
 	prompt.Style = Enum.ProximityPromptStyle.Custom
-	prompt.UIOffset = Vector2.new(0, 0)
+	-- Beside the NPC at chest height, clear of the face and the name tag
+	-- (PromptController reads this).
+	prompt:SetAttribute("Offset", Vector3.new(2.6, 0.4, 0))
 	prompt.Parent = root
 	prompt.Triggered:Connect(function(player)
 		onPromptTriggered(player, npc, model)

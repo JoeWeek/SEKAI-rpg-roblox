@@ -55,8 +55,11 @@ local function build(
 		Name = "Prompt",
 		AlwaysOnTop = true,
 		Size = UDim2.fromOffset(240, 60),
-		SizeOffset = Vector2.new(0, 0),
-		StudsOffset = Vector3.new(0, 2.2, 0),
+		-- Above the part, unless the prompt says where (Offset attribute,
+		-- in screen-facing studs: NPCs put it beside them).
+		StudsOffset = if typeof(prompt:GetAttribute("Offset")) == "Vector3"
+			then prompt:GetAttribute("Offset") :: Vector3
+			else Vector3.new(0, 2.2, 0),
 		LightInfluence = 0,
 		ResetOnSpawn = false,
 		Active = true,
