@@ -7,8 +7,9 @@
 --     keep swinging. The swing aims at the nearest node in front of
 --     you within reach and tells the server (GatherSwing), which decides
 --     (and sends a Notice when the tool is wrong or too weak). Trees can
---     be aimed at while they grow back, and fruit trees with an axe, so
---     the server can say why they can't be chopped.
+--     be aimed at while they grow back, so the server can say why they
+--     can't be chopped. Fruit trees take a sickle (or a hand) for their
+--     fruit and an axe to chop them down.
 --   * Hits: the node wobbles and chips fly off. Breaks: the node vanishes and
 --     what it gave flies to the player who broke it, "+2 Copper Ore" pops up
 --     over them. Everyone on the server sees it all.
@@ -282,8 +283,9 @@ end
 
 -- Effects ----------------------------------------------------------------------
 
-local function chipColor(node: Node): Color3
-	if node.kind.stages then
+-- `chopping`: an axe on a fruit tree (wood chips, not fruit).
+local function chipColor(node: Node, chopping: boolean?): Color3
+	if node.kind.stages or chopping then
 		return WOOD_CHIP
 	end
 	local first = node.parts[1]
@@ -299,7 +301,7 @@ end
 -- A quick wobble: the whole node shakes and settles back. Trees shudder
 -- instead (TreeController).
 local function wobble(node: Node)
-	if node.kind.stages then
+	if node.kind.stages or node.kind.chop then
 		TreeController.shake(node.model)
 		return
 	end
@@ -520,20 +522,35 @@ local function playSwing(character: Model)
 end
 
 -- Can `node` be swung at now with `tool`? Standing nodes can. Trees growing
--- back, and fruit trees (with an axe, or picked bare) can too: the server
--- answers with why nothing happens.
+-- back, and fruit trees picked bare, can too: the server answers with why
+-- nothing happens. An axe always aims at a fruit tree.
 local function aimable(model: Model, node: Node, tool: string): boolean
 	local kind = node.kind
-	if kind.chopNote and tool == "Axe" then
+	local chop = kind.chop
+	if chop and tool == chop.tool then
 		return true
 	end
 	if kind.tool == HAND then
 		return false
 	end
 	if model:GetAttribute("Depleted") == true then
-		return kind.stages ~= nil or kind.chopNote ~= nil
+		return kind.stages ~= nil or chop ~= nil
 	end
 	return true
+end
+
+-- Will this swing land (so the hit can show before the server answers)?
+-- `chopping` is true for an axe on a fruit tree.
+local function willHit(node: Node, tool: string): (boolean, boolean)
+	local kind = node.kind
+	local reach = heldTier() + Config.GATHERING.TIER_REACH
+	local chop = kind.chop
+	if chop and tool == chop.tool then
+		local stage = node.model:GetAttribute("Stage")
+		return chop.tier <= reach and (stage == nil or stage == "Mature"), true
+	end
+	return kind.tool == tool and kind.tier <= reach and node.model:GetAttribute("Depleted") ~= true,
+		false
 end
 
 -- The nearest node within reach in front of the character that `tool` can
@@ -607,16 +624,13 @@ local function swing()
 		local model = if target then target.model else nil
 		swingRemote:FireServer(model)
 		-- Show our own hit straight away; the server's echo is skipped.
-		if
-			target
-			and target.kind.tool == tool
-			and target.kind.tier <= heldTier() + Config.GATHERING.TIER_REACH
-			and model
-			and model:GetAttribute("Depleted") ~= true
-		then
-			predicted[model] = os.clock()
-			wobble(target)
-			chips(nodeCentre(target), chipColor(target), CHIP_COUNT)
+		if target and model then
+			local lands, chopping = willHit(target, tool)
+			if lands then
+				predicted[model] = os.clock()
+				wobble(target)
+				chips(nodeCentre(target), chipColor(target, chopping), CHIP_COUNT)
+			end
 		end
 	end)
 end
@@ -671,7 +685,10 @@ local function onGatherEvent(kind: string, ...: any)
 			MoveAnimator.play(character, "ToolSwing")
 		end
 	elseif kind == "hit" or kind == "break" then
-		local model, who, itemId, amount = ...
+		-- hit: (model, who, chopping?); break: (model, who, itemId, amount, felled?)
+		local model, who, third, amount, felled = ...
+		local itemId = if kind == "break" then third else nil
+		local chopping = (kind == "hit" and third == true) or felled == true
 		if typeof(model) ~= "Instance" then
 			return -- not streamed in here
 		end
@@ -684,12 +701,12 @@ local function onGatherEvent(kind: string, ...: any)
 			and os.clock() - predicted[node.model] < 1
 		if not mine then
 			wobble(node)
-			chips(nodeCentre(node), chipColor(node), CHIP_COUNT)
+			chips(nodeCentre(node), chipColor(node, chopping), CHIP_COUNT)
 		end
 		if kind == "break" and typeof(who) == "Instance" and typeof(itemId) == "string" then
 			local centre = nodeCentre(node)
-			chips(centre, chipColor(node), CHIP_COUNT + 3)
-			if node.kind.stages then
+			chips(centre, chipColor(node, chopping), CHIP_COUNT + 3)
+			if node.kind.stages or felled == true then
 				TreeController.fell(node.model, who :: Player)
 			end
 			collect(centre, who :: Player, itemId, if typeof(amount) == "number" then amount else 1)

@@ -227,8 +227,9 @@ table.freeze(TOOL_TIERS)
 --           canopy nor its branches count); nil = the whole model
 --   tool "Hand"  picked by hand with the interact key (a "Pick" prompt)
 --           instead of swung at
---   chopNote  fruit trees: the message for someone who swings an axe at
---           it (why it can't be chopped down)
+--   chop    fruit trees: they can also be chopped down with an axe (see
+--           ChopSpec). The felling swing gives the logs and whatever fruit
+--           is still on the tree, and it grows back in stages like an oak.
 --   stages  trees: after the swing that fells it, the node goes through
 --           these stages (each lasting `seconds`) and is full grown again
 --           after the last one. Its "Stage" attribute names the current
@@ -252,12 +253,26 @@ export type GatherNodeType = {
 	regrowMax: number?,
 	box: string?,
 	stages: { GrowthStage }?,
-	chopNote: string?,
+	chop: ChopSpec?,
 }
 
 export type GrowthStage = {
 	name: string,
 	seconds: number,
+}
+
+-- Chopping down a tree that's gathered some other way (fruit trees): the
+-- tool and tier it needs, the swings it takes, what it gives (on top of the
+-- fruit still on it) and the stages it grows back through.
+export type ChopSpec = {
+	tool: string,
+	tier: number,
+	hits: number,
+	skill: SkillName,
+	xp: number,
+	item: string,
+	amount: { number },
+	stages: { GrowthStage },
 }
 
 -- Felled trees: a stump, then a sapling, then a young tree, then full grown.
@@ -270,6 +285,20 @@ for _, stage in TREE_STAGES do
 	table.freeze(stage)
 end
 table.freeze(TREE_STAGES)
+
+-- Fruit trees come down to a copper axe (tier I) or better.
+local FRUIT_TREE_CHOP: ChopSpec = {
+	tool = "Axe",
+	tier = 2,
+	hits = 4,
+	skill = "Foraging",
+	xp = 12,
+	item = "Logs",
+	amount = { 1, 2 },
+	stages = TREE_STAGES,
+}
+table.freeze(FRUIT_TREE_CHOP.amount)
+table.freeze(FRUIT_TREE_CHOP)
 
 local GATHER_NODES: { [string]: GatherNodeType } = {
 	CopperRock = {
@@ -357,14 +386,15 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		amount = { 1, 3 },
 		regrow = 60,
 		parts = "Fruit",
-		chopNote = "Orchard apple trees aren't for chopping. Pick their apples with a sickle.",
+		chop = FRUIT_TREE_CHOP,
 	},
-	-- Trees (the axe), all over the map. Old oaks are the big ones.
+	-- Trees (the axe), all over the map. The small oaks are the soft wood
+	-- the starter axe can cut (tier I); old oaks need a copper axe.
 	Oak = {
 		label = "Oak Tree",
 		tool = "Axe",
 		skill = "Foraging",
-		tier = 2,
+		tier = 1,
 		hits = 4,
 		xp = 14,
 		item = "Logs",
@@ -425,7 +455,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		regrow = 120,
 		regrowMax = 240,
 		parts = "Fruit",
-		chopNote = "Wild plum trees aren't for chopping. Pick the plums by hand.",
+		chop = FRUIT_TREE_CHOP,
 	},
 }
 for _, node in GATHER_NODES do

@@ -10,8 +10,13 @@
 --
 -- Tool tiers instead of level locks: a tool of tier N (its `tier` in the
 -- item catalog) breaks nodes of tier N + Config.GATHERING.TIER_REACH and
--- below. Too weak a tool, the wrong tool, a tree still growing back, or an
--- axe on a fruit tree: the swing tells you why it didn't work (a Notice).
+-- below. Too weak a tool, the wrong tool or a tree still growing back: the
+-- swing tells you why it didn't work (a Notice).
+--
+-- Fruit trees are picked (sickle or hand) but can also be chopped down
+-- with a strong enough axe (their `chop` in Config): the felling swing gives
+-- logs plus the fruit still on the tree, and the tree grows back in stages
+-- like an oak, its fruit with it.
 -- The swing that breaks it puts the items straight into that player's bag
 -- (they fly to you on screen), pays skill XP, and the node vanishes for
 -- everyone until it grows back `regrow` seconds later.
@@ -28,8 +33,11 @@
 --
 -- GatherEvent (server -> all clients):
 --   ("swing", player)                       someone swung a tool
---   ("hit", node, player)                    a node took a hit
---   ("break", node, player, itemId, amount)  a node broke; items fly to player
+--   ("hit", node, player, chopping)          a node took a hit (chopping: an
+--                                           axe on a fruit tree)
+--   ("break", node, player, itemId, amount, felled)  a node broke; items fly
+--                                           to player (felled: a tree came down)
+--   ("collect", node, player, itemId, amount)  more items fly to player
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -59,8 +67,12 @@ local GROWING_NOTES: { [string]: string } = {
 }
 local STILL_GROWING = "That tree is still growing back."
 local STAGE_START_SHARE = 0.25
+-- Seconds between a felled fruit tree standing again and its fruit showing
+-- (Client TreeController takes about this long to grow it back in).
+local FRUIT_BACK_DELAY = 2.6
 
 type NodeType = Config.GatherNodeType
+type ChopSpec = Config.ChopSpec
 
 type NodeState = {
 	model: Model,
@@ -68,6 +80,11 @@ type NodeState = {
 	hitsLeft: number,
 	lastHitAt: number,
 	depleted: boolean,
+	-- Fruit trees: chopped down and growing back (`depleted` alone means
+	-- picked bare), and the axe's progress.
+	felled: boolean,
+	chopHitsLeft: number,
+	chopLastHitAt: number,
 	token: number,
 	boxCFrame: CFrame,
 	boxSize: Vector3,
@@ -127,16 +144,37 @@ local function regrow(state: NodeState, token: number)
 	end
 	state.depleted = false
 	state.hitsLeft = state.kind.hits
-	if state.kind.stages then
+	local wasFelled = state.felled
+	if state.kind.stages or wasFelled then
 		state.model:SetAttribute("Stage", MATURE)
 	end
-	state.model:SetAttribute("Depleted", false)
+	state.felled = false
+	if state.kind.chop then
+		state.chopHitsLeft = state.kind.chop.hits
+	end
+	if not wasFelled then
+		state.model:SetAttribute("Depleted", false)
+		return
+	end
+	-- A felled fruit tree: its fruit shows again once the tree has finished
+	-- growing back in on screen (unless someone picked it meanwhile).
+	task.delay(FRUIT_BACK_DELAY, function()
+		if state.token == token and not state.depleted and nodes[state.model] == state then
+			state.model:SetAttribute("Depleted", false)
+		end
+	end)
+end
+
+-- The stages a felled tree grows back through (an oak's, or a fruit
+-- tree's chop).
+local function stagesOf(kind: NodeType): { Config.GrowthStage }?
+	return kind.stages or (if kind.chop then kind.chop.stages else nil)
 end
 
 -- Trees: steps through the growth stages from stage `index`; `skip` seconds
 -- of that first stage have already passed (trees that start part-grown).
 local function growThrough(state: NodeState, index: number, skip: number?)
-	local stages = state.kind.stages
+	local stages = stagesOf(state.kind)
 	if stages == nil then
 		return
 	end
@@ -183,6 +221,37 @@ local function harvest(player: Player, state: NodeState): boolean
 	SkillsService.grantXp(player, kind.skill, kind.xp)
 	deplete(state)
 	gatherEvent:FireAllClients("break", state.model, player, kind.item, amount)
+	return true
+end
+
+-- Fruit trees: the axe's felling swing. Gives the logs and the fruit still
+-- on the tree, then the tree grows back in stages. False if no logs fit.
+local function fell(player: Player, state: NodeState, chop: ChopSpec): boolean
+	local kind = state.kind
+	local logs = random:NextInteger(chop.amount[1], chop.amount[2])
+	logs = math.min(logs, InventoryService.spaceFor(player, chop.item))
+	if logs <= 0 or not InventoryService.give(player, chop.item, logs) then
+		notice(player, "Your bag is full.")
+		return false
+	end
+	SkillsService.grantXp(player, chop.skill, chop.xp)
+	local fruit = 0
+	if not state.depleted then
+		fruit = random:NextInteger(kind.amount[1], kind.amount[2])
+		fruit = math.min(fruit, InventoryService.spaceFor(player, kind.item))
+		if fruit > 0 and not InventoryService.give(player, kind.item, fruit) then
+			fruit = 0
+		end
+	end
+	state.felled = true
+	state.depleted = true
+	state.token += 1 -- the fruit's own regrow timer no longer counts
+	state.model:SetAttribute("Depleted", true)
+	growThrough(state, 1)
+	gatherEvent:FireAllClients("break", state.model, player, chop.item, logs, true)
+	if fruit > 0 then
+		gatherEvent:FireAllClients("collect", state.model, player, kind.item, fruit)
+	end
 	return true
 end
 
@@ -260,6 +329,9 @@ local function register(instance: Instance)
 		hitsLeft = kind.hits,
 		lastHitAt = 0,
 		depleted = false,
+		felled = false,
+		chopHitsLeft = if kind.chop then kind.chop.hits else 0,
+		chopLastHitAt = 0,
 		token = 0,
 		boxCFrame = boxCFrame,
 		boxSize = boxSize,
@@ -286,6 +358,65 @@ end
 local function unregister(instance: Instance)
 	if instance:IsA("Model") then
 		nodes[instance] = nil
+	end
+end
+
+-- Why a tree growing back can't be chopped yet.
+local function growingNote(model: Model): string
+	local stage = model:GetAttribute("Stage")
+	return if typeof(stage) == "string"
+		then GROWING_NOTES[stage] or STILL_GROWING
+		else STILL_GROWING
+end
+
+-- True (and tells the player) if a tool of `toolTier` is too weak for a
+-- resource of `tier`.
+local function tooWeak(
+	player: Player,
+	label: string,
+	tool: string,
+	tier: number,
+	toolTier: number
+): boolean
+	local reach = Config.GATHERING.TIER_REACH
+	if tier <= toolTier + reach then
+		return false
+	end
+	local needed = tier - reach
+	local metal = Config.TOOL_TIERS[needed]
+	local what = if metal then `{metal:lower()} {tool:lower()}` else `tier {needed} {tool:lower()}`
+	notice(player, `{label} needs a {what} or better.`)
+	return true
+end
+
+-- An axe swing at a fruit tree.
+local function chopSwing(
+	player: Player,
+	state: NodeState,
+	chop: ChopSpec,
+	toolTier: number,
+	now: number
+)
+	local model = state.model
+	if state.felled then
+		notice(player, growingNote(model))
+		return
+	end
+	if tooWeak(player, state.kind.label, chop.tool, chop.tier, toolTier) then
+		return
+	end
+	if now - state.chopLastHitAt > Config.GATHERING.HEAL_AFTER then
+		state.chopHitsLeft = chop.hits
+	end
+	state.chopLastHitAt = now
+	state.chopHitsLeft -= 1
+	if state.chopHitsLeft > 0 then
+		gatherEvent:FireAllClients("hit", model, player, true)
+		return
+	end
+	if not fell(player, state, chop) then
+		state.chopHitsLeft = 1
+		gatherEvent:FireAllClients("hit", model, player, true)
 	end
 end
 
@@ -323,9 +454,9 @@ local function onSwing(player: Player, target: unknown)
 		return
 	end
 	local kind = state.kind
-	-- Fruit trees: an axe gets told why they can't be chopped down.
-	if kind.chopNote and tool == "Axe" then
-		notice(player, kind.chopNote)
+	local chop = kind.chop
+	if chop and tool == chop.tool then
+		chopSwing(player, state, chop, toolTier, now)
 		return
 	end
 	if kind.tool == HAND then
@@ -334,15 +465,9 @@ local function onSwing(player: Player, target: unknown)
 	if state.depleted then
 		-- Trees stay in the way while they grow back, so say why (crops and
 		-- ore vanish, nothing to swing at).
-		if kind.stages then
-			local stage = target:GetAttribute("Stage")
-			notice(
-				player,
-				if typeof(stage) == "string"
-					then GROWING_NOTES[stage] or STILL_GROWING
-					else STILL_GROWING
-			)
-		elseif kind.chopNote then
+		if kind.stages or state.felled then
+			notice(player, growingNote(target))
+		elseif chop then
 			notice(player, `Nothing left on this {kind.label:lower()}. It grows back soon.`)
 		end
 		return
@@ -351,14 +476,7 @@ local function onSwing(player: Player, target: unknown)
 		notice(player, `That needs {if kind.tool == "Axe" then "an" else "a"} {kind.tool:lower()}.`)
 		return
 	end
-	local reach = Config.GATHERING.TIER_REACH
-	if kind.tier > toolTier + reach then
-		local needed = kind.tier - reach
-		local metal = Config.TOOL_TIERS[needed]
-		local what = if metal
-			then `{metal:lower()} {kind.tool:lower()}`
-			else `tier {needed} {kind.tool:lower()}`
-		notice(player, `{kind.label} needs a {what} or better.`)
+	if tooWeak(player, kind.label, kind.tool, kind.tier, toolTier) then
 		return
 	end
 

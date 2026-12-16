@@ -1,5 +1,6 @@
 --!strict
--- TreeController: how the forest's choppable trees look as they grow.
+-- TreeController: how choppable trees look as they grow (every oak, and the
+-- fruit trees, which an axe can also bring down).
 --
 -- The server (GatheringService) gives every tree node a "Stage" attribute:
 --   Mature   the real tree, standing (the only stage an axe works on)
@@ -55,6 +56,7 @@ type Tree = {
 	height: number, -- full-grown height
 	trunkWidth: number,
 	colliderHeight: number, -- the full-grown tree's Collider
+	fruit: string?, -- fruit trees: the fruit parts' name (left off copies)
 	stage: string,
 	scale: number, -- the stand-in's current size (1 = full grown)
 	standIn: Model?,
@@ -83,20 +85,24 @@ local function getFolder(): Folder
 	return made
 end
 
-local function isTree(model: Model): boolean
+local function kindOf(model: Model): Config.GatherNodeType?
 	local typeName = model:GetAttribute("NodeType")
-	local kind = if typeof(typeName) == "string" then Config.GATHERING.NODES[typeName] else nil
-	return kind ~= nil and kind.stages ~= nil
+	return if typeof(typeName) == "string" then Config.GATHERING.NODES[typeName] else nil
+end
+
+local function isTree(model: Model): boolean
+	local kind = kindOf(model)
+	return kind ~= nil and (kind.stages ~= nil or kind.chop ~= nil)
 end
 
 -- A plain copy of the tree's parts: no tags (so the wind leaves it alone),
 -- no prompts, nothing that collides (the Collider is left out: see
--- setSolid). Pivot at the foot.
+-- setSolid), no fruit (it went to whoever felled it). Pivot at the foot.
 local function copyOf(tree: Tree): Model
 	local copy = Instance.new("Model")
 	copy.Name = "TreeCopy"
 	for _, d in tree.model:GetDescendants() do
-		if d:IsA("BasePart") and d.Name ~= COLLIDER then
+		if d:IsA("BasePart") and d.Name ~= COLLIDER and d.Name ~= tree.fruit then
 			local part = d:Clone()
 			for _, child in part:GetChildren() do
 				if not child:IsA("SurfaceAppearance") and not child:IsA("SpecialMesh") then
@@ -188,6 +194,8 @@ local function buildStump(tree: Tree): Model
 	return stump
 end
 
+-- Shows or hides the real tree. A fruit tree's fruit is left hidden when the
+-- tree comes back: GatherController grows it in when the server says so.
 local function setRealShown(tree: Tree, shown: boolean)
 	for _, d in tree.model:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -197,7 +205,9 @@ local function setRealShown(tree: Tree, shown: boolean)
 					d.CanCollide = saved.collide
 					d.CanQuery = saved.query
 				end
-				d.LocalTransparencyModifier = 0
+				if d.Name ~= tree.fruit then
+					d.LocalTransparencyModifier = 0
+				end
 			else
 				if tree.saved[d] == nil then
 					tree.saved[d] = { collide = d.CanCollide, query = d.CanQuery }
@@ -408,12 +418,14 @@ local function register(instance: Instance)
 		return
 	end
 	local foot, height, width, colliderHeight = measure(instance)
+	local kind = kindOf(instance)
 	local tree: Tree = {
 		model = instance,
 		foot = foot,
 		height = height,
 		trunkWidth = width,
 		colliderHeight = colliderHeight,
+		fruit = if kind and kind.chop then kind.parts else nil,
 		stage = MATURE,
 		scale = 1,
 		standIn = nil,

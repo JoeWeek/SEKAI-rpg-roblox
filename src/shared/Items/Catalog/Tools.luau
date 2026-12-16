@@ -53,7 +53,7 @@ local rows: { ItemTypes.ItemRow } = {
 		tool = "Axe",
 		tier = 0,
 		sellable = false,
-		note = "A gift from the lumberjack. Too soft for the trees here: they need a copper axe.",
+		note = "A gift from the lumberjack. Chops the small oaks, the softest wood. Old oaks and fruit trees need a copper axe.",
 		icon = IconShapes.axe(IRON),
 	},
 	{
@@ -85,7 +85,7 @@ local rows: { ItemTypes.ItemRow } = {
 		rarity = "Uncommon",
 		tool = "Axe",
 		tier = 1,
-		note = "Tier I. Chops any full-grown tree into logs.",
+		note = "Tier I. Chops every tree. A fruit tree drops its fruit as well as logs.",
 		icon = IconShapes.axe(COPPER),
 	},
 	{
