@@ -29,7 +29,7 @@ Edit code in files, not in Studio. Studio-side script edits are overwritten on t
 | `src/server/Systems` | | One module per system (`init()` then `start()`). |
 | `src/client` | StarterPlayerScripts › Client | Input, camera, UI, effects. |
 | `src/client/Controllers` | | One module per controller, same `init()`/`start()` contract. |
-| `tools` | (not synced) | Studio build tools you paste in by hand, like `Interiors.luau`, which furnishes the walk-in buildings. |
+| `tools` | (not synced) | Studio build tools you paste in by hand, like `Interiors.luau`, which furnishes the walk-in buildings, and `NpcLooks.luau`, which builds the NPCs as standard Roblox avatars (hats, hair and beards from the catalog, body-colour clothes, part-built aprons and straps; lives in ServerStorage.ItemKit.NpcLooks). |
 
 Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math), an `Items/` folder (weapon catalog) and `Remotes.luau`, the one place every RemoteEvent is listed. `src/client/Combat` holds client-only effects, placeholder animations and the sword draw.
 
