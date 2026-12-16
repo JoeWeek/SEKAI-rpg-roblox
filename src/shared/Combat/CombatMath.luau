@@ -61,6 +61,26 @@ local function modelsOf(parts: { BasePart }, folder: Instance): { Model }
 	return targets
 end
 
+-- Circle hitboxes reach this many studs above and below their centre (the
+-- character's root), so enemies a little up or down a slope still count.
+CombatMath.CIRCLE_REACH = 8
+
+-- How far `part` is from `point` across the ground (heights ignored),
+-- measured to the nearest point of the part's box.
+local function flatDistance(part: BasePart, point: Vector3): number
+	local relative = part.CFrame:PointToObjectSpace(point)
+	local half = part.Size / 2
+	local nearest = part.CFrame:PointToWorldSpace(
+		Vector3.new(
+			math.clamp(relative.X, -half.X, half.X),
+			math.clamp(relative.Y, -half.Y, half.Y),
+			math.clamp(relative.Z, -half.Z, half.Z)
+		)
+	)
+	local offset = nearest - point
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude
+end
+
 -- Every model in `folder` (a direct child) that `move` would hit when used
 -- from `rootCFrame`. `padding` grows the shape (the server adds a little to
 -- forgive network delay).
@@ -84,6 +104,23 @@ function CombatMath.findTargets(
 	if move.shape == "Sphere" then
 		local center = (facing * CFrame.new(0, 0, -move.forwardOffset)).Position
 		parts = Workspace:GetPartBoundsInRadius(center, move.range + padding, params)
+	elseif move.shape == "Circle" then
+		local center = (facing * CFrame.new(0, 0, -move.forwardOffset)).Position
+		local radius = move.range + padding
+		local reach = CombatMath.CIRCLE_REACH + padding
+		-- Everything in the column around the circle, then keep the parts
+		-- that come within `radius` of the centre across the ground.
+		local column = Workspace:GetPartBoundsInBox(
+			CFrame.new(center),
+			Vector3.new(radius * 2, reach * 2, radius * 2),
+			params
+		)
+		parts = {}
+		for _, part in column do
+			if flatDistance(part, center) <= radius then
+				table.insert(parts, part)
+			end
+		end
 	else
 		local length = move.range + padding
 		-- Box starts 1 stud behind the root (so point-blank targets count) and reaches `range` ahead.

@@ -39,6 +39,9 @@ local function getFolder(): Folder
 	return created
 end
 
+-- The workspace folder every client effect goes in (raycasts skip it).
+Fx.folder = getFolder
+
 local function effectPart(size: Vector3, cframe: CFrame, color: Color3, transparency: number): Part
 	local p = Instance.new("Part")
 	p.Anchored = true

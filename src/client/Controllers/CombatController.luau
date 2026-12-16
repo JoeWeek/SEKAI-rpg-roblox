@@ -40,14 +40,25 @@ local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local combatFolder = script.Parent.Parent:WaitForChild("Combat")
-combatFolder:WaitForChild("Fx")
-combatFolder:WaitForChild("MoveAnimator")
-combatFolder:WaitForChild("MoveTracks")
-combatFolder:WaitForChild("SwordSheath")
-combatFolder:WaitForChild("ThrowGrip")
+for _, name in
+	{
+		"AnimationWatch",
+		"Fx",
+		"MoveAnimator",
+		"MoveTracks",
+		"RootMotion",
+		"SlamFx",
+		"SwordSheath",
+		"ThrowGrip",
+	}
+do
+	combatFolder:WaitForChild(name)
+end
 local Fx = require(script.Parent.Parent.Combat.Fx)
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
 local MoveTracks = require(script.Parent.Parent.Combat.MoveTracks)
+local RootMotion = require(script.Parent.Parent.Combat.RootMotion)
+local SlamFx = require(script.Parent.Parent.Combat.SlamFx)
 local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
@@ -76,11 +87,16 @@ type Slot = {
 local player = Players.LocalPlayer
 
 -- Moves that slow you down while they play (multiplier on walk speed; see
--- Movement/MoveSpeed, which stacks it with sprint).
+-- Movement/MoveSpeed, which stacks it with sprint). 0 holds you in place:
+-- the Ground Slam's animation moves you itself (Combat/RootMotion).
 local MOVE_SLOW: { [string]: number } = {
 	Light3 = 0.6,
-	Skill = 0.3,
+	Skill = 0,
 	Ultimate = 0.65,
+}
+-- Moves you can't jump during.
+local NO_JUMP: { [string]: boolean } = {
+	Skill = true,
 }
 local BUFFER_WINDOW = 0.3 -- a press this close to the end of a move queues up
 local ULT_SPIN_SPEED = math.rad(1000) -- degrees per second while whirlwinding
@@ -118,6 +134,7 @@ local throwStruck: { [Model]: true } = {} -- enemies already flashed this throw
 local slowUntil = 0
 local lockFacingUntil = 0
 local spinUntil = 0
+local noJumpUntil = 0
 
 local slots: { [ActionName]: Slot } = {}
 
@@ -181,14 +198,9 @@ local function predictHit(character: Model, move: Move)
 	if root == nil or player.Character ~= character then
 		return
 	end
-	if move.id == "Skill" then
-		local ground = root.Position
-			- Vector3.new(0, 3, 0)
-			+ root.CFrame.LookVector * move.forwardOffset
-		Fx.shockwave(ground, move.range, Color3.fromRGB(255, 220, 150), 0.4)
-		Fx.sparks(ground, Color3.fromRGB(200, 180, 140), 24)
-		Fx.shake(0.7)
-	elseif move.id == "Ultimate" then
+	-- The Ground Slam's landing effects come from Combat/SlamFx, which shows
+	-- every player's slam.
+	if move.id == "Ultimate" then
 		Fx.shockwave(
 			root.Position - Vector3.new(0, 3, 0),
 			move.range,
@@ -438,6 +450,10 @@ local function tryAction(action: ActionName)
 	if move.id == "Ultimate" then
 		spinUntil = busyUntil - 0.15
 	end
+	if NO_JUMP[move.id] then
+		noJumpUntil = busyUntil
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	end
 
 	local heavyHit = move.multiplier >= WarriorKit.BIG_HIT
 	Fx.sound(
@@ -451,7 +467,7 @@ local function tryAction(action: ActionName)
 	-- load) go by the move's hit times.
 	local track = if move.animation then MoveTracks.play(character, move) else nil
 	if move.animation then
-		MoveAnimator.showTrail(character, move.duration)
+		MoveAnimator.showTrail(character, move.duration, move.id)
 	else
 		MoveAnimator.play(character, move.id)
 	end
@@ -593,6 +609,10 @@ local function onHeartbeat(dt: number)
 	if slowUntil > 0 and now >= slowUntil then
 		slowUntil = 0
 		MoveSpeed.set("Combat", nil)
+	end
+	if noJumpUntil > 0 and now >= noJumpUntil then
+		noJumpUntil = 0
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
 	end
 	if now < lockFacingUntil then
 		humanoid.AutoRotate = false
@@ -937,7 +957,7 @@ local function onCombatEvent(
 			-- ones are played here.
 			local move = WarriorKit.MOVES[b :: any]
 			if move and move.animation then
-				MoveAnimator.showTrail(character, move.duration)
+				MoveAnimator.showTrail(character, move.duration, move.id)
 			else
 				MoveAnimator.play(character, b)
 			end
@@ -955,6 +975,8 @@ function CombatController.start()
 	mobsFolder = Workspace:WaitForChild("Mobs", 30)
 
 	ThrowGrip.start()
+	RootMotion.start()
+	SlamFx.start()
 	local gui = buildActionBar()
 	bindInputs()
 	bindKeyActions()
@@ -983,7 +1005,7 @@ function CombatController.start()
 		end
 	end
 	player.CharacterAdded:Connect(function(character)
-		busyUntil, slowUntil, lockFacingUntil, spinUntil = 0, 0, 0, 0
+		busyUntil, slowUntil, lockFacingUntil, spinUntil, noJumpUntil = 0, 0, 0, 0, 0
 		buffered = nil
 		lightHeld = false
 		currentMove = nil

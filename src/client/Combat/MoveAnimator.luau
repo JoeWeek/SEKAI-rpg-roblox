@@ -22,7 +22,6 @@ local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 type Pose = { number }
 
 local POSES: { [string]: { Pose } } = {
-	Skill = { { 0, 0, 0, 0 }, { 0.38, 170, 0, 0 }, { 0.52, 10, 0, 0 }, { 0.85, 0, 0, 0 } },
 	Ultimate = { { 0, 0, 0, 0 }, { 0.15, 50, -60, 10 }, { 1.55, 50, -60, 10 }, { 1.7, 0, 0, 0 } },
 	-- A held tool (pickaxe, sickle): up over the shoulder, then down onto the
 	-- node in front (lands at Config.GATHERING.HIT_DELAY).
@@ -33,8 +32,9 @@ local POSES: { [string]: { Pose } } = {
 	SmithStrike = { { 0, 35, 8, 0 }, { 0.34, 125, 12, 6 }, { 0.48, 28, 4, 0 }, { 0.9, 35, 8, 0 } },
 }
 
--- Moves that swing something other than the sword: no sword trail.
-local NO_TRAIL: { [string]: boolean } = { ToolSwing = true, SmithStrike = true }
+-- Moves that swing something other than the sword: no sword trail. Ground
+-- Slam (Skill) has its own wind trails instead (SlamFx).
+local NO_TRAIL: { [string]: boolean } = { ToolSwing = true, SmithStrike = true, Skill = true }
 
 type Shoulder = {
 	joint: Motor6D | AnimationConstraint,
@@ -153,7 +153,10 @@ end
 -- the animation moves the sword, this only adds the trail).
 local trailTokens: { [Model]: {} } = setmetatable({}, { __mode = "k" }) :: any
 
-function MoveAnimator.showTrail(character: Model, seconds: number)
+function MoveAnimator.showTrail(character: Model, seconds: number, moveId: string)
+	if NO_TRAIL[moveId] then
+		return
+	end
 	local trail = findTrail(character)
 	if trail == nil then
 		return
