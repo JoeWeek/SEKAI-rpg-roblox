@@ -219,7 +219,8 @@ function InventoryService.spaceFor(player: Player, itemId: string): number
 	return if data and ItemDefs.get(itemId) then Bag.spaceFor(data, itemId) else 0
 end
 
--- The best tool of `tool` kind the player carries (highest toolPower).
+-- The best tool of `tool` kind the player carries (highest tier, then
+-- highest toolPower).
 function InventoryService.findTool(player: Player, tool: ItemDefs.ToolKind): ItemDef?
 	local data = dataFor(player)
 	if data == nil then
@@ -228,7 +229,15 @@ function InventoryService.findTool(player: Player, tool: ItemDefs.ToolKind): Ite
 	local best: ItemDef? = nil
 	for _, stack in data.bag do
 		local def = ItemDefs.get(stack.id)
-		if def and def.tool == tool and (best == nil or def.toolPower > best.toolPower) then
+		if
+			def
+			and def.tool == tool
+			and (
+				best == nil
+				or def.tier > best.tier
+				or (def.tier == best.tier and def.toolPower > best.toolPower)
+			)
+		then
 			best = def
 		end
 	end

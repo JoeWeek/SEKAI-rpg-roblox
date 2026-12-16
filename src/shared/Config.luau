@@ -190,13 +190,30 @@ table.freeze(ITEMS)
 local REGION_LEVELS: { number } = { 0, 15, 30, 45, 60, 75 }
 table.freeze(REGION_LEVELS)
 
+-- Tool tiers: the gear ladder for gathering tools. A tool of tier N breaks
+-- resources of tier N + GATHERING.TIER_REACH and below, so the NPCs' starter
+-- tools (tier 0) break tier 0 and I resources, copper tools (tier I) break
+-- up to tier II, and so on. Nothing is locked behind a skill level: a
+-- tougher resource needs a stronger tool instead. Alloys will add stronger
+-- metals later. Index = tier, value = the metal's name for messages.
+local TOOL_TIERS: { [number]: string } = {
+	[0] = "Starter",
+	[1] = "Copper",
+	[2] = "Bronze",
+	[3] = "Iron",
+	[4] = "Gold",
+}
+table.freeze(TOOL_TIERS)
+
 -- Gathering nodes (GatheringService). Every node is shared by the whole
 -- server: hold the right tool from your hotbar and left-click it. The swing
 -- that breaks it sends its items flying into that player's bag, the node
 -- vanishes for everyone, and it grows back `regrow` seconds later.
 --
 --   tool    the Tool kind that works on it (the item's `tool` in ItemDefs)
---   skill   the skill it trains; `level` = the skill level it needs
+--   skill   the skill it trains
+--   tier    how tough it is: the held tool's tier must reach it (see
+--           TOOL_TIERS). Hand-picked forage ignores it.
 --   hits    swings it takes to break
 --   item    what it gives, `amount` = { min, max }
 --   parts   name of the parts that vanish ("Ore" on the ore rocks, "Crop"
@@ -206,9 +223,12 @@ table.freeze(REGION_LEVELS)
 --   regrowMax  if set, each regrow takes a random time between `regrow`
 --           and this
 --   box     name of the part whose box counts for reach and aim (a tree's
---           "Trunk", so its canopy doesn't count); nil = the whole model
+--           "Collider", the invisible cylinder in its trunk, so neither its
+--           canopy nor its branches count); nil = the whole model
 --   tool "Hand"  picked by hand with the interact key (a "Pick" prompt)
 --           instead of swung at
+--   chopNote  fruit trees: the message for someone who swings an axe at
+--           it (why it can't be chopped down)
 --   stages  trees: after the swing that fells it, the node goes through
 --           these stages (each lasting `seconds`) and is full grown again
 --           after the last one. Its "Stage" attribute names the current
@@ -221,7 +241,7 @@ export type GatherNodeType = {
 	label: string,
 	tool: string,
 	skill: SkillName,
-	level: number,
+	tier: number,
 	hits: number,
 	xp: number,
 	item: string,
@@ -232,6 +252,7 @@ export type GatherNodeType = {
 	regrowMax: number?,
 	box: string?,
 	stages: { GrowthStage }?,
+	chopNote: string?,
 }
 
 export type GrowthStage = {
@@ -255,7 +276,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Copper Rock",
 		tool = "Pickaxe",
 		skill = "Mining",
-		level = 0,
+		tier = 1,
 		hits = 3,
 		xp = 15,
 		item = "CopperOre",
@@ -267,7 +288,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Coal Rock",
 		tool = "Pickaxe",
 		skill = "Mining",
-		level = 0,
+		tier = 0,
 		hits = 3,
 		xp = 12,
 		item = "Coal",
@@ -279,7 +300,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Iron Rock",
 		tool = "Pickaxe",
 		skill = "Mining",
-		level = 5,
+		tier = 2,
 		hits = 4,
 		xp = 30,
 		item = "IronOre",
@@ -291,7 +312,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Wheat",
 		tool = "Sickle",
 		skill = "Farming",
-		level = 0,
+		tier = 2,
 		hits = 1,
 		xp = 8,
 		item = "Wheat",
@@ -304,7 +325,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Corn",
 		tool = "Sickle",
 		skill = "Farming",
-		level = 0,
+		tier = 1,
 		hits = 1,
 		xp = 10,
 		item = "Corn",
@@ -317,7 +338,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Berry Bush",
 		tool = "Sickle",
 		skill = "Foraging",
-		level = 0,
+		tier = 0,
 		hits = 2,
 		xp = 8,
 		item = "Berries",
@@ -329,39 +350,40 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Apple Tree",
 		tool = "Sickle",
 		skill = "Farming",
-		level = 0,
+		tier = 0,
 		hits = 2,
 		xp = 10,
 		item = "Apple",
 		amount = { 1, 3 },
 		regrow = 60,
 		parts = "Fruit",
+		chopNote = "Orchard apple trees aren't for chopping. Pick their apples with a sickle.",
 	},
-	-- Forest trees (the axe). Old oaks are the big ones.
+	-- Trees (the axe), all over the map. Old oaks are the big ones.
 	Oak = {
 		label = "Oak Tree",
 		tool = "Axe",
 		skill = "Foraging",
-		level = 0,
+		tier = 2,
 		hits = 4,
 		xp = 14,
 		item = "Logs",
 		amount = { 1, 3 },
 		regrow = 0,
-		box = "Trunk",
+		box = "Collider",
 		stages = TREE_STAGES,
 	},
 	OldOak = {
 		label = "Old Oak",
 		tool = "Axe",
 		skill = "Foraging",
-		level = 5,
+		tier = 2,
 		hits = 7,
 		xp = 30,
 		item = "Logs",
 		amount = { 3, 5 },
 		regrow = 0,
-		box = "Trunk",
+		box = "Collider",
 		stages = TREE_STAGES,
 	},
 	-- Picked by hand in the woods (the interact key).
@@ -369,7 +391,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Blackberry Bramble",
 		tool = "Hand",
 		skill = "Foraging",
-		level = 0,
+		tier = 0,
 		hits = 1,
 		xp = 6,
 		item = "Blackberries",
@@ -382,7 +404,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Elderberry Shrub",
 		tool = "Hand",
 		skill = "Foraging",
-		level = 3,
+		tier = 0,
 		hits = 1,
 		xp = 10,
 		item = "Elderberries",
@@ -395,7 +417,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		label = "Wild Plum Tree",
 		tool = "Hand",
 		skill = "Foraging",
-		level = 0,
+		tier = 0,
 		hits = 1,
 		xp = 8,
 		item = "WildPlum",
@@ -403,6 +425,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		regrow = 120,
 		regrowMax = 240,
 		parts = "Fruit",
+		chopNote = "Wild plum trees aren't for chopping. Pick the plums by hand.",
 	},
 }
 for _, node in GATHER_NODES do
@@ -419,6 +442,8 @@ local GATHERING = {
 	REACH = 6,
 	-- A node nobody has hit for this many seconds heals back to full hits.
 	HEAL_AFTER = 10,
+	-- A tool breaks resources up to this many tiers above its own.
+	TIER_REACH = 1,
 	-- Joseph's tool swing animation (Moon Animator 2). Empty = the arm swing
 	-- made in code (Client/Combat/MoveAnimator "ToolSwing").
 	SWING_ANIMATION_ID = "",
@@ -429,7 +454,8 @@ table.freeze(GATHERING)
 -- the interact key there to open the Furnace window, then pick a bar and
 -- how many. Each bar takes `seconds`, uses up its `inputs` (ore and coal)
 -- when it's done and gives Artisanry XP. Needs the Smith's lesson. Every
--- bar takes 1 coal.
+-- bar takes 1 coal. The copper tools (tier I, see TOOL_TIERS) are made here
+-- too for now, from copper bars: `bar` is whatever item the recipe makes.
 export type SmeltRecipe = {
 	bar: string,
 	inputs: { { item: string, count: number } },
@@ -449,6 +475,24 @@ local SMELTING: { SmeltRecipe } = {
 		inputs = { { item = "IronOre", count = 2 }, { item = "Coal", count = 1 } },
 		xp = 25,
 		seconds = 3,
+	},
+	{
+		bar = "CopperPickaxe",
+		inputs = { { item = "CopperBar", count = 3 }, { item = "Coal", count = 1 } },
+		xp = 40,
+		seconds = 4,
+	},
+	{
+		bar = "CopperAxe",
+		inputs = { { item = "CopperBar", count = 3 }, { item = "Coal", count = 1 } },
+		xp = 40,
+		seconds = 4,
+	},
+	{
+		bar = "CopperSickle",
+		inputs = { { item = "CopperBar", count = 2 }, { item = "Coal", count = 1 } },
+		xp = 30,
+		seconds = 4,
 	},
 }
 for _, recipe in SMELTING do
@@ -611,6 +655,7 @@ local Config = {
 	ITEMS = ITEMS,
 	-- Gathering, smelting, NPCs (see the tables above).
 	GATHERING = GATHERING,
+	TOOL_TIERS = TOOL_TIERS,
 	SMELTING = SMELTING,
 	FURNACE = FURNACE,
 	FISHING = FISHING,

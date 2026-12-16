@@ -7,8 +7,12 @@
 --   Sapling  a little copy of the tree comes up where the stump was
 --   Young    the copy grows to about half size
 -- and back to Mature, when the copy grows to full size and the real tree
--- takes its place again. Each change grows smoothly. Hidden trees also
--- stop colliding here, so you can walk over a stump's sapling.
+-- takes its place again. Each change grows smoothly. The hidden real tree
+-- stops colliding here, but the tree stays solid at every stage: the stump
+-- collides, and a sapling or young tree gets an invisible post sized like
+-- the real tree's "Collider" (the cylinder in every trunk, see
+-- tools/GatherSetup) shrunk with the copy, never smaller than a sapling
+-- you could step over.
 --
 --   TreeController.fell(model, who)  the felling swing: a copy of the tree
 --                                    topples away from whoever felled it
@@ -27,6 +31,11 @@ local WindController = require(script.Parent.WindController)
 
 local TAG = "GatherNode"
 local MATURE = "Mature"
+local COLLIDER = "Collider"
+-- The growing tree's post is at least this wide and tall (studs), so a
+-- sapling can't be stepped or jumped over.
+local MIN_SOLID_WIDTH = 0.8
+local MIN_SOLID_HEIGHT = 7.5
 local SAPLING_HEIGHT = 4.5 -- studs
 local YOUNG_SCALE = 0.45
 local GROW_TIME = 2.2
@@ -45,9 +54,11 @@ type Tree = {
 	foot: Vector3, -- ground point under the trunk
 	height: number, -- full-grown height
 	trunkWidth: number,
+	colliderHeight: number, -- the full-grown tree's Collider
 	stage: string,
 	scale: number, -- the stand-in's current size (1 = full grown)
 	standIn: Model?,
+	solid: Part?, -- the growing copy's post
 	stump: Model?,
 	token: number,
 	saved: { [BasePart]: { collide: boolean, query: boolean } },
@@ -79,12 +90,13 @@ local function isTree(model: Model): boolean
 end
 
 -- A plain copy of the tree's parts: no tags (so the wind leaves it alone),
--- no prompts, nothing that collides. Pivot at the foot.
+-- no prompts, nothing that collides (the Collider is left out: see
+-- setSolid). Pivot at the foot.
 local function copyOf(tree: Tree): Model
 	local copy = Instance.new("Model")
 	copy.Name = "TreeCopy"
 	for _, d in tree.model:GetDescendants() do
-		if d:IsA("BasePart") then
+		if d:IsA("BasePart") and d.Name ~= COLLIDER then
 			local part = d:Clone()
 			for _, child in part:GetChildren() do
 				if not child:IsA("SurfaceAppearance") and not child:IsA("SpecialMesh") then
@@ -126,7 +138,8 @@ local function buildStump(tree: Tree): Model
 		p.Color = color
 		p.Material = material
 		p.Anchored = true
-		p.CanCollide = false
+		-- the stump is solid (its thin cut rings don't need to be)
+		p.CanCollide = name == "Bark" or name == "Flare"
 		p.CanQuery = false
 		p.CanTouch = false
 		p.TopSurface = Enum.SurfaceType.Smooth
@@ -208,10 +221,36 @@ local function targetScale(tree: Tree, stage: string): number
 	return 0
 end
 
+-- The invisible post that keeps a growing tree solid, sized for `scale`.
+local function setSolid(tree: Tree, scale: number)
+	local solid = tree.solid
+	if solid == nil then
+		local made = Instance.new("Part")
+		made.Name = "GrowingCollider"
+		made.Shape = Enum.PartType.Cylinder
+		made.Transparency = 1
+		made.Anchored = true
+		made.CanCollide = true
+		made.CanQuery = false
+		made.CanTouch = false
+		made.CastShadow = false
+		made.Parent = getFolder()
+		tree.solid = made
+		solid = made
+	end
+	local part = solid :: Part
+	local height = math.max(MIN_SOLID_HEIGHT, tree.colliderHeight * scale)
+	local width = math.max(MIN_SOLID_WIDTH, tree.trunkWidth * scale)
+	part.Size = Vector3.new(height, width, width)
+	part.CFrame = CFrame.new(tree.foot + Vector3.new(0, height / 2, 0))
+		* CFrame.Angles(0, 0, math.rad(90))
+end
+
 local function setStandInScale(tree: Tree, scale: number)
 	local standIn = tree.standIn
 	if standIn then
 		standIn:ScaleTo(math.max(scale, 0.01))
+		setSolid(tree, scale)
 	end
 	tree.scale = scale
 end
@@ -220,6 +259,10 @@ local function clearStandIn(tree: Tree)
 	if tree.standIn then
 		tree.standIn:Destroy()
 		tree.standIn = nil
+	end
+	if tree.solid then
+		tree.solid:Destroy()
+		tree.solid = nil
 	end
 end
 
@@ -324,14 +367,22 @@ local function applyStage(tree: Tree, animate: boolean)
 	end
 end
 
--- The ground under the trunk, the tree's height and how thick the trunk is.
-local function measure(model: Model): (Vector3, number, number)
+-- The ground under the trunk, the tree's height, how thick the trunk is and
+-- how tall its Collider is.
+local function measure(model: Model): (Vector3, number, number, number)
 	local cframe, size = model:GetBoundingBox()
 	local trunk = model:FindFirstChild("Trunk", true)
+	local collider = model:FindFirstChild(COLLIDER)
 	local centre = cframe.Position
 	local bottom = cframe.Position.Y - size.Y / 2
 	local width = math.min(size.X, size.Z) * 0.12
-	if trunk and trunk:IsA("BasePart") then
+	local colliderHeight = MIN_SOLID_HEIGHT
+	if collider and collider:IsA("BasePart") then
+		-- measured from the real trunk (an upright cylinder: length along X)
+		centre = collider.Position
+		width = collider.Size.Y
+		colliderHeight = collider.Size.X
+	elseif trunk and trunk:IsA("BasePart") then
 		local tcf, tsize = trunk.CFrame, trunk.Size
 		centre = tcf.Position
 		width = math.min(tsize.X, tsize.Z) * 0.3
@@ -346,22 +397,27 @@ local function measure(model: Model): (Vector3, number, number)
 	)
 	local footY = if hit then hit.Position.Y else bottom
 	local height = cframe.Position.Y + size.Y / 2 - footY
-	return Vector3.new(centre.X, footY, centre.Z), math.max(height, 1), math.clamp(width, 0.9, 5)
+	return Vector3.new(centre.X, footY, centre.Z),
+		math.max(height, 1),
+		math.clamp(width, 0.9, 5),
+		colliderHeight
 end
 
 local function register(instance: Instance)
 	if not instance:IsA("Model") or trees[instance] or not isTree(instance) then
 		return
 	end
-	local foot, height, width = measure(instance)
+	local foot, height, width, colliderHeight = measure(instance)
 	local tree: Tree = {
 		model = instance,
 		foot = foot,
 		height = height,
 		trunkWidth = width,
+		colliderHeight = colliderHeight,
 		stage = MATURE,
 		scale = 1,
 		standIn = nil,
+		solid = nil,
 		stump = nil,
 		token = 0,
 		saved = {},

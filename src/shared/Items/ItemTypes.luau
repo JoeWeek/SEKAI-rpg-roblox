@@ -47,6 +47,9 @@ export type ItemRow = {
 	requires: Requirement?,
 	tool: ToolKind?,
 	toolPower: number?, -- better tools gather faster (default 1)
+	-- Tools: the gear tier (Config.TOOL_TIERS; default 0, the NPCs' starter
+	-- tools). Tougher resources need a higher tier.
+	tier: number?,
 	icon: IconShapes.Look?, -- part-built look (see IconShapes)
 }
 
@@ -65,6 +68,7 @@ export type ItemDef = {
 	requires: Requirement?,
 	tool: ToolKind?,
 	toolPower: number,
+	tier: number,
 	icon: IconShapes.Look?,
 	weapon: string?, -- Weapons catalog id, for weapons
 	class: Types.ClassName?, -- only this class can equip it

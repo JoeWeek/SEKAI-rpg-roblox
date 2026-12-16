@@ -109,6 +109,7 @@ local function add(row: ItemTypes.ItemRow, source: string)
 		requires = row.requires,
 		tool = row.tool,
 		toolPower = row.toolPower or 1,
+		tier = row.tier or 0,
 		icon = row.icon,
 		weapon = weaponId,
 		class = class,

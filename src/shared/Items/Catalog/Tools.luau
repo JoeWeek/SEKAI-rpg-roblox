@@ -1,12 +1,15 @@
 --!strict
--- Gathering and crafting tools. The skill NPCs hand out the starter ones.
--- Tools don't go in an equipment slot: carrying one in your bag is enough,
--- and gathering finds it with InventoryService.findTool. They never stack.
+-- Gathering and crafting tools. The skill NPCs hand out the starter ones
+-- (tier 0); the copper ones (tier I) are made at the furnace. A tool of
+-- tier N breaks resources up to tier N + 1 (Config.TOOL_TIERS, and each
+-- node's `tier` in Config.GATHERING.NODES). Tools don't go in an equipment
+-- slot: hold one from the hotbar. They never stack.
 
 local IconShapes = require(script.Parent.Parent.IconShapes)
 local ItemTypes = require(script.Parent.Parent.ItemTypes)
 
 local IRON = Color3.fromRGB(150, 155, 165)
+local COPPER = Color3.fromRGB(184, 108, 64)
 
 local rows: { ItemTypes.ItemRow } = {
 	{
@@ -15,8 +18,9 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Tool",
 		rarity = "Common",
 		tool = "Pickaxe",
+		tier = 0,
 		sellable = false,
-		note = "A gift from the miner. Mines copper and iron.",
+		note = "A gift from the miner. Mines coal and copper. Iron needs a copper pickaxe.",
 		icon = IconShapes.pickaxe(IRON),
 	},
 	{
@@ -25,8 +29,9 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Tool",
 		rarity = "Common",
 		tool = "Sickle",
+		tier = 0,
 		sellable = false,
-		note = "A gift from the farmer. Harvests wheat and corn.",
+		note = "A gift from the farmer. Harvests corn, berries and apples. Wheat needs a copper sickle.",
 		icon = IconShapes.sickle(IRON),
 	},
 	{
@@ -35,6 +40,7 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Tool",
 		rarity = "Common",
 		tool = "Hammer",
+		tier = 0,
 		sellable = false,
 		note = "A gift from the smith, for smelting and refining.",
 		icon = IconShapes.hammer(Color3.fromRGB(95, 98, 108)),
@@ -45,8 +51,9 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Tool",
 		rarity = "Common",
 		tool = "Axe",
+		tier = 0,
 		sellable = false,
-		note = "Chops full-grown forest trees into logs.",
+		note = "A gift from the lumberjack. Too soft for the trees here: they need a copper axe.",
 		icon = IconShapes.axe(IRON),
 	},
 	{
@@ -55,9 +62,41 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Tool",
 		rarity = "Common",
 		tool = "Rod",
+		tier = 0,
 		sellable = false,
 		note = "A simple rod for the lake. Click to cast, click again when a fish bites.",
 		icon = IconShapes.rod(),
+	},
+	-- Copper tools (tier I): made at the furnace from copper bars.
+	{
+		id = "CopperPickaxe",
+		name = "Copper Pickaxe",
+		kind = "Tool",
+		rarity = "Uncommon",
+		tool = "Pickaxe",
+		tier = 1,
+		note = "Tier I. Mines coal, copper and iron.",
+		icon = IconShapes.pickaxe(COPPER),
+	},
+	{
+		id = "CopperAxe",
+		name = "Copper Axe",
+		kind = "Tool",
+		rarity = "Uncommon",
+		tool = "Axe",
+		tier = 1,
+		note = "Tier I. Chops any full-grown tree into logs.",
+		icon = IconShapes.axe(COPPER),
+	},
+	{
+		id = "CopperSickle",
+		name = "Copper Sickle",
+		kind = "Tool",
+		rarity = "Uncommon",
+		tool = "Sickle",
+		tier = 1,
+		note = "Tier I. Harvests wheat as well as corn, berries and apples.",
+		icon = IconShapes.sickle(COPPER),
 	},
 }
 

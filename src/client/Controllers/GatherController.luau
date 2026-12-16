@@ -5,7 +5,10 @@
 --     (Player attribute "HeldItem") swings it instead of the sword
 --     (CombatController passes the button here, see press). Hold it to
 --     keep swinging. The swing aims at the nearest node in front of
---     you within reach and tells the server (GatherSwing), which decides.
+--     you within reach and tells the server (GatherSwing), which decides
+--     (and sends a Notice when the tool is wrong or too weak). Trees can
+--     be aimed at while they grow back, and fruit trees with an axe, so
+--     the server can say why they can't be chopped.
 --   * Hits: the node wobbles and chips fly off. Breaks: the node vanishes and
 --     what it gave flies to the player who broke it, "+2 Copper Ore" pops up
 --     over them. Everyone on the server sees it all.
@@ -51,7 +54,12 @@ type Node = {
 	sizes: { [BasePart]: Vector3 },
 	homes: { [BasePart]: CFrame },
 	base: Vector3?, -- crops: the ground point they grow up from
-	boxPart: BasePart?, -- the part that counts for reach (a tree's trunk)
+	boxPart: BasePart?, -- the part that counts for reach (a tree's Collider)
+	-- The reach box, measured once (nodes don't move; a wobble puts them
+	-- back), and the radius of a ball around it for a quick distance check.
+	boxCFrame: CFrame,
+	boxSize: Vector3,
+	radius: number,
 	growToken: number,
 	connections: { RBXScriptConnection },
 }
@@ -100,6 +108,13 @@ local function heldTool(): string?
 	end
 	local def = ItemDefs.get(id)
 	return if def then def.tool else nil
+end
+
+-- The tier of the tool in hand (0 if none).
+local function heldTier(): number
+	local id = player:GetAttribute("HeldItem")
+	local def = if typeof(id) == "string" then ItemDefs.get(id) else nil
+	return if def then def.tier else 0
 end
 
 local function aliveRoot(): (Model?, BasePart?)
@@ -219,6 +234,13 @@ local function register(instance: Instance)
 		local cframe, size = instance:GetBoundingBox()
 		base = cframe.Position - Vector3.new(0, size.Y / 2, 0)
 	end
+	local reachPart = if boxPart and boxPart:IsA("BasePart") then boxPart else nil
+	local boxCFrame, boxSize
+	if reachPart then
+		boxCFrame, boxSize = reachPart.CFrame, reachPart.Size
+	else
+		boxCFrame, boxSize = instance:GetBoundingBox()
+	end
 	local node: Node = {
 		model = instance,
 		kind = kind,
@@ -227,7 +249,10 @@ local function register(instance: Instance)
 		sizes = sizes,
 		homes = homes,
 		base = base,
-		boxPart = if boxPart and boxPart:IsA("BasePart") then boxPart else nil,
+		boxPart = reachPart,
+		boxCFrame = boxCFrame,
+		boxSize = boxSize,
+		radius = boxSize.Magnitude / 2,
 		growToken = 0,
 		connections = {},
 	}
@@ -265,14 +290,10 @@ local function chipColor(node: Node): Color3
 	return if first then first.Color else Theme.SILVER
 end
 
--- The box that counts for reach and aim: the trunk of a tree, else the
--- whole model.
+-- The box that counts for reach and aim: a tree's Collider, else the whole
+-- model (measured when it registered).
 local function nodeBox(node: Node): (CFrame, Vector3)
-	local boxPart = node.boxPart
-	if boxPart and boxPart.Parent then
-		return boxPart.CFrame, boxPart.Size
-	end
-	return node.model:GetBoundingBox()
+	return node.boxCFrame, node.boxSize
 end
 
 -- A quick wobble: the whole node shakes and settles back. Trees shudder
@@ -336,9 +357,15 @@ end
 
 local function nodeCentre(node: Node): Vector3
 	if node.boxPart then
-		-- a trunk: chest height off its foot
+		-- a trunk: chest height off its foot (the Collider is a cylinder on
+		-- its side, turned upright, so measure its height in the world)
 		local cframe, size = nodeBox(node)
-		return cframe.Position + Vector3.new(0, -size.Y / 2 + 3.5, 0)
+		local halfHeight = (
+			math.abs(cframe.RightVector.Y) * size.X
+			+ math.abs(cframe.UpVector.Y) * size.Y
+			+ math.abs(cframe.LookVector.Y) * size.Z
+		) / 2
+		return cframe.Position + Vector3.new(0, -halfHeight + 3.5, 0)
 	end
 	local cframe, size = node.model:GetBoundingBox()
 	return cframe.Position + Vector3.new(0, -size.Y * 0.15, 0)
@@ -492,23 +519,42 @@ local function playSwing(character: Model)
 	end
 end
 
--- The nearest standing node within reach in front of the character.
-local function findTarget(root: BasePart): Node?
+-- Can `node` be swung at now with `tool`? Standing nodes can. Trees growing
+-- back, and fruit trees (with an axe, or picked bare) can too: the server
+-- answers with why nothing happens.
+local function aimable(model: Model, node: Node, tool: string): boolean
+	local kind = node.kind
+	if kind.chopNote and tool == "Axe" then
+		return true
+	end
+	if kind.tool == HAND then
+		return false
+	end
+	if model:GetAttribute("Depleted") == true then
+		return kind.stages ~= nil or kind.chopNote ~= nil
+	end
+	return true
+end
+
+-- The nearest node within reach in front of the character that `tool` can
+-- be swung at.
+local function findTarget(root: BasePart, tool: string): Node?
 	local position = root.Position
 	local look = root.CFrame.LookVector
 	local flatLook = Vector3.new(look.X, 0, look.Z).Unit
 	local cosLimit = math.cos(math.rad(AIM_ANGLE))
 	local best: Node? = nil
 	local bestDistance = math.huge
+	local reach = Config.GATHERING.REACH
 	for model, node in nodes do
-		if
-			model:GetAttribute("Depleted") == true
-			or model.Parent == nil
-			or node.kind.tool == HAND
-		then
+		local cframe, size = nodeBox(node)
+		-- Quick check first: there are thousands of crops.
+		if (cframe.Position - position).Magnitude - node.radius > reach then
 			continue
 		end
-		local cframe, size = nodeBox(node)
+		if model.Parent == nil or not aimable(model, node, tool) then
+			continue
+		end
 		local localPoint = cframe:PointToObjectSpace(position)
 		local half = size / 2
 		local nearest = Vector3.new(
@@ -517,7 +563,7 @@ local function findTarget(root: BasePart): Node?
 			math.clamp(localPoint.Z, -half.Z, half.Z)
 		)
 		local distance = (localPoint - nearest).Magnitude
-		if distance > Config.GATHERING.REACH then
+		if distance > reach then
 			continue
 		end
 		local toward = cframe.Position - position
@@ -546,7 +592,7 @@ local function swing()
 	end
 	nextSwingAt = now + Config.GATHERING.SWING_COOLDOWN
 
-	local target = findTarget(root)
+	local target = findTarget(root, tool)
 	if target then
 		-- Turn to face what we're swinging at.
 		local centre = nodeBox(target).Position
@@ -564,6 +610,7 @@ local function swing()
 		if
 			target
 			and target.kind.tool == tool
+			and target.kind.tier <= heldTier() + Config.GATHERING.TIER_REACH
 			and model
 			and model:GetAttribute("Depleted") ~= true
 		then

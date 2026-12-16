@@ -1,11 +1,17 @@
 --!strict
--- GatheringService: ore rocks, crops, berry bushes, apple trees, forest
--- trees and hand-picked forage that the whole server shares.
+-- GatheringService: ore rocks, crops (the patches and every plant in the
+-- farm's fields), berry bushes, apple trees, every oak on the map and
+-- hand-picked forage, shared by the whole server.
 --
 -- Hold a tool from your hotbar (InventoryService) and left-click: the
 -- client sends GatherSwing with the node it aimed at, and the server checks
--- everything (the tool you really hold, the reach, the skill level, the
--- swing rate). Each node takes Config.GATHERING.NODES[type].hits swings.
+-- everything (the tool you really hold and its tier, the reach, the swing
+-- rate). Each node takes Config.GATHERING.NODES[type].hits swings.
+--
+-- Tool tiers instead of level locks: a tool of tier N (its `tier` in the
+-- item catalog) breaks nodes of tier N + Config.GATHERING.TIER_REACH and
+-- below. Too weak a tool, the wrong tool, a tree still growing back, or an
+-- axe on a fruit tree: the swing tells you why it didn't work (a Notice).
 -- The swing that breaks it puts the items straight into that player's bag
 -- (they fly to you on screen), pays skill XP, and the node vanishes for
 -- everyone until it grows back `regrow` seconds later.
@@ -45,6 +51,13 @@ local PICK_HOLD = 0.4
 -- Trees: the Stage of a full-grown tree, and the share of trees that start
 -- the server somewhere in their growth (so the forest looks lived in).
 local MATURE = "Mature"
+-- Why a felled tree can't be chopped yet, by its growth stage.
+local GROWING_NOTES: { [string]: string } = {
+	Stump = "That tree was just cut down. A sapling will sprout from the stump soon.",
+	Sapling = "That sapling is too young to chop. Let it grow into a full tree.",
+	Young = "That young tree is still growing. It can be chopped once it's full grown.",
+}
+local STILL_GROWING = "That tree is still growing back."
 local STAGE_START_SHARE = 0.25
 
 type NodeType = Config.GatherNodeType
@@ -185,11 +198,6 @@ local function pick(player: Player, state: NodeState)
 	if root == nil or distanceTo(state, root.Position) > Config.INTERACT.DISTANCE + REACH_SLACK then
 		return
 	end
-	local kind = state.kind
-	if SkillsService.getLevel(player, kind.skill) < kind.level then
-		notice(player, `{kind.label} needs {kind.skill} level {kind.level}.`)
-		return
-	end
 	harvest(player, state)
 end
 
@@ -235,7 +243,8 @@ local function addPickPrompt(state: NodeState)
 end
 
 local function register(instance: Instance)
-	if not instance:IsA("Model") or nodes[instance] then
+	-- Copies kept in ServerStorage (backups) aren't nodes.
+	if not instance:IsA("Model") or nodes[instance] or not instance:IsDescendantOf(workspace) then
 		return
 	end
 	local typeName = instance:GetAttribute("NodeType")
@@ -290,6 +299,7 @@ local function onSwing(player: Player, target: unknown)
 	end
 	local held = InventoryService.getHeld(player)
 	local tool = if held then held.tool else nil
+	local toolTier = if held then held.tier else 0
 	if tool == nil then
 		return
 	end
@@ -306,19 +316,49 @@ local function onSwing(player: Player, target: unknown)
 		return
 	end
 	local state = nodes[target]
-	if state == nil or state.depleted or state.kind.tool == HAND then
+	if state == nil then
 		return
 	end
 	if distanceTo(state, root.Position) > Config.GATHERING.REACH + REACH_SLACK then
 		return
 	end
 	local kind = state.kind
+	-- Fruit trees: an axe gets told why they can't be chopped down.
+	if kind.chopNote and tool == "Axe" then
+		notice(player, kind.chopNote)
+		return
+	end
+	if kind.tool == HAND then
+		return
+	end
+	if state.depleted then
+		-- Trees stay in the way while they grow back, so say why (crops and
+		-- ore vanish, nothing to swing at).
+		if kind.stages then
+			local stage = target:GetAttribute("Stage")
+			notice(
+				player,
+				if typeof(stage) == "string"
+					then GROWING_NOTES[stage] or STILL_GROWING
+					else STILL_GROWING
+			)
+		elseif kind.chopNote then
+			notice(player, `Nothing left on this {kind.label:lower()}. It grows back soon.`)
+		end
+		return
+	end
 	if tool ~= kind.tool then
 		notice(player, `That needs {if kind.tool == "Axe" then "an" else "a"} {kind.tool:lower()}.`)
 		return
 	end
-	if SkillsService.getLevel(player, kind.skill) < kind.level then
-		notice(player, `{kind.label} needs {kind.skill} level {kind.level}.`)
+	local reach = Config.GATHERING.TIER_REACH
+	if kind.tier > toolTier + reach then
+		local needed = kind.tier - reach
+		local metal = Config.TOOL_TIERS[needed]
+		local what = if metal
+			then `{metal:lower()} {kind.tool:lower()}`
+			else `tier {needed} {kind.tool:lower()}`
+		notice(player, `{kind.label} needs a {what} or better.`)
 		return
 	end
 
