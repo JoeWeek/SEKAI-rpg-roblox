@@ -49,6 +49,19 @@ function AnimEvents.onEvent(
 	}
 end
 
+-- When `event` happens in a loaded track, if it's saved as a keyframe name
+-- (exact case), or nil. Roblox can't look up a marker's time on a track:
+-- for those, use onEvent or timeIn.
+function AnimEvents.timeOnTrack(track: AnimationTrack, event: string): number?
+	if track.Length <= 0 then
+		return nil
+	end
+	local ok, time = pcall(function()
+		return track:GetTimeOfKeyframe(event)
+	end)
+	return if ok and typeof(time) == "number" then time else nil
+end
+
 -- When `event` happens in a KeyframeSequence (the earliest time), or nil.
 function AnimEvents.timeIn(sequence: KeyframeSequence, event: string): number?
 	local best: number? = nil

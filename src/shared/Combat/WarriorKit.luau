@@ -15,11 +15,12 @@
 -- (see Server/Systems/CombatService/MoveTimings), and the hitTimes here are
 -- only used until then. `duration` is the animation's length.
 
+local GroundSlam = require(script.Parent.GroundSlam)
 local SwordThrow = require(script.Parent.SwordThrow)
 
 export type ActionName = "Light" | "Throw" | "Skill" | "Ultimate" | "Dodge"
 export type MoveId = "Light1" | "Light2" | "Light3" | "Throw" | "Skill" | "Ultimate" | "Dodge"
-export type Shape = "Box" | "Sphere"
+export type Shape = "Box" | "Sphere" | "Circle"
 
 export type Move = {
 	id: MoveId,
@@ -31,6 +32,8 @@ export type Move = {
 	cooldown: number,
 	-- Box: a box in front of you, `range` long and `width` wide.
 	-- Sphere: a ball of radius `range`, centred `forwardOffset` studs ahead.
+	-- Circle: everything within `range` studs across the ground (at any
+	-- height up to CombatMath.CIRCLE_REACH), centred `forwardOffset` ahead.
 	shape: Shape,
 	range: number,
 	width: number,
@@ -130,20 +133,26 @@ local MOVES: { [MoveId]: Move } = {
 		animation = SwordThrow.ANIMATION_ID,
 		multiplierByLevel = THROW_DAMAGE_BY_LEVEL,
 	}),
+	-- Jump up and slam straight down: hits everything within 16 studs of
+	-- where you land, the moment you hit the ground. The animation carries
+	-- you about 9.4 studs forward (see GroundSlam); you can't walk, jump or
+	-- dodge until it ends.
 	Skill = move({
 		id = "Skill",
 		action = "Skill",
 		displayName = "Ground Slam",
 		multiplier = 3.5,
-		hitTimes = { 0.5 },
-		duration = 0.85,
+		hitTimes = { GroundSlam.IMPACT_TIME },
+		duration = GroundSlam.LENGTH,
 		cooldown = 8,
-		shape = "Sphere",
-		range = 11,
+		shape = "Circle",
+		range = GroundSlam.RADIUS,
 		width = 0,
-		forwardOffset = 3,
+		forwardOffset = 0,
 		knockback = 50,
 		ultCharge = 12,
+		animation = GroundSlam.ANIMATION_ID,
+		hitEvent = GroundSlam.LAND_EVENT,
 	}),
 	Ultimate = move({
 		id = "Ultimate",
