@@ -16,6 +16,8 @@
 --                            held item. The old model goes to
 --                            ServerStorage.NPCBackup.Generated.
 --   L.replaceAll()
+--   L.classicHead(model) -> swaps a built NPC's head for the classic one
+--                            (already done by build)
 --
 -- Change a look in LOOKS below, then run L.replace(name) again.
 
@@ -531,6 +533,57 @@ local function paint(model: Model, names: { string }, color: Color3)
 	end
 end
 
+-- Swaps the model's head for the classic Roblox head (a Part with a Head
+-- SpecialMesh). The avatar's default head is a dynamic-head mesh whose UV
+-- layout isn't the classic one, so a classic face decal on it comes out
+-- stretched and wrapped round the sides. Classic faces are drawn for this
+-- head. Attachments, joints and the face move across; the WrapTarget and
+-- FaceControls (dynamic-head only) are dropped. Returns the new head.
+function L.classicHead(model: Model): BasePart
+	local old = model:FindFirstChild("Head") :: BasePart
+	if old:IsA("Part") and old:FindFirstChildOfClass("SpecialMesh") then
+		return old
+	end
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Size = Vector3.new(2, 1, 1)
+	head.CFrame = old.CFrame
+	head.Color = old.Color
+	head.Material = old.Material
+	head.TopSurface = Enum.SurfaceType.Smooth
+	head.BottomSurface = Enum.SurfaceType.Smooth
+	head.CanCollide = old.CanCollide
+	head.CanQuery = old.CanQuery
+	head.CanTouch = old.CanTouch
+	head.Massless = old.Massless
+	head.Anchored = old.Anchored
+	head.CastShadow = old.CastShadow
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
+	mesh.Parent = head
+	for _, child in old:GetChildren() do
+		if child:IsA("BaseWrap") or child:IsA("FaceControls") then
+			child:Destroy()
+		else
+			child.Parent = head
+		end
+	end
+	head.Parent = model
+	for _, d in model:GetDescendants() do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") or d:IsA("NoCollisionConstraint") then
+			if d.Part0 == old then
+				d.Part0 = head
+			end
+			if d.Part1 == old then
+				d.Part1 = head
+			end
+		end
+	end
+	old:Destroy()
+	return head
+end
+
 function L.build(name: string): Model
 	local look = LOOKS[name]
 	assert(look, `no look for {name}`)
@@ -556,14 +609,9 @@ function L.build(name: string): Model
 	model.Name = name
 	model:SetAttribute("NpcLook", true) -- built here (see replace)
 
-	-- The default head is a dynamic head with its face modelled in; take
-	-- its face texture off and put the classic face decal on instead.
-	local head = model:FindFirstChild("Head") :: MeshPart
-	head.TextureID = ""
-	local controls = head:FindFirstChildOfClass("FaceControls")
-	if controls then
-		controls:Destroy()
-	end
+	-- The default head is a dynamic head with its face modelled in: swap it
+	-- for the classic head and put the classic face decal on that.
+	local head = L.classicHead(model)
 	local faceAsset = InsertService:LoadAsset(look.face)
 	local decal = faceAsset:FindFirstChildWhichIsA("Decal", true)
 	if decal then
