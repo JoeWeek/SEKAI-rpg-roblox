@@ -1,8 +1,8 @@
 --!strict
 -- StatsService: works out each player's stats (Damage, Health, Defense,
--- Speed, Intelligence) and applies them:
+-- Speed, Intelligence, Crit Chance, Crit Damage) and applies them:
 --   Health -> Humanoid.MaxHealth, Speed -> Humanoid.WalkSpeed.
--- Damage and Defense are read by combat through getStats().
+-- Damage, Defense and the crit stats are read by combat through getStats().
 --
 -- Every stat = flat value * stat% / 100, with all % bonuses added into
 -- stat% (see Shared/Progression/StatMath). Flat values come from the class,

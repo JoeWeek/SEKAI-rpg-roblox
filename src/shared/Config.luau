@@ -8,14 +8,18 @@ type SkillName = Types.SkillName
 type StatName = Types.StatName
 type ClassName = Types.ClassName
 
-local SKILL_STATS: { [SkillName]: StatName } = {
-	Combat = "Damage",
-	Farming = "Health",
-	Mining = "Defense",
-	Foraging = "Speed",
-	Artisanry = "Intelligence", -- provisional
-	Fishing = "Luck",
+-- The stats each skill's levels raise (Fishing raises two).
+local SKILL_STATS: { [SkillName]: { StatName } } = {
+	Combat = { "Damage" },
+	Farming = { "Health" },
+	Mining = { "Defense" },
+	Foraging = { "Speed" },
+	Artisanry = { "Intelligence" }, -- provisional
+	Fishing = { "CritDamage", "CritChance" },
 }
+for _, stats in SKILL_STATS do
+	table.freeze(stats)
+end
 table.freeze(SKILL_STATS)
 
 -- Skill list in display order.
@@ -23,8 +27,27 @@ local SKILLS: { SkillName } = { "Combat", "Farming", "Mining", "Foraging", "Arti
 table.freeze(SKILLS)
 
 -- Stat list in display order.
-local STATS: { StatName } = { "Damage", "Health", "Defense", "Speed", "Intelligence", "Luck" }
+local STATS: { StatName } =
+	{ "Damage", "Health", "Defense", "Speed", "Intelligence", "CritChance", "CritDamage" }
 table.freeze(STATS)
+
+-- Stat names as players read them (a stat not listed shows its id).
+local STAT_LABELS: { [StatName]: string } = {
+	CritChance = "Crit Chance",
+	CritDamage = "Crit Damage",
+}
+table.freeze(STAT_LABELS)
+
+-- Stats that are percentages already: skill levels and gear add their
+-- points straight on (5% Crit Chance + 2% = 7%) instead of scaling the flat
+-- value like every other stat does.
+--   CritChance  % chance that a hit is a critical hit (at most 100)
+--   CritDamage  % extra damage a critical hit deals (50 = 1.5x)
+local POINT_STATS: { [StatName]: boolean } = {
+	CritChance = true,
+	CritDamage = true,
+}
+table.freeze(POINT_STATS)
 
 -- Classes a new character can pick.
 local CLASSES: { ClassName } = { "Warrior" }
@@ -33,24 +56,34 @@ table.freeze(CLASSES)
 -- Flat stats each class starts with. Every stat is worked out as
 --   flat value * stat% / 100
 -- where stat% starts at 100 and every % bonus (skills, gear, buffs) is
--- added to it. Damage's flat value comes from the weapon held (this one is
--- only used with no weapon); Health also gets CHAR_HP_PER_LEVEL per
--- character level. Speed is the walk speed (Roblox's default is 16; SEKAI
--- walks 1.5x faster).
+-- added to it (POINT_STATS add their bonus on instead). Damage's flat value
+-- comes from the weapon held (this one is only used with no weapon);
+-- Health also gets CHAR_HP_PER_LEVEL per character level. Speed is the walk
+-- speed (Roblox's default is 16; SEKAI walks 1.5x faster).
 local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
-	Warrior = { Damage = 10, Health = 100, Defense = 0, Speed = 24, Intelligence = 0, Luck = 10 },
+	Warrior = {
+		Damage = 10,
+		Health = 100,
+		Defense = 0,
+		Speed = 24,
+		Intelligence = 0,
+		CritChance = 5,
+		CritDamage = 50,
+	},
 }
 table.freeze(CLASS_BASE_STATS)
 
 -- % added to a stat for each level of its linked skill (level 0 = no bonus,
--- level 1 = +2.5%, level 100 = +250%).
+-- level 1 = +2.5%, level 100 = +250%). Crit Chance gets much less: it's
+-- the strongest stat.
 local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
 	Damage = 2.5, -- from Combat
 	Health = 2.5, -- from Farming
 	Defense = 2.5, -- from Mining; each Defense point cuts damage taken (see CombatMath)
 	Speed = 2.5, -- from Foraging; WalkSpeed, so Foraging 100 = 24 * 3.5 = 84
 	Intelligence = 2.5, -- from Artisanry (provisional, no effect yet)
-	Luck = 2.5, -- from Fishing; raises the odds of rare fish (Config.FISHING)
+	CritDamage = 2.5, -- from Fishing; Fishing 100 = 50 + 250 = 300% extra on a crit
+	CritChance = 0.2, -- from Fishing; Fishing 100 = 5 + 20 = 25% of hits crit
 }
 table.freeze(STAT_PERCENT_PER_SKILL_LEVEL)
 
@@ -150,8 +183,6 @@ local ITEMS = {
 	DROP_PRIVATE_TIME = 60,
 	DROP_LIFETIME = 180,
 	DROP_PICKUP_DISTANCE = 10, -- studs
-	-- The key that picks a dropped item up (E and F are Warrior skills).
-	PICKUP_KEY = Enum.KeyCode.G,
 }
 table.freeze(ITEMS)
 
@@ -397,7 +428,8 @@ table.freeze(GATHERING)
 -- Smelting at the furnace by the mine (the Smelter's FurnaceMouth). Hold
 -- the interact key there to open the Furnace window, then pick a bar and
 -- how many. Each bar takes `seconds`, uses up its `inputs` (ore and coal)
--- when it's done and gives Artisanry XP. Needs the Smith's lesson.
+-- when it's done and gives Artisanry XP. Needs the Smith's lesson. Every
+-- bar takes 1 coal.
 export type SmeltRecipe = {
 	bar: string,
 	inputs: { { item: string, count: number } },
@@ -414,7 +446,7 @@ local SMELTING: { SmeltRecipe } = {
 	},
 	{
 		bar = "IronBar",
-		inputs = { { item = "IronOre", count = 2 }, { item = "Coal", count = 2 } },
+		inputs = { { item = "IronOre", count = 2 }, { item = "Coal", count = 1 } },
 		xp = 25,
 		seconds = 3,
 	},
@@ -444,11 +476,10 @@ table.freeze(FURNACE)
 -- The catch meter fills while the fish is inside the bar and drains while
 -- it's out. Full = caught, empty = it got away.
 --
--- Fish (the item ids are in Items/Catalog/Fish):
---   weight   its share of the bites at Luck 10 (Fishing level 0)
---   luck     how much Luck helps it: its weight is multiplied by
---            (Luck / 10) ^ luck, so a higher Fishing level makes the
---            rarer fish (luck > 0) bite more often
+-- The lake's fish (the item ids are in Items/Catalog/Fish). Each region's
+-- water will get its own list; in this one the Ghostfin Eel is the rarest
+-- and most valuable catch.
+--   weight   its share of the bites, in % (they add up to 100)
 --   xp       Fishing XP for landing it
 --   speed    how fast it can swim up and down the meter (meters per second;
 --            the meter is 1 tall)
@@ -458,7 +489,6 @@ table.freeze(FURNACE)
 export type FishType = {
 	item: string,
 	weight: number,
-	luck: number,
 	xp: number,
 	speed: number,
 	dart: number,
@@ -466,19 +496,11 @@ export type FishType = {
 }
 
 local FISH: { FishType } = {
-	{ item = "Perch", weight = 40, luck = 0, xp = 10, speed = 0.45, dart = 0.35, pull = 1.15 },
-	{ item = "BrookTrout", weight = 27, luck = 0, xp = 14, speed = 0.7, dart = 0.6, pull = 1 },
-	{ item = "SilverPike", weight = 18, luck = 0.5, xp = 22, speed = 1.0, dart = 1.1, pull = 0.95 },
-	{ item = "MossbackCarp", weight = 11, luck = 1, xp = 34, speed = 0.6, dart = 0.5, pull = 0.6 },
-	{
-		item = "GhostfinEel",
-		weight = 4,
-		luck = 1.5,
-		xp = 60,
-		speed = 1.35,
-		dart = 1.8,
-		pull = 0.85,
-	},
+	{ item = "Perch", weight = 50, xp = 10, speed = 0.45, dart = 0.35, pull = 1.15 },
+	{ item = "BrookTrout", weight = 25, xp = 14, speed = 0.7, dart = 0.6, pull = 1 },
+	{ item = "SilverPike", weight = 15, xp = 22, speed = 1.0, dart = 1.1, pull = 0.95 },
+	{ item = "MossbackCarp", weight = 7, xp = 34, speed = 0.6, dart = 0.5, pull = 0.6 },
+	{ item = "GhostfinEel", weight = 3, xp = 60, speed = 1.35, dart = 1.8, pull = 0.85 },
 }
 for _, fish in FISH do
 	table.freeze(fish)
@@ -508,10 +530,14 @@ local FISHING = {
 }
 table.freeze(FISHING)
 
--- NPCs and other things you walk up to: the key that talks or uses them
--- (E is the Warrior's Slam and F the Throw). D-pad right on a gamepad.
+-- NPCs and other things you walk up to (and dropped items): the key that
+-- talks, uses or picks up (E is the Warrior's Slam and F the Throw). D-pad
+-- right on a gamepad. G is only the default: players can change it in
+-- Menu -> Controls, so every such prompt carries TAG and the client swaps
+-- in the player's own key (PromptController).
 local INTERACT = {
 	KEY = Enum.KeyCode.G,
+	TAG = "InteractPrompt",
 	GAMEPAD_KEY = Enum.KeyCode.DPadRight,
 	DISTANCE = 10, -- studs
 }
@@ -533,6 +559,8 @@ local Config = {
 	-- Which stat each skill boosts.
 	SKILL_STATS = SKILL_STATS,
 	STATS = STATS,
+	STAT_LABELS = STAT_LABELS,
+	POINT_STATS = POINT_STATS,
 	CLASSES = CLASSES,
 
 	-- Skills and stats

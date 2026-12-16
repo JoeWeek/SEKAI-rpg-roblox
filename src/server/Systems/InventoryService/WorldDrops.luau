@@ -1,7 +1,7 @@
 --!strict
 -- Dropped items: they land on the ground in front of the player as their
 -- 3D model, with a soft glow in their rarity colour and a "Pick up" prompt
--- (key G, Config.ITEMS.PICKUP_KEY).
+-- (the interact key, G unless the player changed it; Config.INTERACT).
 --
 -- For the first Config.ITEMS.DROP_PRIVATE_TIME seconds only the player who
 -- dropped it can pick it up (other players don't even see it; see
@@ -203,7 +203,8 @@ function WorldDrops.spawn(owner: Player, stack: Stack, character: Model): boolea
 	prompt.Name = "PickUp"
 	prompt.ActionText = "Pick up"
 	prompt.ObjectText = label(def, stack)
-	prompt.KeyboardKeyCode = Config.ITEMS.PICKUP_KEY
+	prompt.KeyboardKeyCode = Config.INTERACT.KEY
+	prompt:AddTag(Config.INTERACT.TAG)
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = Config.ITEMS.DROP_PICKUP_DISTANCE

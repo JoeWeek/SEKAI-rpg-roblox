@@ -1,6 +1,7 @@
 --!strict
--- CameraController: camera lock on Left Alt, and an upward chevron (^) in
--- place of its crosshair cursor.
+-- CameraController: camera lock on Left Alt (or the key the player picked
+-- in Menu -> Controls), and an upward chevron (^) in place of its crosshair
+-- cursor.
 --
 -- Camera lock is Roblox's own Shift Lock (the camera sits over your
 -- shoulder and your character turns with it). Left Shift is sprint now, so
@@ -19,7 +20,9 @@ local RunService = game:GetService("RunService")
 local StarterPlayer = game:GetService("StarterPlayer")
 local UserInputService = game:GetService("UserInputService")
 
-local CAMERA_LOCK_KEY = Enum.KeyCode.LeftAlt
+script.Parent.Parent:WaitForChild("UI"):WaitForChild("Keybinds")
+local Keybinds = require(script.Parent.Parent.UI.Keybinds)
+
 local FIND_TIMEOUT = 15 -- seconds to wait for Roblox's player scripts
 
 -- The crosshairs Roblox's camera scripts put on the mouse.
@@ -80,7 +83,8 @@ local function findPlayerModule(): Instance?
 	return nil
 end
 
--- Moves camera lock from Shift to Left Alt.
+-- Moves camera lock from Shift to Left Alt (the player's CameraLock key),
+-- and follows them when they change it.
 local function rebindCameraLock(playerModule: Instance)
 	local action =
 		waitForPath(playerModule, { "InputContexts", "CameraContext", "MouseLockSwitchAction" })
@@ -88,15 +92,24 @@ local function rebindCameraLock(playerModule: Instance)
 		warn("[SEKAI] camera lock action not found; it stays on Shift")
 		return
 	end
+	local keyBinding: InputBinding? = nil
 	for _, binding in action:GetChildren() do
 		if binding:IsA("InputBinding") then
 			if binding.KeyCode == Enum.KeyCode.LeftShift then
-				binding.KeyCode = CAMERA_LOCK_KEY
+				keyBinding = binding
 			elseif binding.KeyCode == Enum.KeyCode.RightShift then
 				binding.KeyCode = Enum.KeyCode.None
 			end
 		end
 	end
+	local found = keyBinding
+	if found == nil then
+		return
+	end
+	found.KeyCode = Keybinds.get("CameraLock")
+	Keybinds.changed:connect(function()
+		found.KeyCode = Keybinds.get("CameraLock")
+	end)
 end
 
 -- One stroke of the chevron. `extra` thickens it and lengthens the arms to

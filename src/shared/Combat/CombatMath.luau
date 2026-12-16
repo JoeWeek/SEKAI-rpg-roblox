@@ -28,6 +28,17 @@ function CombatMath.hitDamage(
 	return math.max(1, math.floor(amount + 0.5))
 end
 
+-- Whether a hit is critical: `critChance` is the attacker's Crit Chance
+-- stat (%), `roll` a random number in [0, 1) (server picks it).
+function CombatMath.isCrit(critChance: number, roll: number): boolean
+	return roll * 100 < math.clamp(critChance, 0, 100)
+end
+
+-- A critical hit's damage: `critDamage` (the Crit Damage stat) % more.
+function CombatMath.critHit(amount: number, critDamage: number): number
+	return math.max(1, math.floor(amount * (1 + math.max(critDamage, 0) / 100) + 0.5))
+end
+
 -- Damage a player takes from an enemy attack after their Defense.
 function CombatMath.damageTaken(rawDamage: number, defense: number): number
 	return math.max(1, math.floor(rawDamage * CombatMath.defenseMultiplier(defense) + 0.5))

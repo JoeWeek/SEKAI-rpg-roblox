@@ -7,6 +7,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Parent.Widgets)
 
@@ -56,7 +57,13 @@ end
 
 -- The close button: [key] X. Modal, so it frees the mouse from camera lock
 -- while its window is open.
-function WindowParts.closeButton(parent: Instance, key: string, onClose: () -> ()): TextButton
+-- `action` is the key that closes it too (its keycap follows the player's
+-- Controls).
+function WindowParts.closeButton(
+	parent: Instance,
+	action: Keybinds.Action,
+	onClose: () -> ()
+): TextButton
 	local button = Widgets.make("TextButton", {
 		Name = "Close",
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -76,7 +83,8 @@ function WindowParts.closeButton(parent: Instance, key: string, onClose: () -> (
 		Parent = button,
 	})
 	Widgets.list(button, Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center)
-	local cap = Widgets.keycap(button, key)
+	local cap = Widgets.keycap(button, "")
+	Keybinds.label(cap, action)
 	cap.LayoutOrder = 1
 	local x = cross(button, 13, Theme.TEXT)
 	x.LayoutOrder = 2

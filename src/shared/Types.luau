@@ -6,8 +6,16 @@
 -- level is a separate progression (see Shared/Progression/CharLevel).
 export type SkillName = "Combat" | "Farming" | "Mining" | "Foraging" | "Artisanry" | "Fishing"
 
--- Stats that skill levels feed into.
-export type StatName = "Damage" | "Health" | "Defense" | "Speed" | "Intelligence" | "Luck"
+-- Stats that skill levels feed into. CritChance and CritDamage are
+-- percentages already (see Config.POINT_STATS).
+export type StatName =
+	"Damage"
+	| "Health"
+	| "Defense"
+	| "Speed"
+	| "Intelligence"
+	| "CritChance"
+	| "CritDamage"
 
 export type ClassName = "Warrior"
 
@@ -28,7 +36,8 @@ export type Stats = {
 	Defense: number,
 	Speed: number,
 	Intelligence: number,
-	Luck: number,
+	CritChance: number,
+	CritDamage: number,
 }
 
 -- One pile of an item: `n` of item `id` (see Shared/Items/ItemDefs). Gear

@@ -36,6 +36,7 @@ local function addBoard(board: Instance)
 	prompt.ActionText = "Read notices"
 	prompt.ObjectText = "Quest Board"
 	prompt.KeyboardKeyCode = Config.INTERACT.KEY
+	prompt:AddTag(Config.INTERACT.TAG)
 	prompt.GamepadKeyCode = Config.INTERACT.GAMEPAD_KEY
 	prompt.MaxActivationDistance = Config.INTERACT.DISTANCE
 	prompt.HoldDuration = HOLD_TIME

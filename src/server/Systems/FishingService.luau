@@ -8,8 +8,8 @@
 --                      in range, really water). A bite comes after
 --                      Config.FISHING.BITE_WAIT seconds.
 --   ("hook")           within HOOK_WINDOW of the bite: the fish is hooked.
---                      The server has already picked which fish (weighted
---                      by Config.FISHING.FISH and the player's Luck) and
+--                      The server has already picked which fish (by the
+--                      odds in Config.FISHING.FISH) and
 --                      sends its moves and a random seed for the minigame.
 --   ("reel", toggles)  the minigame's button presses. The server replays
 --                      them (Shared/Fishing/Minigame) and only gives the
@@ -40,7 +40,6 @@ local Minigame = require(ReplicatedStorage.Shared.Fishing.Minigame)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local InventoryService = require(script.Parent.InventoryService)
 local SkillsService = require(script.Parent.SkillsService)
-local StatsService = require(script.Parent.StatsService)
 
 type FishType = Config.FishType
 type Phase = "waiting" | "bite" | "reeling"
@@ -117,20 +116,15 @@ local function endSession(player: Player, reason: string)
 	fishingEvent:FireAllClients("ended", player, reason)
 end
 
--- Which fish bites, weighted by each fish's weight and the player's Luck.
-local function pickFish(player: Player): FishType
-	local stats = StatsService.getStats(player)
-	local luck = if stats then math.max(1, stats.Luck) else 10
+-- Which fish bites, by each fish's odds (its weight).
+local function pickFish(): FishType
 	local total = 0
-	local weights = {}
-	for index, fish in Config.FISHING.FISH do
-		local weight = fish.weight * (luck / 10) ^ fish.luck
-		weights[index] = weight
-		total += weight
+	for _, fish in Config.FISHING.FISH do
+		total += fish.weight
 	end
 	local roll = random:NextNumber(0, total)
-	for index, fish in Config.FISHING.FISH do
-		roll -= weights[index]
+	for _, fish in Config.FISHING.FISH do
+		roll -= fish.weight
 		if roll <= 0 then
 			return fish
 		end
@@ -145,7 +139,7 @@ local function bite(player: Player, token: number)
 	end
 	session.phase = "bite"
 	session.biteAt = os.clock()
-	session.fish = pickFish(player)
+	session.fish = pickFish()
 	fishingEvent:FireAllClients("bite", player)
 	task.delay(Config.FISHING.HOOK_WINDOW + HOOK_SLACK + 0.1, function()
 		local now = sessions[player]

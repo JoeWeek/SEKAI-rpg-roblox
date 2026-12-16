@@ -2,7 +2,8 @@
 -- MovementController: sprinting, and the running, sprinting and sword idle
 -- animations.
 --
---   Sprint  hold Left Shift / click the left stick (L3) / "Run" on touch
+--   Sprint  hold Left Shift (or the Sprint key from Menu -> Controls) /
+--           click the left stick (L3) / "Run" on touch
 --
 -- Sprinting multiplies your walk speed (the Speed stat, which Foraging
 -- raises) by Config.SPRINT_SPEED_MULTIPLIER and widens the camera a little.
@@ -42,8 +43,10 @@ script.Parent.Parent.Movement:WaitForChild("Locomotion")
 local Locomotion = require(script.Parent.Parent.Movement.Locomotion)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 uiFolder:WaitForChild("HudEvents")
+uiFolder:WaitForChild("Keybinds")
 uiFolder:WaitForChild("Theme")
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local MOVING = 0.1 -- MoveDirection length that counts as moving
@@ -82,11 +85,12 @@ local function updateExhausted()
 	end
 end
 
-local function bind(action: InputAction, name: string, key: Enum.KeyCode)
+local function bind(action: InputAction, name: string, key: Enum.KeyCode): InputBinding
 	local binding = Instance.new("InputBinding")
 	binding.Name = name
 	binding.KeyCode = key
 	binding.Parent = action
+	return binding
 end
 
 local function buildTouchButton(): TextButton
@@ -145,7 +149,11 @@ local function buildInputs()
 	hold.Name = "SprintHold"
 	hold.Type = Enum.InputActionType.Bool
 	hold.Parent = context
-	bind(hold, "KeyboardBinding", Enum.KeyCode.LeftShift)
+	local holdKey = bind(hold, "KeyboardBinding", Keybinds.get("Sprint"))
+	-- Players can move sprint off Shift (Menu -> Controls).
+	Keybinds.changed:connect(function()
+		holdKey.KeyCode = Keybinds.get("Sprint")
+	end)
 
 	-- Press to switch sprint on (or off).
 	local toggle = Instance.new("InputAction")

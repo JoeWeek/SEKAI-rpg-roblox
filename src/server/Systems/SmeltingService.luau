@@ -271,6 +271,7 @@ local function addFurnace(furnace: BasePart)
 	prompt.ActionText = "Use furnace"
 	prompt.ObjectText = "Furnace"
 	prompt.KeyboardKeyCode = Config.INTERACT.KEY
+	prompt:AddTag(Config.INTERACT.TAG)
 	prompt.GamepadKeyCode = Config.INTERACT.GAMEPAD_KEY
 	prompt.MaxActivationDistance = Config.INTERACT.DISTANCE
 	prompt.HoldDuration = HOLD_TIME

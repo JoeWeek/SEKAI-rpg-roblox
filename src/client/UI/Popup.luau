@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local HudEvents = require(script.Parent.HudEvents)
+local Keybinds = require(script.Parent.Keybinds)
 local Theme = require(script.Parent.Theme)
 local UiSounds = require(script.Parent.UiSounds)
 local Widgets = require(script.Parent.Widgets)
@@ -100,7 +101,7 @@ function Popup.new(name: string, size: Vector2, title: string): Popup
 		end
 	end
 
-	local closeButton = WindowParts.closeButton(root, "G", close)
+	local closeButton = WindowParts.closeButton(root, "Interact", close)
 	closeButton.AnchorPoint = Vector2.new(1, 0.5)
 	closeButton.Position = UDim2.new(1, 0, 0, TITLE_HEIGHT / 2)
 
@@ -146,7 +147,7 @@ function Popup.new(name: string, size: Vector2, title: string): Popup
 				end,
 				false,
 				Enum.ContextActionPriority.High.Value + 1,
-				Config.INTERACT.KEY,
+				Keybinds.get("Interact"),
 				Enum.KeyCode.Backspace,
 				Enum.KeyCode.ButtonB
 			)

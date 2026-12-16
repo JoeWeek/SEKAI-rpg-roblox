@@ -216,6 +216,7 @@ local function addPickPrompt(state: NodeState)
 	prompt.ActionText = "Pick"
 	prompt.ObjectText = state.kind.label
 	prompt.KeyboardKeyCode = Config.INTERACT.KEY
+	prompt:AddTag(Config.INTERACT.TAG)
 	prompt.GamepadKeyCode = Config.INTERACT.GAMEPAD_KEY
 	prompt.MaxActivationDistance = Config.INTERACT.DISTANCE
 	prompt.HoldDuration = PICK_HOLD

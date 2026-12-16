@@ -229,6 +229,7 @@ local function addPrompt(model: Model, npc: NpcDef)
 	prompt.ActionText = "Talk"
 	prompt.ObjectText = npc.name
 	prompt.KeyboardKeyCode = Config.INTERACT.KEY
+	prompt:AddTag(Config.INTERACT.TAG)
 	prompt.GamepadKeyCode = Config.INTERACT.GAMEPAD_KEY
 	prompt.MaxActivationDistance = Config.INTERACT.DISTANCE
 	prompt.HoldDuration = 0
@@ -277,7 +278,7 @@ local function setup(model: Instance)
 	local id = model:GetAttribute("NpcId")
 	if id == nil then
 		-- No NpcId yet: a character waiting for their script (the
-		-- Woodcutter, the Fisher, the Combat Trainer). They just stand idle.
+		-- Combat Trainer, the General Store owner). They just stand idle.
 		playIdle(model)
 		return
 	end

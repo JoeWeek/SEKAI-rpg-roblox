@@ -54,7 +54,8 @@ Theme.STAT_COLORS = {
 	Defense = Theme.SKILL_COLORS.Mining,
 	Speed = Theme.SKILL_COLORS.Foraging,
 	Intelligence = Theme.SKILL_COLORS.Artisanry,
-	Luck = Theme.SKILL_COLORS.Fishing,
+	CritDamage = Theme.SKILL_COLORS.Fishing,
+	CritChance = Color3.fromHex("#8fd4cd"), -- a lighter Fishing teal
 } :: { [string]: Color3 }
 
 Theme.RARITY_COLORS = {
