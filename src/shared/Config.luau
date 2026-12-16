@@ -411,17 +411,32 @@ for _, node in GATHER_NODES do
 end
 table.freeze(GATHER_NODES)
 
+-- Joseph's swing animation for each tool kind (Moon Animator 2, Dec 16).
+-- The tool lands on the animation's HIT_EVENT (a keyframe or marker of
+-- that name, any case), and holding the button swings again once the
+-- animation ends. They move the whole body, so you walk at SWING_SLOW of
+-- your speed while one plays (feet would slide otherwise). A tool kind not listed
+-- swings with the arm swing made in code (Client/Combat/MoveAnimator
+-- "ToolSwing"), landing HIT_DELAY after the click, every SWING_COOLDOWN.
+-- Where each tool sits in the hand for these: Shared/Items/ToolGrips.
+local SWING_ANIMATIONS: { [string]: string } = {
+	Sickle = "rbxassetid://96525865074076", -- harvesting (crops, bushes, fruit)
+	Axe = "rbxassetid://125724730349984", -- cutting trees
+	Pickaxe = "rbxassetid://119427127647589", -- mining
+}
+table.freeze(SWING_ANIMATIONS)
+
 local GATHERING = {
 	NODES = GATHER_NODES,
-	SWING_COOLDOWN = 0.6, -- seconds between tool swings (hold left click to keep swinging)
-	HIT_DELAY = 0.2, -- seconds from the click to the tool landing
+	SWING_COOLDOWN = 0.6, -- seconds between code-made tool swings (hold left click to keep swinging)
+	HIT_DELAY = 0.2, -- seconds from the click to a code-made swing landing
 	-- How close you must be: studs from your character to the node's edge.
 	REACH = 6,
 	-- A node nobody has hit for this many seconds heals back to full hits.
 	HEAL_AFTER = 10,
-	-- Joseph's tool swing animation (Moon Animator 2). Empty = the arm swing
-	-- made in code (Client/Combat/MoveAnimator "ToolSwing").
-	SWING_ANIMATION_ID = "",
+	SWING_ANIMATIONS = SWING_ANIMATIONS,
+	HIT_EVENT = "hit",
+	SWING_SLOW = 0.3,
 }
 table.freeze(GATHERING)
 

@@ -1,12 +1,14 @@
 --!strict
 -- Plays the animated moves (Joseph's Moon Animator 2 animations, used
--- exactly as uploaded) on your own character. Roblox copies animations you
+-- exactly as uploaded) on your own character: the Warrior's moves, and the
+-- four dodges (keys from MoveTracks.dodgeKey). Roblox copies animations you
 -- play on your own character to everyone else, so other players see them
--- without anything extra.
+-- without anything extra. One plays at a time: starting one stops the last.
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Dodge = require(ReplicatedStorage.Shared.Combat.Dodge)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 
 type Move = WarriorKit.Move
@@ -17,13 +19,30 @@ local FADE_OUT = 0.15
 local MoveTracks = {}
 
 local animations: { [string]: Animation } = {}
+-- Dodges outrank the swings, so one cuts a swing off cleanly.
+local priorities: { [string]: Enum.AnimationPriority } = {}
+
+local function add(key: string, animationId: string, priority: Enum.AnimationPriority)
+	local animation = Instance.new("Animation")
+	animation.Name = key
+	animation.AnimationId = animationId
+	animations[key] = animation
+	priorities[key] = priority
+end
+
 for id, move in WarriorKit.MOVES do
 	if move.animation then
-		local animation = Instance.new("Animation")
-		animation.Name = id
-		animation.AnimationId = move.animation
-		animations[id] = animation
+		add(id, move.animation, Enum.AnimationPriority.Action)
 	end
+end
+
+-- The key a dodge animation plays under.
+function MoveTracks.dodgeKey(kind: Dodge.Kind): string
+	return "Dodge" .. kind
+end
+
+for _, kind: Dodge.Kind in Dodge.KINDS do
+	add(MoveTracks.dodgeKey(kind), Dodge.ANIMATIONS[kind], Enum.AnimationPriority.Action2)
 end
 
 type State = {
@@ -47,13 +66,13 @@ local function findAnimator(character: Model): Animator?
 	return if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
 end
 
-local function trackFor(character: Model, moveId: string): AnimationTrack?
-	local animation: Animation? = animations[moveId]
+local function trackFor(character: Model, key: string): AnimationTrack?
+	local animation: Animation? = animations[key]
 	if animation == nil then
 		return nil
 	end
 	local state = stateFor(character)
-	local cached: AnimationTrack? = state.tracks[moveId]
+	local cached: AnimationTrack? = state.tracks[key]
 	if cached then
 		return cached
 	end
@@ -62,9 +81,9 @@ local function trackFor(character: Model, moveId: string): AnimationTrack?
 		return nil
 	end
 	local track = animator:LoadAnimation(animation)
-	track.Priority = Enum.AnimationPriority.Action
+	track.Priority = priorities[key] or Enum.AnimationPriority.Action
 	track.Looped = false
-	state.tracks[moveId] = track
+	state.tracks[key] = track
 	return track
 end
 
@@ -76,16 +95,17 @@ function MoveTracks.prepare(character: Model)
 		if humanoid then
 			humanoid:WaitForChild("Animator", 10)
 		end
-		for moveId in animations do
-			trackFor(character, moveId)
+		for key in animations do
+			trackFor(character, key)
 		end
 	end)
 end
 
--- Starts a move's animation (stopping the one before). Returns the track,
--- or nil if the move has no animation or it couldn't load.
-function MoveTracks.play(character: Model, move: Move): AnimationTrack?
-	local track = trackFor(character, move.id)
+-- Starts the animation under `key` (a move id or a dodgeKey), stopping the
+-- one before. Returns the track, or nil if there's none or it couldn't
+-- load.
+function MoveTracks.playKey(character: Model, key: string): AnimationTrack?
+	local track = trackFor(character, key)
 	if track == nil then
 		return nil
 	end
@@ -100,6 +120,12 @@ function MoveTracks.play(character: Model, move: Move): AnimationTrack?
 	end
 	track:Play(FADE_IN)
 	return track
+end
+
+-- Starts a move's animation (stopping the one before). Returns the track,
+-- or nil if the move has no animation or it couldn't load.
+function MoveTracks.play(character: Model, move: Move): AnimationTrack?
+	return MoveTracks.playKey(character, move.id)
 end
 
 -- The track playing for a move right now, if any.

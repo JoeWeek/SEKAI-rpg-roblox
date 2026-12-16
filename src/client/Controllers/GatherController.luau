@@ -6,6 +6,9 @@
 --     (CombatController passes the button here, see press). Hold it to
 --     keep swinging. The swing aims at the nearest node in front of
 --     you within reach and tells the server (GatherSwing), which decides.
+--     The pickaxe, axe and sickle play Joseph's animations
+--     (Config.GATHERING.SWING_ANIMATIONS) and land on their "hit" marker;
+--     a dodge or putting the tool away mid-swing stops it (cancelSwing).
 --   * Hits: the node wobbles and chips fly off. Breaks: the node vanishes and
 --     what it gave flies to the player who broke it, "+2 Copper Ore" pops up
 --     over them. Everyone on the server sees it all.
@@ -19,23 +22,27 @@
 -- Display and input only. The server (GatheringService) checks every swing.
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local combatFolder = script.Parent.Parent:WaitForChild("Combat")
 combatFolder:WaitForChild("MoveAnimator")
+script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 for _, name in { "Theme", "HudEvents" } do
 	uiFolder:WaitForChild(name)
 end
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
+local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TreeController = require(script.Parent.TreeController)
@@ -75,8 +82,13 @@ local nodes: { [Model]: Node } = {}
 local swingRemote: RemoteEvent
 local holding = false -- left click held with a tool out
 local nextSwingAt = 0
-local swingTrack: AnimationTrack? = nil
-local swingTrackFor: Model? = nil
+-- The swing animations, loaded on the character they were loaded for.
+local swingAnimations: { [string]: Animation } = {}
+local swingTracks: { [string]: AnimationTrack } = {}
+local swingTracksFor: Model? = nil
+local swingWatch: { RBXScriptConnection } = {} -- the swing's hit marker
+local swingToken = 0 -- bumped by every swing, landing and cancel
+local swingPlays = 0 -- bumped by every swing and cancel
 -- Nodes this client just hit itself: skip the server's echo of the wobble.
 local predicted: { [Model]: number } = {}
 local fxFolder: Folder? = nil
@@ -93,13 +105,18 @@ local function getFxFolder(): Folder
 	return made
 end
 
-local function heldTool(): string?
-	local id = player:GetAttribute("HeldItem")
+-- The tool kind ("Pickaxe", "Sickle"...) `who` holds, if any.
+local function toolOf(who: Player): string?
+	local id = who:GetAttribute("HeldItem")
 	if typeof(id) ~= "string" then
 		return nil
 	end
 	local def = ItemDefs.get(id)
 	return if def then def.tool else nil
+end
+
+local function heldTool(): string?
+	return toolOf(player)
 end
 
 local function aliveRoot(): (Model?, BasePart?)
@@ -466,30 +483,61 @@ end
 
 -- Swinging ---------------------------------------------------------------------
 
-local function playSwing(character: Model)
-	local id = Config.GATHERING.SWING_ANIMATION_ID
-	if id == "" then
-		MoveAnimator.play(character, "ToolSwing")
-		return
+for tool, id in Config.GATHERING.SWING_ANIMATIONS do
+	local animation = Instance.new("Animation")
+	animation.Name = `{tool}Swing`
+	animation.AnimationId = id
+	swingAnimations[tool] = animation
+end
+
+-- `tool`'s swing animation on the character, loaded once per character.
+-- Nil if the tool has none (it swings with the code-made arm swing).
+local function swingTrackFor(character: Model, tool: string): AnimationTrack?
+	local animation: Animation? = swingAnimations[tool]
+	if animation == nil then
+		return nil
 	end
-	-- Joseph's animation: played on our own character, so Roblox shows it to
-	-- everyone else too.
+	if swingTracksFor ~= character then
+		table.clear(swingTracks)
+		swingTracksFor = character
+	end
+	local cached = swingTracks[tool]
+	if cached then
+		return cached
+	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
 	if animator == nil then
-		return
+		return nil
 	end
-	if swingTrack == nil or swingTrackFor ~= character then
-		local animation = Instance.new("Animation")
-		animation.AnimationId = id
-		swingTrack = animator:LoadAnimation(animation)
-		swingTrackFor = character
+	-- Looped stays as exported (a change made here wouldn't reach other
+	-- players); each swing is stopped when its time is up instead.
+	local track = animator:LoadAnimation(animation)
+	track.Priority = Enum.AnimationPriority.Action
+	swingTracks[tool] = track
+	return track
+end
+
+local function clearSwingWatch()
+	for _, connection in swingWatch do
+		connection:Disconnect()
 	end
-	local track = swingTrack
-	if track then
-		track.Priority = Enum.AnimationPriority.Action
-		track:Play(0.05)
+	table.clear(swingWatch)
+end
+
+-- Plays the swing for `tool`. Returns its track if it's Joseph's animation
+-- (played on our own character, so Roblox shows it to everyone else too).
+local function playSwing(character: Model, tool: string): AnimationTrack?
+	local track = swingTrackFor(character, tool)
+	if track == nil then
+		MoveAnimator.play(character, "ToolSwing")
+		return nil
 	end
+	if track.IsPlaying then
+		track:Stop(0)
+	end
+	track:Play(0.05)
+	return track
 end
 
 -- The nearest standing node within reach in front of the character.
@@ -544,7 +592,6 @@ local function swing()
 	if character == nil or root == nil or tool == nil then
 		return
 	end
-	nextSwingAt = now + Config.GATHERING.SWING_COOLDOWN
 
 	local target = findTarget(root)
 	if target then
@@ -555,12 +602,21 @@ local function swing()
 			root.CFrame = CFrame.lookAt(root.Position, flat)
 		end
 	end
-	playSwing(character)
 
-	task.delay(Config.GATHERING.HIT_DELAY, function()
+	swingToken += 1
+	local token = swingToken
+	clearSwingWatch()
+	-- The tool lands: tell the server, and show our own hit straight away
+	-- (the server's echo is skipped). Not if the swing was cut short or
+	-- the tool put away meanwhile.
+	local function land()
+		if token ~= swingToken or heldTool() ~= tool then
+			return
+		end
+		swingToken += 1
+		clearSwingWatch()
 		local model = if target then target.model else nil
 		swingRemote:FireServer(model)
-		-- Show our own hit straight away; the server's echo is skipped.
 		if
 			target
 			and target.kind.tool == tool
@@ -571,7 +627,50 @@ local function swing()
 			wobble(target)
 			chips(nodeCentre(target), chipColor(target), CHIP_COUNT)
 		end
+	end
+
+	local track = playSwing(character, tool)
+	local length = Config.GATHERING.SWING_COOLDOWN
+	if track and track.Length > 0 then
+		-- Joseph's animation: it lands on its hit marker (or, if the marker
+		-- is missing, when it ends), and the next swing waits for the end.
+		length = track.Length
+		swingWatch = AnimEvents.onEvent(track, Config.GATHERING.HIT_EVENT, land)
+		table.insert(swingWatch, track.Stopped:Connect(land))
+	else
+		task.delay(Config.GATHERING.HIT_DELAY, land)
+	end
+	nextSwingAt = now + length
+
+	-- Slowed while it plays; then it stops (some are exported looped),
+	-- unless the next swing has already taken over.
+	swingPlays += 1
+	local play = swingPlays
+	if track then
+		MoveSpeed.set("Gather", Config.GATHERING.SWING_SLOW)
+	end
+	task.delay(length, function()
+		if swingPlays ~= play then
+			return
+		end
+		MoveSpeed.set("Gather", nil)
+		if track and track.IsPlaying then
+			track:Stop(0.15)
+		end
 	end)
+end
+
+-- Stops a tool swing in progress (a dodge): its hit won't land.
+function GatherController.cancelSwing()
+	swingToken += 1
+	swingPlays += 1
+	clearSwingWatch()
+	MoveSpeed.set("Gather", nil)
+	for _, track in swingTracks do
+		if track.IsPlaying then
+			track:Stop(0.1)
+		end
+	end
 end
 
 -- True while a tool (not the sword) is in the local player's hand.
@@ -611,16 +710,16 @@ end
 
 local function onGatherEvent(kind: string, ...: any)
 	if kind == "swing" then
+		-- Someone else swung. Joseph's animations reach us from Roblox on
+		-- their own; the code-made swing is played here.
 		local who = ...
-		if
-			typeof(who) ~= "Instance"
-			or who == player
-			or Config.GATHERING.SWING_ANIMATION_ID ~= ""
-		then
+		if typeof(who) ~= "Instance" or not who:IsA("Player") or who == player then
 			return
 		end
-		local character = (who :: Player).Character
-		if character then
+		local tool = toolOf(who)
+		local animated: Animation? = if tool then swingAnimations[tool] else nil
+		local character = who.Character
+		if character and tool and animated == nil then
 			MoveAnimator.play(character, "ToolSwing")
 		end
 	elseif kind == "hit" or kind == "break" then
@@ -681,8 +780,25 @@ function GatherController.start()
 		register(instance)
 	end
 
+	-- Taking a tool out loads its swing, so the first click swings at once.
+	-- Putting it away stops a swing in progress.
 	player:GetAttributeChangedSignal("HeldItem"):Connect(function()
 		holding = false
+		GatherController.cancelSwing()
+		local character = player.Character
+		local tool = heldTool()
+		if character and tool then
+			swingTrackFor(character, tool)
+		end
+	end)
+	task.spawn(function()
+		local list = {}
+		for _, animation in swingAnimations do
+			table.insert(list, animation)
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync(list)
+		end)
 	end)
 
 	-- Holding the button keeps swinging.
