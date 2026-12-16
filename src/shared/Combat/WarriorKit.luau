@@ -169,13 +169,15 @@ local MOVES: { [MoveId]: Move } = {
 		knockback = 15,
 		ultCharge = 0,
 	}),
+	-- The dash lasts `duration`: Joseph's dodge animations (Shared/Combat/
+	-- Dodge) leap or roll for about 0.4 of their ~0.5 seconds.
 	Dodge = move({
 		id = "Dodge",
 		action = "Dodge",
 		displayName = "Dodge",
 		multiplier = 0,
 		hitTimes = {},
-		duration = 0.28,
+		duration = 0.4,
 		cooldown = 1.1,
 		shape = "Box",
 		range = 0,
@@ -226,7 +228,8 @@ local WarriorKit = {
 	COMBO_WINDOW = 0.6,
 	ULT_MAX = 100,
 	ULT_COST = 100,
-	-- Dodge: invulnerable for DODGE_IFRAMES seconds, dashing at DODGE_SPEED.
+	-- Dodge: invulnerable for DODGE_IFRAMES seconds. The dash starts at
+	-- DODGE_SPEED and eases off (Dodge.speedAt), about 19 studs in all.
 	DODGE_IFRAMES = 0.35,
 	DODGE_SPEED = 72,
 }

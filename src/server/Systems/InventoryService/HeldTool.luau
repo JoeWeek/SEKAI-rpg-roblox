@@ -9,14 +9,15 @@
 --       ToolGrip       Motor6D from RightHand to the Handle. Animations
 --                      can move the tool through this joint.
 --
--- The tool is held like the sword: its Handle's +Y (the head of the tool)
--- points out of the front of the fist.
+-- Each tool kind sits in the hand its own way, fitted to its swing
+-- animation (Shared/Items/ToolGrips); others are held like the sword, the
+-- Handle's +Y (the head of the tool) out of the front of the fist.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local ItemTypes = require(ReplicatedStorage.Shared.Items.ItemTypes)
-local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local ToolGrips = require(ReplicatedStorage.Shared.Items.ToolGrips)
 
 local HeldTool = {}
 
@@ -68,15 +69,16 @@ function HeldTool.attach(character: Model, def: ItemTypes.ItemDef): boolean
 	model.Name = HeldTool.MODEL_NAME
 	ItemModels.weldTogether(model)
 
+	local grip = ToolGrips.get(def.tool)
 	local joint = Instance.new("Motor6D")
 	joint.Name = HeldTool.JOINT_NAME
 	joint.Part0 = hand
 	joint.Part1 = handle
-	joint.C0 = Weapons.HOLD
+	joint.C0 = grip
 	joint.C1 = GRIP_FROM_CENTRE
 	joint.Parent = handle
 	-- Start the model where the joint will hold it, so nothing jumps.
-	local target = hand.CFrame * Weapons.HOLD * GRIP_FROM_CENTRE:Inverse()
+	local target = hand.CFrame * grip * GRIP_FROM_CENTRE:Inverse()
 	model:PivotTo(target * handle.CFrame:ToObjectSpace(model:GetPivot()))
 	model.Parent = character
 	return true
