@@ -8,7 +8,9 @@
 --   Sword throw   Hold right click or F / Y / "Throw" to aim, let go to throw
 --   Skill         E / R1 / "Slam"
 --   Ultimate      R / L1 / "Ult" (needs a full charge from landing hits)
---   Dodge         Q / B / "Dodge" (costs stamina)
+--   Dodge         Q / B / "Dodge" (costs stamina). Which way you hold
+--                 picks the animation: forward, left, right or a back
+--                 roll, diagonals always roll (see Shared/Combat/Dodge)
 --   Draw/sheathe  Z / 1 (hotbar slot 1) / D-pad up / "Sword"
 --
 -- You spawn with the sword in its sheath. Any attack (not dodge) while it's
@@ -35,6 +37,7 @@ local Workspace = game:GetService("Workspace")
 local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Dodge = require(ReplicatedStorage.Shared.Combat.Dodge)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
@@ -149,13 +152,9 @@ local function faceCamera(root: BasePart, turn: number?)
 	end
 end
 
-local function dash(humanoid: Humanoid, root: BasePart, duration: number)
-	local direction = humanoid.MoveDirection
-	if direction.Magnitude < 0.1 then
-		direction = -root.CFrame.LookVector -- standing still: hop backwards
-	end
-	direction = Vector3.new(direction.X, 0, direction.Z).Unit
-
+-- Pushes the character along `direction` (flat, unit) at DODGE_SPEED for
+-- `duration` seconds.
+local function dash(root: BasePart, direction: Vector3, duration: number)
 	local attachment = root:FindFirstChild("RootAttachment")
 	if attachment == nil or not attachment:IsA("Attachment") then
 		local created = Instance.new("Attachment")
@@ -362,6 +361,25 @@ local function toggleSword()
 	end
 end
 
+-- The dodge: turn for the direction held (Shared/Combat/Dodge), play that
+-- dodge's animation and dash. You keep facing that way until the
+-- animation ends, so a side-step stays a side-step.
+local function dodge(character: Model, humanoid: Humanoid, root: BasePart, move: Move, now: number)
+	local camera = Workspace.CurrentCamera
+	local look = root.CFrame.LookVector
+	local plan =
+		Dodge.plan(humanoid.MoveDirection, if camera then camera.CFrame.LookVector else look, look)
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + plan.facing)
+	-- A tool swing in progress stops (its hit won't land).
+	GatherController.cancelSwing()
+	local track = MoveTracks.playKey(character, MoveTracks.dodgeKey(plan.kind))
+	local length = if track and track.Length > 0 then track.Length else move.duration
+	lockFacingUntil = now + math.max(move.duration, length)
+	dash(root, plan.direction, move.duration)
+	Fx.afterimage(character)
+	task.delay(0.1, Fx.afterimage, character)
+end
+
 local function tryAction(action: ActionName)
 	if HudEvents.openWindow ~= nil then
 		return -- clicking around in a window shouldn't swing the sword
@@ -422,9 +440,7 @@ local function tryAction(action: ActionName)
 	requestRemote:FireServer(action)
 
 	if action == "Dodge" then
-		dash(humanoid, root, move.duration)
-		Fx.afterimage(character)
-		task.delay(0.1, Fx.afterimage, character)
+		dodge(character, humanoid, root, move, now)
 		return
 	end
 

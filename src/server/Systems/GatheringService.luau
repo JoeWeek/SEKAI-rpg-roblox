@@ -31,6 +31,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local AnimSequences = require(script.Parent.Parent.Lib.AnimSequences)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local InventoryService = require(script.Parent.InventoryService)
 local SkillsService = require(script.Parent.SkillsService)
@@ -64,6 +65,9 @@ local GatheringService = {}
 
 local nodes: { [Model]: NodeState } = {}
 local lastSwing: { [Player]: number } = {}
+-- Seconds one swing of each animated tool takes (its animation's length,
+-- read at startup); other tools swing every SWING_COOLDOWN.
+local swingLengths: { [string]: number } = {}
 local random = Random.new()
 
 local gatherEvent: RemoteEvent
@@ -294,7 +298,8 @@ local function onSwing(player: Player, target: unknown)
 		return
 	end
 	local now = os.clock()
-	if now - (lastSwing[player] or 0) < Config.GATHERING.SWING_COOLDOWN * 0.8 then
+	local interval = swingLengths[tool] or Config.GATHERING.SWING_COOLDOWN
+	if now - (lastSwing[player] or 0) < interval * 0.8 then
 		return
 	end
 	lastSwing[player] = now
@@ -368,6 +373,18 @@ function GatheringService.init()
 end
 
 function GatheringService.start()
+	for tool, id in Config.GATHERING.SWING_ANIMATIONS do
+		task.spawn(function()
+			local sequence = AnimSequences.fetch(id)
+			if sequence then
+				local length = AnimSequences.length(sequence)
+				sequence:Destroy()
+				if length > 0 then
+					swingLengths[tool] = length
+				end
+			end
+		end)
+	end
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(register)
 	CollectionService:GetInstanceRemovedSignal(TAG):Connect(unregister)
 	for _, instance in CollectionService:GetTagged(TAG) do
