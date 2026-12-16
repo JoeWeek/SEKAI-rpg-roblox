@@ -11,9 +11,13 @@
 -- moves the character forward along with the animation instead, on every
 -- client, so it stays where it landed.
 --
--- The moments below come from the animation's keyframes. It has no
--- markers, so if the animation is changed and re-uploaded with different
--- timing, update them here.
+-- Joseph marks two moments in the animation: "Jump" (the feet leave the
+-- ground) and "Land" (the body hits the ground). The server lands the hit
+-- on "Land" (CombatService/MoveTimings) and SlamFx times the takeoff and
+-- landing effects from both, so moving those moments and re-uploading to
+-- the same ID needs no code change (a new total length still needs LENGTH
+-- below). TAKEOFF_TIME and IMPACT_TIME are only used if an event is missing
+-- or the animation hasn't loaded yet.
 
 local GroundSlam = {}
 
@@ -22,8 +26,13 @@ GroundSlam.ANIMATION_ID = "rbxassetid://82730125546461"
 -- Length of the animation (158 frames at 60 fps).
 GroundSlam.LENGTH = 158 / 60
 
+-- The events Joseph marked in Moon Animator (saved as keyframe names).
+GroundSlam.JUMP_EVENT = "Jump"
+GroundSlam.LAND_EVENT = "Land"
+
+-- Fallbacks: where those events sit in the animation as uploaded.
 -- The feet leave the ground (end of the crouch).
-GroundSlam.TAKEOFF_TIME = 18 / 60
+GroundSlam.TAKEOFF_TIME = 19 / 60
 
 -- The body hits the ground at the end of the dive: the hit lands here.
 GroundSlam.IMPACT_TIME = 88 / 60

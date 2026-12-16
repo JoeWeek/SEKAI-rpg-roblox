@@ -11,7 +11,8 @@
 -- Runs on every client for every character that slams (it watches for the
 -- animation), so everyone sees everyone's slam. Effects are local parts
 -- that clean themselves up; nothing here affects gameplay. Takeoff and
--- landing times are in Shared/Combat/GroundSlam.
+-- landing follow the animation's "Jump" and "Land" events (fallback times
+-- in Shared/Combat/GroundSlam).
 
 local MaterialService = game:GetService("MaterialService")
 local Players = game:GetService("Players")
@@ -20,6 +21,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local GroundSlam = require(ReplicatedStorage.Shared.Combat.GroundSlam)
 local AnimationWatch = require(script.Parent.AnimationWatch)
 local Fx = require(script.Parent.Fx)
@@ -141,6 +143,13 @@ type Wind = {
 type Slam = {
 	character: Model,
 	track: AnimationTrack,
+	-- When the "Jump" and "Land" events fall in the animation (read once it
+	-- has loaded), and whether they have been reached.
+	takeoffAt: number?,
+	impactAt: number?,
+	jumpReached: boolean,
+	landReached: boolean,
+	events: { RBXScriptConnection },
 	tookOff: boolean,
 	landedAt: number?,
 	landing: Vector3?,
@@ -756,14 +765,26 @@ local function update(slam: Slam, now: number, dt: number): boolean
 	local playing = track.IsPlaying and slam.character.Parent ~= nil
 	local time = track.TimePosition
 
-	if not slam.tookOff and playing and time >= GroundSlam.TAKEOFF_TIME then
+	-- Once the animation has loaded, look up where its events are. The
+	-- time check below catches them even on a frame where the event signal
+	-- was missed; the signal also covers events saved as markers.
+	if slam.takeoffAt == nil and track.Length > 0 then
+		slam.takeoffAt = AnimEvents.timeOnTrack(track, GroundSlam.JUMP_EVENT)
+			or GroundSlam.TAKEOFF_TIME
+		slam.impactAt = AnimEvents.timeOnTrack(track, GroundSlam.LAND_EVENT)
+			or GroundSlam.IMPACT_TIME
+	end
+	local takeoffAt = slam.takeoffAt or GroundSlam.TAKEOFF_TIME
+	local impactAt = slam.impactAt or GroundSlam.IMPACT_TIME
+
+	if not slam.tookOff and playing and (slam.jumpReached or time >= takeoffAt) then
 		slam.tookOff = true
 		takeoff(slam)
 	end
 
 	local landedAt = slam.landedAt
 	if landedAt == nil then
-		if playing and time >= GroundSlam.IMPACT_TIME then
+		if playing and (slam.landReached or time >= impactAt) then
 			land(slam, now)
 		elseif not playing then
 			-- Stopped before it landed (died, or left).
@@ -813,11 +834,36 @@ local function onPlayed(character: Model, track: AnimationTrack)
 			return
 		end
 	end
-	table.insert(slams, {
+	local slam: Slam = {
 		character = character,
 		track = track,
+		jumpReached = false,
+		landReached = false,
+		events = {},
 		tookOff = false,
-	})
+	}
+	for _, connection in
+		AnimEvents.onEvent(track, GroundSlam.JUMP_EVENT, function()
+			slam.jumpReached = true
+		end)
+	do
+		table.insert(slam.events, connection)
+	end
+	for _, connection in
+		AnimEvents.onEvent(track, GroundSlam.LAND_EVENT, function()
+			slam.landReached = true
+		end)
+	do
+		table.insert(slam.events, connection)
+	end
+	table.insert(slams, slam)
+end
+
+local function finish(slam: Slam)
+	for _, connection in slam.events do
+		connection:Disconnect()
+	end
+	table.clear(slam.events)
 end
 
 function SlamFx.start()
@@ -827,7 +873,9 @@ function SlamFx.start()
 	RunService.PreRender:Connect(function(dt: number)
 		local now = os.clock()
 		for index = #slams, 1, -1 do
-			if not update(slams[index], now, dt) then
+			local slam = slams[index]
+			if not update(slam, now, dt) then
+				finish(slam)
 				table.remove(slams, index)
 			end
 		end

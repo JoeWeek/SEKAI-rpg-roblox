@@ -152,6 +152,7 @@ local MOVES: { [MoveId]: Move } = {
 		knockback = 50,
 		ultCharge = 12,
 		animation = GroundSlam.ANIMATION_ID,
+		hitEvent = GroundSlam.LAND_EVENT,
 	}),
 	Ultimate = move({
 		id = "Ultimate",
