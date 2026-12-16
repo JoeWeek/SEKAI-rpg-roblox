@@ -412,8 +412,10 @@ end
 table.freeze(GATHER_NODES)
 
 -- Joseph's swing animation for each tool kind (Moon Animator 2, Dec 16).
--- The tool lands on the animation's HIT_EVENT marker, and holding the
--- button swings again once the animation ends. A tool kind not listed
+-- The tool lands on the animation's HIT_EVENT (a keyframe or marker of
+-- that name, any case), and holding the button swings again once the
+-- animation ends. They move the whole body, so you walk at SWING_SLOW of
+-- your speed while one plays (feet would slide otherwise). A tool kind not listed
 -- swings with the arm swing made in code (Client/Combat/MoveAnimator
 -- "ToolSwing"), landing HIT_DELAY after the click, every SWING_COOLDOWN.
 -- Where each tool sits in the hand for these: Shared/Items/ToolGrips.
@@ -434,6 +436,7 @@ local GATHERING = {
 	HEAL_AFTER = 10,
 	SWING_ANIMATIONS = SWING_ANIMATIONS,
 	HIT_EVENT = "hit",
+	SWING_SLOW = 0.3,
 }
 table.freeze(GATHERING)
 

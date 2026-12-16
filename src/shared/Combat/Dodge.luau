@@ -83,4 +83,16 @@ function Dodge.plan(moveDirection: Vector3, cameraLook: Vector3, characterLook: 
 	return { kind = "Back", direction = direction, facing = -direction }
 end
 
+-- The dash's speed, as a share of full speed, `alpha` (0..1) of the way
+-- through it: full speed for the first half (the leap, or the roll going
+-- over), then easing to a stop as the animation lands. Covers 2/3 of what
+-- full speed all the way would.
+function Dodge.speedAt(alpha: number): number
+	if alpha < 0.5 then
+		return 1
+	end
+	local rest = 1 - math.clamp((alpha - 0.5) / 0.5, 0, 1)
+	return rest * rest
+end
+
 return Dodge

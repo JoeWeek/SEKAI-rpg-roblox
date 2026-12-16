@@ -86,6 +86,9 @@ local MOVE_SLOW: { [string]: number } = {
 	Ultimate = 0.65,
 }
 local BUFFER_WINDOW = 0.3 -- a press this close to the end of a move queues up
+-- The dodge animations end a little off their rest pose (the front roll
+-- still leaning in): fade them out over their last this-many seconds.
+local DODGE_FADE = 0.12
 local ULT_SPIN_SPEED = math.rad(1000) -- degrees per second while whirlwinding
 
 local DAMAGE_COLOR = Color3.fromRGB(255, 255, 255)
@@ -152,8 +155,8 @@ local function faceCamera(root: BasePart, turn: number?)
 	end
 end
 
--- Pushes the character along `direction` (flat, unit) at DODGE_SPEED for
--- `duration` seconds.
+-- Pushes the character along `direction` (flat, unit) for `duration`
+-- seconds, at DODGE_SPEED easing off (Dodge.speedAt).
 local function dash(root: BasePart, direction: Vector3, duration: number)
 	local attachment = root:FindFirstChild("RootAttachment")
 	if attachment == nil or not attachment:IsA("Attachment") then
@@ -169,8 +172,18 @@ local function dash(root: BasePart, direction: Vector3, duration: number)
 	velocity.MaxAxesForce = Vector3.new(1e5, 0, 1e5)
 	velocity.VectorVelocity = direction * WarriorKit.DODGE_SPEED
 	velocity.Parent = root
-	task.delay(duration, function()
-		velocity:Destroy()
+	local started = os.clock()
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.Heartbeat:Connect(function()
+		local alpha = (os.clock() - started) / duration
+		if alpha >= 1 or velocity.Parent == nil then
+			velocity:Destroy()
+			if connection then
+				connection:Disconnect()
+			end
+			return
+		end
+		velocity.VectorVelocity = direction * WarriorKit.DODGE_SPEED * Dodge.speedAt(alpha)
 	end)
 end
 
@@ -375,6 +388,13 @@ local function dodge(character: Model, humanoid: Humanoid, root: BasePart, move:
 	local track = MoveTracks.playKey(character, MoveTracks.dodgeKey(plan.kind))
 	local length = if track and track.Length > 0 then track.Length else move.duration
 	lockFacingUntil = now + math.max(move.duration, length)
+	if track and track.Length > DODGE_FADE then
+		task.delay(track.Length - DODGE_FADE, function()
+			if MoveTracks.current(character) == track then
+				track:Stop(DODGE_FADE)
+			end
+		end)
+	end
 	dash(root, plan.direction, move.duration)
 	Fx.afterimage(character)
 	task.delay(0.1, Fx.afterimage, character)

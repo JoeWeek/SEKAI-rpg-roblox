@@ -36,11 +36,13 @@ local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local combatFolder = script.Parent.Parent:WaitForChild("Combat")
 combatFolder:WaitForChild("MoveAnimator")
+script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 for _, name in { "Theme", "HudEvents" } do
 	uiFolder:WaitForChild(name)
 end
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
+local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TreeController = require(script.Parent.TreeController)
@@ -85,7 +87,8 @@ local swingAnimations: { [string]: Animation } = {}
 local swingTracks: { [string]: AnimationTrack } = {}
 local swingTracksFor: Model? = nil
 local swingWatch: { RBXScriptConnection } = {} -- the swing's hit marker
-local swingToken = 0 -- bumped by every swing and cancel
+local swingToken = 0 -- bumped by every swing, landing and cancel
+local swingPlays = 0 -- bumped by every swing and cancel
 -- Nodes this client just hit itself: skip the server's echo of the wobble.
 local predicted: { [Model]: number } = {}
 local fxFolder: Folder? = nil
@@ -507,9 +510,10 @@ local function swingTrackFor(character: Model, tool: string): AnimationTrack?
 	if animator == nil then
 		return nil
 	end
+	-- Looped stays as exported (a change made here wouldn't reach other
+	-- players); each swing is stopped when its time is up instead.
 	local track = animator:LoadAnimation(animation)
 	track.Priority = Enum.AnimationPriority.Action
-	track.Looped = false
 	swingTracks[tool] = track
 	return track
 end
@@ -626,22 +630,42 @@ local function swing()
 	end
 
 	local track = playSwing(character, tool)
+	local length = Config.GATHERING.SWING_COOLDOWN
 	if track and track.Length > 0 then
 		-- Joseph's animation: it lands on its hit marker (or, if the marker
 		-- is missing, when it ends), and the next swing waits for the end.
-		nextSwingAt = now + track.Length
+		length = track.Length
 		swingWatch = AnimEvents.onEvent(track, Config.GATHERING.HIT_EVENT, land)
 		table.insert(swingWatch, track.Stopped:Connect(land))
 	else
-		nextSwingAt = now + Config.GATHERING.SWING_COOLDOWN
 		task.delay(Config.GATHERING.HIT_DELAY, land)
 	end
+	nextSwingAt = now + length
+
+	-- Slowed while it plays; then it stops (some are exported looped),
+	-- unless the next swing has already taken over.
+	swingPlays += 1
+	local play = swingPlays
+	if track then
+		MoveSpeed.set("Gather", Config.GATHERING.SWING_SLOW)
+	end
+	task.delay(length, function()
+		if swingPlays ~= play then
+			return
+		end
+		MoveSpeed.set("Gather", nil)
+		if track and track.IsPlaying then
+			track:Stop(0.15)
+		end
+	end)
 end
 
 -- Stops a tool swing in progress (a dodge): its hit won't land.
 function GatherController.cancelSwing()
 	swingToken += 1
+	swingPlays += 1
 	clearSwingWatch()
+	MoveSpeed.set("Gather", nil)
 	for _, track in swingTracks do
 		if track.IsPlaying then
 			track:Stop(0.1)
