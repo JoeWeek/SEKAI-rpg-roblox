@@ -1,0 +1,70 @@
+--!strict
+-- QuestBoardService: the "Read notices" prompt on the village quest board.
+--
+-- The board is Workspace.Buildings.QuestBoard (its QuestPanel part), or any
+-- BasePart tagged "QuestBoard". Using it sends QuestBoardEvent ("open",
+-- board) to that player, and their client shows the board up close
+-- (Client/Controllers/QuestBoardController). No quests yet: the notes are
+-- placeholder text in Shared/Quests/BoardNotes.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+local TAG = "QuestBoard"
+local HOLD_TIME = 0.3
+
+local QuestBoardService = {}
+
+local boardEvent: RemoteEvent
+local boards: { [BasePart]: boolean } = {}
+
+local function addBoard(board: Instance)
+	if not board:IsA("BasePart") or boards[board] then
+		return
+	end
+	boards[board] = true
+	local old = board:FindFirstChild("BoardPrompt")
+	if old then
+		old:Destroy()
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "BoardPrompt"
+	prompt.ActionText = "Read notices"
+	prompt.ObjectText = "Quest Board"
+	prompt.KeyboardKeyCode = Config.INTERACT.KEY
+	prompt.GamepadKeyCode = Config.INTERACT.GAMEPAD_KEY
+	prompt.MaxActivationDistance = Config.INTERACT.DISTANCE
+	prompt.HoldDuration = HOLD_TIME
+	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt.Parent = board
+	prompt.Triggered:Connect(function(player)
+		boardEvent:FireClient(player, "open", board)
+	end)
+end
+
+function QuestBoardService.init()
+	boardEvent = Remotes.get("QuestBoardEvent")
+end
+
+function QuestBoardService.start()
+	local buildings = Workspace:WaitForChild("Buildings", 10)
+	local model = if buildings then buildings:FindFirstChild("QuestBoard") else nil
+	local panel = if model then model:FindFirstChild("QuestPanel", true) else nil
+	if panel then
+		addBoard(panel)
+	end
+	for _, tagged in CollectionService:GetTagged(TAG) do
+		addBoard(tagged)
+	end
+	CollectionService:GetInstanceAddedSignal(TAG):Connect(addBoard)
+	if panel == nil and #CollectionService:GetTagged(TAG) == 0 then
+		warn("[QuestBoard] no board found (Buildings.QuestBoard.QuestPanel)")
+	end
+end
+
+return QuestBoardService

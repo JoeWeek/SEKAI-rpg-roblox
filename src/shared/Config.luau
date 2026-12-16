@@ -14,15 +14,16 @@ local SKILL_STATS: { [SkillName]: StatName } = {
 	Mining = "Defense",
 	Foraging = "Speed",
 	Artisanry = "Intelligence", -- provisional
+	Fishing = "Luck",
 }
 table.freeze(SKILL_STATS)
 
 -- Skill list in display order.
-local SKILLS: { SkillName } = { "Combat", "Farming", "Mining", "Foraging", "Artisanry" }
+local SKILLS: { SkillName } = { "Combat", "Farming", "Mining", "Foraging", "Artisanry", "Fishing" }
 table.freeze(SKILLS)
 
 -- Stat list in display order.
-local STATS: { StatName } = { "Damage", "Health", "Defense", "Speed", "Intelligence" }
+local STATS: { StatName } = { "Damage", "Health", "Defense", "Speed", "Intelligence", "Luck" }
 table.freeze(STATS)
 
 -- Classes a new character can pick.
@@ -37,7 +38,7 @@ table.freeze(CLASSES)
 -- character level. Speed is the walk speed (Roblox's default is 16; SEKAI
 -- walks 1.5x faster).
 local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
-	Warrior = { Damage = 10, Health = 100, Defense = 0, Speed = 24, Intelligence = 0 },
+	Warrior = { Damage = 10, Health = 100, Defense = 0, Speed = 24, Intelligence = 0, Luck = 10 },
 }
 table.freeze(CLASS_BASE_STATS)
 
@@ -49,6 +50,7 @@ local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
 	Defense = 2.5, -- from Mining; each Defense point cuts damage taken (see CombatMath)
 	Speed = 2.5, -- from Foraging; WalkSpeed, so Foraging 100 = 24 * 3.5 = 84
 	Intelligence = 2.5, -- from Artisanry (provisional, no effect yet)
+	Luck = 2.5, -- from Fishing; raises the odds of rare fish (Config.FISHING)
 }
 table.freeze(STAT_PERCENT_PER_SKILL_LEVEL)
 
@@ -170,6 +172,17 @@ table.freeze(REGION_LEVELS)
 --           on crops); nil = the whole model vanishes
 --   growsUp true: it grows back up out of the ground (crops); otherwise
 --           the parts swell back in place (ore, berries, apples)
+--   regrowMax  if set, each regrow takes a random time between `regrow`
+--           and this
+--   box     name of the part whose box counts for reach and aim (a tree's
+--           "Trunk", so its canopy doesn't count); nil = the whole model
+--   tool "Hand"  picked by hand with the interact key (a "Pick" prompt)
+--           instead of swung at
+--   stages  trees: after the swing that fells it, the node goes through
+--           these stages (each lasting `seconds`) and is full grown again
+--           after the last one. Its "Stage" attribute names the current
+--           stage ("Mature" when it can be chopped); Client TreeController
+--           draws them. Some trees start the server part-grown.
 --
 -- In the place, a node is a Model with the CollectionService tag
 -- "GatherNode" and a NodeType attribute naming one of these.
@@ -185,7 +198,26 @@ export type GatherNodeType = {
 	regrow: number,
 	parts: string?,
 	growsUp: boolean?,
+	regrowMax: number?,
+	box: string?,
+	stages: { GrowthStage }?,
 }
+
+export type GrowthStage = {
+	name: string,
+	seconds: number,
+}
+
+-- Felled trees: a stump, then a sapling, then a young tree, then full grown.
+local TREE_STAGES: { GrowthStage } = {
+	{ name = "Stump", seconds = 60 },
+	{ name = "Sapling", seconds = 120 },
+	{ name = "Young", seconds = 180 },
+}
+for _, stage in TREE_STAGES do
+	table.freeze(stage)
+end
+table.freeze(TREE_STAGES)
 
 local GATHER_NODES: { [string]: GatherNodeType } = {
 	CopperRock = {
@@ -197,6 +229,18 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		xp = 15,
 		item = "CopperOre",
 		amount = { 1, 2 },
+		regrow = 60,
+		parts = "Ore",
+	},
+	CoalRock = {
+		label = "Coal Rock",
+		tool = "Pickaxe",
+		skill = "Mining",
+		level = 0,
+		hits = 3,
+		xp = 12,
+		item = "Coal",
+		amount = { 1, 3 },
 		regrow = 60,
 		parts = "Ore",
 	},
@@ -262,6 +306,73 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		regrow = 60,
 		parts = "Fruit",
 	},
+	-- Forest trees (the axe). Old oaks are the big ones.
+	Oak = {
+		label = "Oak Tree",
+		tool = "Axe",
+		skill = "Foraging",
+		level = 0,
+		hits = 4,
+		xp = 14,
+		item = "Logs",
+		amount = { 1, 3 },
+		regrow = 0,
+		box = "Trunk",
+		stages = TREE_STAGES,
+	},
+	OldOak = {
+		label = "Old Oak",
+		tool = "Axe",
+		skill = "Foraging",
+		level = 5,
+		hits = 7,
+		xp = 30,
+		item = "Logs",
+		amount = { 3, 5 },
+		regrow = 0,
+		box = "Trunk",
+		stages = TREE_STAGES,
+	},
+	-- Picked by hand in the woods (the interact key).
+	BlackberryBramble = {
+		label = "Blackberry Bramble",
+		tool = "Hand",
+		skill = "Foraging",
+		level = 0,
+		hits = 1,
+		xp = 6,
+		item = "Blackberries",
+		amount = { 2, 4 },
+		regrow = 120,
+		regrowMax = 240,
+		parts = "Berry",
+	},
+	ElderberryShrub = {
+		label = "Elderberry Shrub",
+		tool = "Hand",
+		skill = "Foraging",
+		level = 3,
+		hits = 1,
+		xp = 10,
+		item = "Elderberries",
+		amount = { 2, 3 },
+		regrow = 150,
+		regrowMax = 240,
+		parts = "Berry",
+	},
+	WildPlumTree = {
+		label = "Wild Plum Tree",
+		tool = "Hand",
+		skill = "Foraging",
+		level = 0,
+		hits = 1,
+		xp = 8,
+		item = "WildPlum",
+		amount = { 1, 3 },
+		regrow = 120,
+		regrowMax = 240,
+		parts = "Fruit",
+	},
 }
 for _, node in GATHER_NODES do
 	table.freeze(node.amount)
@@ -283,17 +394,119 @@ local GATHERING = {
 }
 table.freeze(GATHERING)
 
--- Smelting at the furnace by the mine (the Smelter's FurnaceMouth). One bar
--- per use, first recipe you have the ore for. Gives Artisanry XP. Needs the
--- Smith's lesson.
-local SMELTING: { { ore: string, oreCount: number, bar: string, xp: number } } = {
-	{ ore = "CopperOre", oreCount = 2, bar = "CopperBar", xp = 12 },
-	{ ore = "IronOre", oreCount = 2, bar = "IronBar", xp = 25 },
+-- Smelting at the furnace by the mine (the Smelter's FurnaceMouth). Hold
+-- the interact key there to open the Furnace window, then pick a bar and
+-- how many. Each bar takes `seconds`, uses up its `inputs` (ore and coal)
+-- when it's done and gives Artisanry XP. Needs the Smith's lesson.
+export type SmeltRecipe = {
+	bar: string,
+	inputs: { { item: string, count: number } },
+	xp: number,
+	seconds: number,
+}
+
+local SMELTING: { SmeltRecipe } = {
+	{
+		bar = "CopperBar",
+		inputs = { { item = "CopperOre", count = 2 }, { item = "Coal", count = 1 } },
+		xp = 12,
+		seconds = 2,
+	},
+	{
+		bar = "IronBar",
+		inputs = { { item = "IronOre", count = 2 }, { item = "Coal", count = 2 } },
+		xp = 25,
+		seconds = 3,
+	},
 }
 for _, recipe in SMELTING do
+	for _, input in recipe.inputs do
+		table.freeze(input)
+	end
+	table.freeze(recipe.inputs)
 	table.freeze(recipe)
 end
 table.freeze(SMELTING)
+
+local FURNACE = {
+	MAX_BATCH = 50, -- most bars one press of Smelt can queue
+	-- Studs from the furnace you can be and keep smelting. Walk further and
+	-- the batch stops. Nothing is lost: a bar only uses its ore when done.
+	REACH = 18,
+}
+table.freeze(FURNACE)
+
+-- Fishing (FishingService, Client/Controllers/FishingController). Hold a
+-- rod from your hotbar, hold left click to wind up and let go to cast; the
+-- bobber has to land on water. After BITE_WAIT seconds a fish bites: click
+-- within HOOK_WINDOW to hook it. Then the catch minigame (Shared/Fishing/
+-- Minigame): hold the button to lift the catch bar, let go and it sinks.
+-- The catch meter fills while the fish is inside the bar and drains while
+-- it's out. Full = caught, empty = it got away.
+--
+-- Fish (the item ids are in Items/Catalog/Fish):
+--   weight   its share of the bites at Luck 10 (Fishing level 0)
+--   luck     how much Luck helps it: its weight is multiplied by
+--            (Luck / 10) ^ luck, so a higher Fishing level makes the
+--            rarer fish (luck > 0) bite more often
+--   xp       Fishing XP for landing it
+--   speed    how fast it can swim up and down the meter (meters per second;
+--            the meter is 1 tall)
+--   dart     how often it darts to a new spot (times per second)
+--   pull     how quickly the catch meter fills while it's in the bar (1 = normal;
+--            stubborn fish take longer)
+export type FishType = {
+	item: string,
+	weight: number,
+	luck: number,
+	xp: number,
+	speed: number,
+	dart: number,
+	pull: number,
+}
+
+local FISH: { FishType } = {
+	{ item = "Perch", weight = 40, luck = 0, xp = 10, speed = 0.45, dart = 0.35, pull = 1.15 },
+	{ item = "BrookTrout", weight = 27, luck = 0, xp = 14, speed = 0.7, dart = 0.6, pull = 1 },
+	{ item = "SilverPike", weight = 18, luck = 0.5, xp = 22, speed = 1.0, dart = 1.1, pull = 0.95 },
+	{ item = "MossbackCarp", weight = 11, luck = 1, xp = 34, speed = 0.6, dart = 0.5, pull = 0.6 },
+	{
+		item = "GhostfinEel",
+		weight = 4,
+		luck = 1.5,
+		xp = 60,
+		speed = 1.35,
+		dart = 1.8,
+		pull = 0.85,
+	},
+}
+for _, fish in FISH do
+	table.freeze(fish)
+end
+table.freeze(FISH)
+
+local FISHING = {
+	FISH = FISH,
+	BITE_WAIT = { 3, 10 }, -- seconds from the bobber landing to a bite
+	HOOK_WINDOW = 1.0, -- seconds to click once a fish bites
+	-- How far the bobber flies: from a quick tap to a full wind-up.
+	CAST_MIN = 8,
+	CAST_MAX = 28,
+	CAST_WINDUP = 0.9, -- seconds to wind up fully
+	-- The catch bar's height as a share of the meter: BAR_BASE at Fishing 0,
+	-- + BAR_PER_LEVEL per level, at most BAR_MAX.
+	BAR_BASE = 0.22,
+	BAR_PER_LEVEL = 0.0018,
+	BAR_MAX = 0.42,
+	-- The catch meter starts at PROGRESS_START, fills at PROGRESS_GAIN per
+	-- second (times the fish's pull) and drains at PROGRESS_DRAIN.
+	PROGRESS_START = 0.3,
+	PROGRESS_GAIN = 0.28,
+	PROGRESS_DRAIN = 0.2,
+	-- Walk this far from your bobber and the line is reeled in.
+	LINE_LENGTH = 40,
+}
+table.freeze(FISHING)
 
 -- NPCs and other things you walk up to: the key that talks or uses them
 -- (E is the Warrior's Slam and F the Throw). D-pad right on a gamepad.
@@ -371,6 +584,8 @@ local Config = {
 	-- Gathering, smelting, NPCs (see the tables above).
 	GATHERING = GATHERING,
 	SMELTING = SMELTING,
+	FURNACE = FURNACE,
+	FISHING = FISHING,
 	INTERACT = INTERACT,
 	NPC_ANIMATIONS = NPC_ANIMATIONS,
 

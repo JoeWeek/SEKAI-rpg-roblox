@@ -11,6 +11,10 @@
 --     over them. Everyone on the server sees it all.
 --   * A node's Depleted attribute (set by the server) hides its resource
 --     parts here; when it turns false they grow back in.
+--   * Trees (node types with growth stages) are drawn by TreeController:
+--     a hit makes the tree shudder, the felling swing topples it.
+--   * Hand-picked forage (tool "Hand") isn't aimed at; the server gives it
+--     a Pick prompt.
 --
 -- Display and input only. The server (GatheringService) checks every swing.
 
@@ -34,6 +38,8 @@ end
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local TreeController = require(script.Parent.TreeController)
+local WindController = require(script.Parent.WindController)
 
 type NodeType = Config.GatherNodeType
 
@@ -45,6 +51,7 @@ type Node = {
 	sizes: { [BasePart]: Vector3 },
 	homes: { [BasePart]: CFrame },
 	base: Vector3?, -- crops: the ground point they grow up from
+	boxPart: BasePart?, -- the part that counts for reach (a tree's trunk)
 	growToken: number,
 	connections: { RBXScriptConnection },
 }
@@ -56,6 +63,8 @@ local AIM_ANGLE = 75
 local FLY_TIME = 0.7
 local MAX_FLYING = 4 -- item models flying per break
 local CHIP_COUNT = 5
+local HAND = "Hand"
+local WOOD_CHIP = Color3.fromRGB(168, 128, 84)
 
 local player = Players.LocalPlayer
 local random = Random.new()
@@ -196,7 +205,9 @@ local function register(instance: Instance)
 	if kind == nil then
 		return
 	end
-	local parts = resourceParts(instance, kind)
+	-- Trees: TreeController draws the stages, nothing to hide here.
+	local parts: { BasePart } = if kind.stages then {} else resourceParts(instance, kind)
+	local boxPart = if kind.box then instance:FindFirstChild(kind.box, true) else nil
 	local sizes = {}
 	local homes = {}
 	for _, part in parts do
@@ -216,6 +227,7 @@ local function register(instance: Instance)
 		sizes = sizes,
 		homes = homes,
 		base = base,
+		boxPart = if boxPart and boxPart:IsA("BasePart") then boxPart else nil,
 		growToken = 0,
 		connections = {},
 	}
@@ -246,15 +258,35 @@ end
 -- Effects ----------------------------------------------------------------------
 
 local function chipColor(node: Node): Color3
+	if node.kind.stages then
+		return WOOD_CHIP
+	end
 	local first = node.parts[1]
 	return if first then first.Color else Theme.SILVER
 end
 
--- A quick wobble: the whole node shakes and settles back.
+-- The box that counts for reach and aim: the trunk of a tree, else the
+-- whole model.
+local function nodeBox(node: Node): (CFrame, Vector3)
+	local boxPart = node.boxPart
+	if boxPart and boxPart.Parent then
+		return boxPart.CFrame, boxPart.Size
+	end
+	return node.model:GetBoundingBox()
+end
+
+-- A quick wobble: the whole node shakes and settles back. Trees shudder
+-- instead (TreeController).
 local function wobble(node: Node)
+	if node.kind.stages then
+		TreeController.shake(node.model)
+		return
+	end
 	local model = node.model
 	local home = node.home
 	local started = os.clock()
+	-- the wind keeps its hands off the leaves meanwhile
+	WindController.pause(model, 0.35)
 	local connection: RBXScriptConnection? = nil
 	connection = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - started
@@ -302,8 +334,13 @@ local function chips(position: Vector3, color: Color3, count: number)
 	end
 end
 
-local function nodeCentre(model: Model): Vector3
-	local cframe, size = model:GetBoundingBox()
+local function nodeCentre(node: Node): Vector3
+	if node.boxPart then
+		-- a trunk: chest height off its foot
+		local cframe, size = nodeBox(node)
+		return cframe.Position + Vector3.new(0, -size.Y / 2 + 3.5, 0)
+	end
+	local cframe, size = node.model:GetBoundingBox()
 	return cframe.Position + Vector3.new(0, -size.Y * 0.15, 0)
 end
 
@@ -464,10 +501,14 @@ local function findTarget(root: BasePart): Node?
 	local best: Node? = nil
 	local bestDistance = math.huge
 	for model, node in nodes do
-		if model:GetAttribute("Depleted") == true or model.Parent == nil then
+		if
+			model:GetAttribute("Depleted") == true
+			or model.Parent == nil
+			or node.kind.tool == HAND
+		then
 			continue
 		end
-		local cframe, size = model:GetBoundingBox()
+		local cframe, size = nodeBox(node)
 		local localPoint = cframe:PointToObjectSpace(position)
 		local half = size / 2
 		local nearest = Vector3.new(
@@ -508,7 +549,7 @@ local function swing()
 	local target = findTarget(root)
 	if target then
 		-- Turn to face what we're swinging at.
-		local centre = target.model:GetBoundingBox().Position
+		local centre = nodeBox(target).Position
 		local flat = Vector3.new(centre.X, root.Position.Y, centre.Z)
 		if (flat - root.Position).Magnitude > 0.5 then
 			root.CFrame = CFrame.lookAt(root.Position, flat)
@@ -528,7 +569,7 @@ local function swing()
 		then
 			predicted[model] = os.clock()
 			wobble(target)
-			chips(nodeCentre(model), chipColor(target), CHIP_COUNT)
+			chips(nodeCentre(target), chipColor(target), CHIP_COUNT)
 		end
 	end)
 end
@@ -542,10 +583,28 @@ end
 -- CombatController hands it here while a tool is in hand. `down` is
 -- press/release; holding it keeps swinging.
 function GatherController.press(down: boolean)
+	if heldTool() == "Rod" then
+		-- A fishing rod casts and reels instead (FishingController).
+		holding = false
+		local onRod = GatherController.onRodPress
+		if onRod then
+			onRod(down)
+		end
+		return
+	end
 	holding = down and heldTool() ~= nil
 	if holding then
 		swing()
 	end
+end
+
+-- Set by FishingController: gets the attack button while a rod is in hand.
+GatherController.onRodPress = nil :: ((down: boolean) -> ())?
+
+-- Items flying from `source` into a player, with "+1 Perch" over them
+-- (FishingController uses it for catches).
+GatherController.collect = function(source: Vector3, who: Player, itemId: string, amount: number)
+	collect(source, who, itemId, amount)
 end
 
 -- Server events ----------------------------------------------------------------
@@ -578,11 +637,14 @@ local function onGatherEvent(kind: string, ...: any)
 			and os.clock() - predicted[node.model] < 1
 		if not mine then
 			wobble(node)
-			chips(nodeCentre(node.model), chipColor(node), CHIP_COUNT)
+			chips(nodeCentre(node), chipColor(node), CHIP_COUNT)
 		end
 		if kind == "break" and typeof(who) == "Instance" and typeof(itemId) == "string" then
-			local centre = nodeCentre(node.model)
+			local centre = nodeCentre(node)
 			chips(centre, chipColor(node), CHIP_COUNT + 3)
+			if node.kind.stages then
+				TreeController.fell(node.model, who :: Player)
+			end
 			collect(centre, who :: Player, itemId, if typeof(amount) == "number" then amount else 1)
 		end
 	elseif kind == "collect" then

@@ -45,6 +45,7 @@ Theme.SKILL_COLORS = {
 	Mining = Color3.fromHex("#6aa8e8"),
 	Foraging = Color3.fromHex("#c9944a"),
 	Artisanry = Color3.fromHex("#a98be8"),
+	Fishing = Color3.fromHex("#4fb0a8"),
 } :: { [string]: Color3 }
 
 Theme.STAT_COLORS = {
@@ -53,6 +54,7 @@ Theme.STAT_COLORS = {
 	Defense = Theme.SKILL_COLORS.Mining,
 	Speed = Theme.SKILL_COLORS.Foraging,
 	Intelligence = Theme.SKILL_COLORS.Artisanry,
+	Luck = Theme.SKILL_COLORS.Fishing,
 } :: { [string]: Color3 }
 
 Theme.RARITY_COLORS = {

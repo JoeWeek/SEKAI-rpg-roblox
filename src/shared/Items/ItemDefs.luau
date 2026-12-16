@@ -25,7 +25,8 @@ export type EquipSlot = ItemTypes.EquipSlot
 export type ToolKind = ItemTypes.ToolKind
 
 local catalogFolder = script.Parent:WaitForChild("Catalog")
-local CATALOG_FILES = { "Weapons", "Armor", "Accessories", "Consumables", "Materials", "Tools" }
+local CATALOG_FILES =
+	{ "Weapons", "Armor", "Accessories", "Consumables", "Materials", "Fish", "Tools" }
 
 -- Equipment slots, in the order the Inventory shows them (left column,
 -- then right column).

@@ -569,6 +569,125 @@ function IconShapes.hammer(head: Color3): Look
 	}
 end
 
+-- A woodcutter's axe: long handle and a wedge head with a bright edge.
+function IconShapes.axe(head: Color3): Look
+	return {
+		part(Vector3.new(0.14, 1.9, 0.14), Vector3.new(0, -0.15, 0), WOOD, Enum.Material.Wood),
+		part(Vector3.new(0.5, 0.42, 0.18), Vector3.new(-0.28, 0.6, 0), head, Enum.Material.Metal),
+		part(
+			Vector3.new(0.08, 0.62, 0.2),
+			Vector3.new(-0.55, 0.6, 0),
+			head:Lerp(Color3.new(1, 1, 1), 0.35),
+			Enum.Material.Metal
+		),
+		part(Vector3.new(0.22, 0.26, 0.22), Vector3.new(0.05, 0.6, 0), head, Enum.Material.Metal),
+	}
+end
+
+-- A fishing rod: a long thin pole with a reel and a line.
+function IconShapes.rod(): Look
+	return {
+		part(
+			Vector3.new(0.08, 2.2, 0.08),
+			Vector3.new(0.1, 0.1, 0),
+			WOOD,
+			Enum.Material.Wood,
+			nil,
+			Vector3.new(0, 0, -12)
+		),
+		part(Vector3.new(0.14, 0.5, 0.14), Vector3.new(0.3, -0.9, 0), LEATHER),
+		upright(0.12, 0.3, Vector3.new(0.38, -0.55, 0.12), IRON, Enum.Material.Metal),
+		part(Vector3.new(0.02, 1.4, 0.02), Vector3.new(-0.2, 0.4, 0.08), GLASS),
+	}
+end
+
+-- A fish lying on its side, nose to the left.
+function IconShapes.fish(body: Color3, fin: Color3): Look
+	return {
+		part(Vector3.new(1.4, 0.55, 0.32), Vector3.zero, body, nil, "Ball"),
+		part(
+			Vector3.new(0.4, 0.5, 0.06),
+			Vector3.new(0.78, 0, 0),
+			fin,
+			nil,
+			nil,
+			Vector3.new(0, 0, 45)
+		),
+		part(
+			Vector3.new(0.5, 0.18, 0.05),
+			Vector3.new(0.05, 0.3, 0),
+			fin,
+			nil,
+			nil,
+			Vector3.new(0, 0, -8)
+		),
+		part(Vector3.one * 0.1, Vector3.new(-0.45, 0.06, 0.16), Color3.new(0.05, 0.05, 0.05)),
+	}
+end
+
+-- Two cut logs, one on the other.
+function IconShapes.logs(): Look
+	local bark = Color3.fromRGB(88, 62, 42)
+	local cut = Color3.fromRGB(196, 160, 110)
+	return {
+		part(
+			Vector3.new(1.5, 0.5, 0.5),
+			Vector3.new(0, -0.2, 0.15),
+			bark,
+			Enum.Material.Wood,
+			"Cylinder",
+			Vector3.new(0, 30, 0)
+		),
+		part(
+			Vector3.new(1.5, 0.5, 0.5),
+			Vector3.new(0, 0.25, -0.1),
+			bark,
+			Enum.Material.Wood,
+			"Cylinder",
+			Vector3.new(0, -20, 0)
+		),
+		part(
+			Vector3.new(0.04, 0.44, 0.44),
+			Vector3.new(0.66, -0.2, 0.53),
+			cut,
+			Enum.Material.Wood,
+			"Cylinder",
+			Vector3.new(0, 30, 0)
+		),
+	}
+end
+
+-- A lump of coal.
+function IconShapes.coal(): Look
+	local black = Color3.fromRGB(34, 33, 36)
+	return {
+		part(
+			Vector3.new(0.9, 0.7, 0.8),
+			Vector3.zero,
+			black,
+			Enum.Material.Slate,
+			nil,
+			Vector3.new(15, 30, 10)
+		),
+		part(
+			Vector3.new(0.55, 0.5, 0.55),
+			Vector3.new(0.35, 0.2, 0.1),
+			black,
+			Enum.Material.Slate,
+			nil,
+			Vector3.new(40, 10, 30)
+		),
+		part(
+			Vector3.new(0.45, 0.4, 0.4),
+			Vector3.new(-0.3, 0.25, 0.15),
+			black,
+			Enum.Material.Slate,
+			nil,
+			Vector3.new(10, 45, 20)
+		),
+	}
+end
+
 -- Colours other catalogs reuse.
 IconShapes.COLORS = {
 	WOOD = WOOD,

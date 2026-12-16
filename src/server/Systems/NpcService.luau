@@ -19,6 +19,9 @@
 --
 -- The NPC model's attributes, for clients:
 --   Talking   how many players are talking to it right now (0 = working)
+--
+-- A model with no NpcId at all is a character still waiting for its script
+-- (no prompt; it just stands idle).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -272,6 +275,12 @@ local function setup(model: Instance)
 		return
 	end
 	local id = model:GetAttribute("NpcId")
+	if id == nil then
+		-- No NpcId yet: a character waiting for their script (the
+		-- Woodcutter, the Fisher, the Combat Trainer). They just stand idle.
+		playIdle(model)
+		return
+	end
 	local npc = if typeof(id) == "string" then NpcDefs.get(id) else nil
 	if npc == nil then
 		warn(`[NPC] {model:GetFullName()} has no valid NpcId attribute`)
@@ -281,11 +290,10 @@ local function setup(model: Instance)
 	homes[model] = model:GetPivot()
 	model:SetAttribute("Talking", 0)
 	addPrompt(model, npc)
-	-- The Smith's work loop replaces the idle while nobody is talking to him
-	-- (Client/Controllers/NpcAnimController).
-	if model:GetAttribute("Work") == nil then
-		playIdle(model)
-	end
+	-- Everyone idles, the Smith too: the generated NPC models rest in a
+	-- T-pose, so without it his arms would stick out. His work loop
+	-- (Client/Controllers/NpcAnimController) swings the arm on top.
+	playIdle(model)
 end
 
 -- The NPC model for an id, if it's in the world.

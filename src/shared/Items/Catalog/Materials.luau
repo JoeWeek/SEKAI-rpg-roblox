@@ -1,5 +1,6 @@
 --!strict
--- Gathered and crafted materials: ores, bars and crops. Gathering (the
+-- Gathered and crafted materials: ores, coal, bars, logs, crops and forest
+-- forage. Gathering (the
 -- skill NPCs' system) gives these with InventoryService.give.
 
 local IconShapes = require(script.Parent.Parent.IconShapes)
@@ -14,7 +15,7 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Copper Ore",
 		kind = "Material",
 		rarity = "Common",
-		note = "Smelt two into a copper bar.",
+		note = "Smelt two with a lump of coal into a copper bar.",
 		icon = IconShapes.ore(COPPER),
 	},
 	{
@@ -22,8 +23,16 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Iron Ore",
 		kind = "Material",
 		rarity = "Uncommon",
-		note = "Smelt two into an iron bar.",
+		note = "Smelt two with two lumps of coal into an iron bar.",
 		icon = IconShapes.ore(Color3.fromRGB(150, 110, 95)),
+	},
+	{
+		id = "Coal",
+		name = "Coal",
+		kind = "Material",
+		rarity = "Common",
+		note = "Burns hot. The furnace needs it to smelt ore into bars.",
+		icon = IconShapes.coal(),
 	},
 	{
 		id = "CopperBar",
@@ -72,6 +81,38 @@ local rows: { ItemTypes.ItemRow } = {
 		rarity = "Common",
 		note = "Crisp and red, from the orchard.",
 		icon = IconShapes.apple(Color3.fromRGB(190, 40, 40)),
+	},
+	{
+		id = "Logs",
+		name = "Logs",
+		kind = "Material",
+		rarity = "Common",
+		note = "Cut from a full-grown forest tree.",
+		icon = IconShapes.logs(),
+	},
+	{
+		id = "Blackberries",
+		name = "Blackberries",
+		kind = "Material",
+		rarity = "Common",
+		note = "Picked from the brambles in the forest.",
+		icon = IconShapes.berries(Color3.fromRGB(40, 28, 48)),
+	},
+	{
+		id = "Elderberries",
+		name = "Elderberries",
+		kind = "Material",
+		rarity = "Uncommon",
+		note = "Tiny dark berries from the elder bushes deep in the forest.",
+		icon = IconShapes.berries(Color3.fromRGB(70, 34, 80)),
+	},
+	{
+		id = "WildPlum",
+		name = "Wild Plum",
+		kind = "Material",
+		rarity = "Common",
+		note = "Sweet and dusty purple, from the plum trees in the forest.",
+		icon = IconShapes.apple(Color3.fromRGB(96, 42, 92)),
 	},
 }
 

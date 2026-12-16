@@ -21,7 +21,7 @@ export type EquipSlot =
 	| "Amulet"
 
 -- What a tool is for (gathering checks this, see InventoryService.findTool).
-export type ToolKind = "Pickaxe" | "Sickle" | "Hammer" | "Axe"
+export type ToolKind = "Pickaxe" | "Sickle" | "Hammer" | "Axe" | "Rod"
 
 -- A skill level an item needs before it can be equipped.
 export type Requirement = {

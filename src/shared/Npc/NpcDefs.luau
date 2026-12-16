@@ -138,7 +138,7 @@ local NPCS: { [string]: NpcDef } = {
 					action = "gift",
 				},
 				{
-					text = "Smelting first: take your ore to the furnace by the mine. Two ores make one bar.",
+					text = "Smelting first: take your ore to the furnace by the mine, with coal to burn. Two ores and some coal make one bar.",
 				},
 				{
 					text = "Refining is finer work: bring me your gear, some coin and grinding material, and we'll make it stronger.",

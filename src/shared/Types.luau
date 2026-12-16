@@ -2,12 +2,12 @@
 -- Shared type definitions. Anything that crosses the client/server boundary
 -- (saved data shape, remote payloads) is typed here so both sides agree.
 
--- The five skills. Each skill level adds a % to its linked stat. Character
+-- The six skills. Each skill level adds a % to its linked stat. Character
 -- level is a separate progression (see Shared/Progression/CharLevel).
-export type SkillName = "Combat" | "Farming" | "Mining" | "Foraging" | "Artisanry"
+export type SkillName = "Combat" | "Farming" | "Mining" | "Foraging" | "Artisanry" | "Fishing"
 
 -- Stats that skill levels feed into.
-export type StatName = "Damage" | "Health" | "Defense" | "Speed" | "Intelligence"
+export type StatName = "Damage" | "Health" | "Defense" | "Speed" | "Intelligence" | "Luck"
 
 export type ClassName = "Warrior"
 
@@ -28,6 +28,7 @@ export type Stats = {
 	Defense: number,
 	Speed: number,
 	Intelligence: number,
+	Luck: number,
 }
 
 -- One pile of an item: `n` of item `id` (see Shared/Items/ItemDefs). Gear
