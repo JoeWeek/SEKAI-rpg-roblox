@@ -5,17 +5,23 @@
 -- line under it as you hold. On a phone, tap the plate.
 --
 -- Prompts with the Default style keep Roblox's look.
+--
+-- It also gives every interact prompt (tagged Config.INTERACT.TAG by the
+-- server) the player's own Interact key from Menu -> Controls.
 
+local CollectionService = game:GetService("CollectionService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Theme", "Widgets", "HudEvents" } do
+for _, name in { "Theme", "Widgets", "HudEvents", "Keybinds" } do
 	uiFolder:WaitForChild(name)
 end
+local Config = require(ReplicatedStorage.Shared.Config)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
 
@@ -42,8 +48,15 @@ local function keyText(prompt: ProximityPrompt, inputType: Enum.ProximityPromptI
 	elseif inputType == Enum.ProximityPromptInputType.Gamepad then
 		return GAMEPAD_NAMES[prompt.GamepadKeyCode] or prompt.GamepadKeyCode.Name
 	end
-	local name = UserInputService:GetStringForKeyCode(prompt.KeyboardKeyCode)
-	return if name ~= "" then name:upper() else prompt.KeyboardKeyCode.Name
+	return Keybinds.text(prompt.KeyboardKeyCode)
+end
+
+-- The player's Interact key on one tagged prompt (a client-side change: the
+-- server's copy keeps the default, and only this player's input uses it).
+local function applyInteractKey(instance: Instance)
+	if instance:IsA("ProximityPrompt") then
+		instance.KeyboardKeyCode = Keybinds.get("Interact")
+	end
 end
 
 local function build(
@@ -216,6 +229,16 @@ local function build(
 end
 
 function PromptController.start()
+	for _, prompt in CollectionService:GetTagged(Config.INTERACT.TAG) do
+		applyInteractKey(prompt)
+	end
+	CollectionService:GetInstanceAddedSignal(Config.INTERACT.TAG):Connect(applyInteractKey)
+	Keybinds.changed:connect(function()
+		for _, prompt in CollectionService:GetTagged(Config.INTERACT.TAG) do
+			applyInteractKey(prompt)
+		end
+	end)
+
 	-- A plain Folder: a BillboardGui inside a ScreenGui is never drawn.
 	local gui = make("Folder", {
 		Name = "SekaiPrompts",

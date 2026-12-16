@@ -683,14 +683,12 @@ local function showBanner(titleText: string, color: Color3, lines: { string }, h
 end
 
 local function showSkillLevelUp(skill: SkillName, newLevel: number, levelsGained: number)
-	local stat: StatName = Config.SKILL_STATS[skill]
-	local gain = levelsGained * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
-	showBanner(
-		`{skill:upper()} LEVEL {newLevel}`,
-		Theme.SKILL_COLORS[skill],
-		{ `+{formatStat(gain)}% {stat}` },
-		0.24
-	)
+	local lines = {}
+	for _, stat: StatName in Config.SKILL_STATS[skill] do
+		local gain = levelsGained * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
+		table.insert(lines, `+{formatStat(gain)}% {Config.STAT_LABELS[stat] or stat}`)
+	end
+	showBanner(`{skill:upper()} LEVEL {newLevel}`, Theme.SKILL_COLORS[skill], lines, 0.24)
 end
 
 local function showCharLevelUp(newLevel: number, oldLevel: number)

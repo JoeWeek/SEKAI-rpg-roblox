@@ -32,7 +32,8 @@
 --
 -- CombatEvent (server -> clients):
 --   "Action",    player, moveId              another player's move, for visuals
---   "Hit",       target Model, amount, attacker Player?, big boolean
+--   "Hit",       target Model, amount, attacker Player?, big boolean,
+--                crit boolean (a critical hit: Crit Chance / Crit Damage)
 --   "Dodged",    target Model                attack missed thanks to i-frames
 --   "Telegraph", center Vector3, radius, windup   (sent by MobService)
 
@@ -157,6 +158,10 @@ local function damageTargets(player: Player, targets: { Model }, move: Move)
 			MobService.getDefense(target),
 			random:NextNumber()
 		)
+		local crit = CombatMath.isCrit(stats.CritChance, random:NextNumber())
+		if crit then
+			amount = CombatMath.critHit(amount, stats.CritDamage)
+		end
 		local dealt = MobService.damage(target, amount, player)
 		if dealt > 0 then
 			hits += 1
@@ -165,7 +170,8 @@ local function damageTargets(player: Player, targets: { Model }, move: Move)
 				target,
 				dealt,
 				player,
-				multiplier >= WarriorKit.BIG_HIT
+				multiplier >= WarriorKit.BIG_HIT,
+				crit
 			)
 		end
 	end

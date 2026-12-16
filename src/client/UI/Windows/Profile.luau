@@ -100,7 +100,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	apLabel.AutomaticSize = Enum.AutomaticSize.X
 	apLabel.Size = UDim2.fromOffset(0, 20)
 	apLabel.LayoutOrder = 1
-	local closeButton = WindowParts.closeButton(header.right, "C", close)
+	local closeButton = WindowParts.closeButton(header.right, "Profile", close)
 	closeButton.LayoutOrder = 2
 
 	local pages: { [string]: Frame } = {}
@@ -185,16 +185,18 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	statsBox.Position = UDim2.fromOffset(0, CHARACTER_HEIGHT + 16)
 	statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, BODY_HEIGHT - CHARACTER_HEIGHT - 16)
 	Widgets.padding(statsContent, 18, 18)
-	Widgets.list(statsContent, Enum.FillDirection.Vertical, 10)
+	-- Seven rows: 24 (title) + 7 * 32 + 7 * 8 (gaps) = 304 of the 314 there.
+	Widgets.list(statsContent, Enum.FillDirection.Vertical, 8)
 	Widgets.titleRule(statsContent, "Stats", 0)
 	local statValues: { [string]: TextLabel } = {}
 	local statPcts: { [string]: TextLabel } = {}
 	for index, stat: StatName in Config.STATS do
-		local row = WindowParts.row(statsContent, 36, index)
+		local row = WindowParts.row(statsContent, 32, index)
 		local dot = Widgets.diamond(row, 7, Theme.STAT_COLORS[stat])
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
 		dot.Position = UDim2.new(0, 16, 0.5, 0)
-		local name = Widgets.label(row, stat, 13, Theme.TEXT, Theme.FONT_BOLD)
+		local name =
+			Widgets.label(row, Config.STAT_LABELS[stat] or stat, 13, Theme.TEXT, Theme.FONT_BOLD)
 		name.AnchorPoint = Vector2.new(0, 0.5)
 		name.Position = UDim2.new(0, 28, 0.5, 0)
 		name.Size = UDim2.fromOffset(120, 18)
@@ -325,17 +327,28 @@ function Profile.build(parent: Instance, close: () -> ()): View
 			else "Everything is unlocked"
 
 		for _, stat: StatName in Config.STATS do
-			statValues[stat].Text = formatStat(getNumber(`Stat_{stat}`))
-			local pct = getNumber(`StatPct_{stat}`)
-			statPcts[stat].Text = if pct > 0 then percent(pct) else ""
+			local value = getNumber(`Stat_{stat}`)
+			if Config.POINT_STATS[stat] then
+				-- Already a %: no stat% beside it.
+				statValues[stat].Text = percent(value)
+				statPcts[stat].Text = ""
+			else
+				statValues[stat].Text = formatStat(value)
+				local pct = getNumber(`StatPct_{stat}`)
+				statPcts[stat].Text = if pct > 0 then percent(pct) else ""
+			end
 		end
 
 		for _, skill: SkillName in Config.SKILLS do
 			local row = skillRows[skill]
 			local level, skillInto, skillNeeded = SkillMath.progress(getNumber(`Xp_{skill}`))
-			local stat: StatName = Config.SKILL_STATS[skill]
 			row.level.Text = `LV {level}`
-			row.bonus.Text = `+{percent(level * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat])} {stat}`
+			local bonuses = {}
+			for _, stat: StatName in Config.SKILL_STATS[skill] do
+				local gain = level * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
+				table.insert(bonuses, `+{percent(gain)} {Config.STAT_LABELS[stat] or stat}`)
+			end
+			row.bonus.Text = table.concat(bonuses, ", ")
 			row.xp.Text = if skillNeeded > 0
 				then `{formatNumber(skillInto)} / {formatNumber(skillNeeded)} XP`
 				else "MAX"

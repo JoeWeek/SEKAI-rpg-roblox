@@ -2,7 +2,8 @@
 -- CombatController: Warrior controls, instant feedback, and the skill key
 -- list (bottom right of the HUD).
 --
--- Controls (keyboard+mouse / gamepad / touch buttons):
+-- Controls (keyboard+mouse / gamepad / touch buttons; the keyboard keys are
+-- the defaults, players can change them in Menu -> Controls, UI/Keybinds):
 --   Light attack  Left click (hold to keep swinging) / X / "Attack"
 --   Sword throw   Hold right click or F / Y / "Throw" to aim, let go to throw
 --   Skill         E / R1 / "Slam"
@@ -52,10 +53,11 @@ local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "HudEvents", "Theme", "Widgets" } do
+for _, name in { "HudEvents", "Keybinds", "Theme", "Widgets" } do
 	uiFolder:WaitForChild(name)
 end
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
 script.Parent:WaitForChild("GatherController")
@@ -87,6 +89,7 @@ local DAMAGE_COLOR = Color3.fromRGB(255, 255, 255)
 local BIG_DAMAGE_COLOR = Color3.fromRGB(255, 205, 80)
 local TAKEN_COLOR = Color3.fromRGB(255, 80, 80)
 local DODGE_COLOR = Color3.fromRGB(140, 210, 255)
+local CRIT_COLOR = Color3.fromRGB(255, 140, 60)
 
 local CombatController = {}
 
@@ -616,12 +619,14 @@ end
 
 -- Action bar ---------------------------------------------------------------
 
-local SLOT_INFO: { { action: ActionName, keys: string } } = {
-	{ action = "Light", keys = "LMB" },
-	{ action = "Throw", keys = "F" },
-	{ action = "Skill", keys = "E" },
-	{ action = "Ultimate", keys = "R" },
-	{ action = "Dodge", keys = "Q" },
+-- `bind`: the Keybinds action whose key the keycap shows (the combo stays
+-- on the left mouse button).
+local SLOT_INFO: { { action: ActionName, bind: Keybinds.Action? } } = {
+	{ action = "Light" },
+	{ action = "Throw", bind = "Throw" },
+	{ action = "Skill", bind = "Skill" },
+	{ action = "Ultimate", bind = "Ultimate" },
+	{ action = "Dodge", bind = "Dodge" },
 }
 local ROW_HEIGHT = 24
 local ROW_GAP = 4
@@ -659,7 +664,10 @@ local function buildActionBar()
 			Parent = list,
 		})
 		-- Keys line up on their right edge, so the names start together.
-		local key = Widgets.keycap(row, info.keys)
+		local key = Widgets.keycap(row, "LMB")
+		if info.bind then
+			Keybinds.label(key, info.bind)
+		end
 		key.AnchorPoint = Vector2.new(1, 0.5)
 		key.Position = UDim2.new(0, KEY_COLUMN - 10, 0.5, 0)
 		key.Size = UDim2.fromOffset(18, 20)
@@ -796,7 +804,11 @@ local function bindInputs()
 	)
 	ContextActionService:SetTitle("SekaiLight", "Attack")
 	ContextActionService:SetPosition("SekaiLight", UDim2.new(1, -190, 1, -110))
+end
 
+-- The keys players can change (Menu -> Controls). Bound again whenever
+-- Keybinds change; binding a name again replaces its old keys.
+local function bindKeyActions()
 	-- Sword throw: hold to aim, let go to throw. Right click still turns the
 	-- camera while it's held, which is how you aim.
 	ContextActionService:BindAction(
@@ -814,7 +826,7 @@ local function bindInputs()
 		end,
 		true,
 		Enum.UserInputType.MouseButton2,
-		Enum.KeyCode.F,
+		Keybinds.get("Throw"),
 		Enum.KeyCode.ButtonY
 	)
 	ContextActionService:SetTitle("SekaiThrow", "Throw")
@@ -825,7 +837,7 @@ local function bindInputs()
 		"Skill",
 		"Slam",
 		UDim2.new(1, -260, 1, -175),
-		Enum.KeyCode.E,
+		Keybinds.get("Skill"),
 		Enum.KeyCode.ButtonR1
 	)
 	bindAction(
@@ -833,7 +845,7 @@ local function bindInputs()
 		"Ultimate",
 		"Ult",
 		UDim2.new(1, -185, 1, -200),
-		Enum.KeyCode.R,
+		Keybinds.get("Ultimate"),
 		Enum.KeyCode.ButtonL1
 	)
 	bindAction(
@@ -841,7 +853,7 @@ local function bindInputs()
 		"Dodge",
 		"Dodge",
 		UDim2.new(1, -110, 1, -200),
-		Enum.KeyCode.Q,
+		Keybinds.get("Dodge"),
 		Enum.KeyCode.ButtonB
 	)
 
@@ -851,14 +863,21 @@ local function bindInputs()
 			toggleSword()
 		end
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.Z, Enum.KeyCode.DPadUp)
+	end, true, Keybinds.get("Sword"), Enum.KeyCode.DPadUp)
 	ContextActionService:SetTitle("SekaiSword", "Sword")
 	ContextActionService:SetPosition("SekaiSword", UDim2.new(1, -110, 1, -275))
 end
 
 -- Server events ------------------------------------------------------------
 
-local function onCombatEvent(kind: unknown, a: unknown, b: unknown, c: unknown, d: unknown)
+local function onCombatEvent(
+	kind: unknown,
+	a: unknown,
+	b: unknown,
+	c: unknown,
+	d: unknown,
+	e: unknown
+)
 	if kind == "Hit" then
 		if typeof(a) ~= "Instance" or not a:IsA("Model") or typeof(b) ~= "number" then
 			return
@@ -871,7 +890,17 @@ local function onCombatEvent(kind: unknown, a: unknown, b: unknown, c: unknown, 
 			Fx.hitFlash(target)
 			Fx.shake(0.4)
 		else
-			Fx.floatText(target, tostring(b), if big then BIG_DAMAGE_COLOR else DAMAGE_COLOR, big)
+			if e == true then
+				-- A critical hit (the attacker's Crit Chance).
+				Fx.floatText(target, `{b}!`, CRIT_COLOR, true)
+			else
+				Fx.floatText(
+					target,
+					tostring(b),
+					if big then BIG_DAMAGE_COLOR else DAMAGE_COLOR,
+					big
+				)
+			end
 			if attacker ~= player then
 				Fx.hitFlash(target)
 			end
@@ -928,6 +957,8 @@ function CombatController.start()
 	ThrowGrip.start()
 	local gui = buildActionBar()
 	bindInputs()
+	bindKeyActions()
+	Keybinds.changed:connect(bindKeyActions)
 	-- Hotbar slot 1 is the primary weapon: its key draws or sheathes it.
 	HudEvents.hotbarUsed:connect(function(slot)
 		if slot == 1 then

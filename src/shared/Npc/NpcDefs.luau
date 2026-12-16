@@ -138,7 +138,7 @@ local NPCS: { [string]: NpcDef } = {
 					action = "gift",
 				},
 				{
-					text = "Smelting first: take your ore to the furnace by the mine. Two ores make one bar.",
+					text = "Smelting first: take your ore to the furnace by the mine, with coal to burn. Two ores and a lump of coal make one bar.",
 				},
 				{
 					text = "Refining is finer work: bring me your gear, some coin and grinding material, and we'll make it stronger.",
@@ -153,6 +153,78 @@ local NPCS: { [string]: NpcDef } = {
 			},
 			again = {
 				{ text = "Bring me ore and coin and we'll talk. Mind the sparks." },
+			},
+		},
+	},
+
+	Lumberjack = {
+		id = "Lumberjack",
+		name = "Lumberjack",
+		title = "Lumberjack",
+		gift = "StarterAxe",
+		lessons = { "Woodcutting" },
+		talk = {
+			first = {
+				{
+					text = "Stand clear of that oak, friend, it's coming down. ... There. What brings you to the woods?",
+				},
+				{
+					text = "Want to try your hand at felling? You'll need an axe. Take this one, the edge is fresh.",
+					action = "gift",
+				},
+				{
+					text = "Hold it from your hotbar and left-click a grown tree. A few good chops and down she goes, logs and all.",
+				},
+				{
+					text = "A felled tree leaves a stump, and a sapling sprouts from it in time. Leave the young ones be until they're grown.",
+				},
+				{ text = "Bigger oaks take a steadier arm. Work your way up." },
+			},
+			lost = {
+				{
+					text = "Lost your axe in the brush? Happens to the best of us. Here's another.",
+					action = "gift",
+				},
+			},
+			again = {
+				{ text = "Plenty of grown trees around the cabin. Mind where they fall." },
+			},
+		},
+	},
+
+	Fisherman = {
+		id = "Fisherman",
+		name = "Fisherman",
+		title = "Fisherman",
+		gift = "StarterRod",
+		lessons = { "Fishing" },
+		talk = {
+			first = {
+				{
+					text = "Shh, you'll scare the fish. ... Ah, never mind, they weren't biting anyway. Fancy a go?",
+				},
+				{
+					text = "Here, take this rod. Cane and cork, nothing fancy, but it's landed plenty.",
+					action = "gift",
+				},
+				{
+					text = "Hold it from your hotbar, hold left click to wind up and let go to cast. Watch the float.",
+				},
+				{
+					text = "When it dips, click quick to hook it. Then hold to lift the green bar and keep the fish inside it until it tires.",
+				},
+				{
+					text = "Perch and trout are easy. The pale eel from the deep water, though, that's a catch worth bragging about.",
+				},
+			},
+			lost = {
+				{
+					text = "Dropped your rod in the lake? Ha! Take my spare, and hold on tight this time.",
+					action = "gift",
+				},
+			},
+			again = {
+				{ text = "Water's calm today. Good fishing weather." },
 			},
 		},
 	},

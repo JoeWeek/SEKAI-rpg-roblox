@@ -136,7 +136,7 @@ end
 -- The skill that raises each stat ("Damage" -> "Combat").
 local function skillFor(stat: StatName): SkillName?
 	for _, skill: SkillName in Config.SKILLS do
-		if Config.SKILL_STATS[skill] == stat then
+		if table.find(Config.SKILL_STATS[skill], stat) then
 			return skill
 		end
 	end
@@ -145,6 +145,11 @@ end
 
 local function rarityColor(def: ItemDef?): Color3
 	return if def then Theme.RARITY_COLORS[def.rarity] or Theme.TEXT else Theme.DIM
+end
+
+-- A stat's name as players read it ("CritChance" -> "Crit Chance").
+local function statLabel(stat: StatName): string
+	return Config.STAT_LABELS[stat] or stat
 end
 
 -- Why you can't put `def` on right now (nil if you can).
@@ -200,7 +205,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 
 	local header = WindowParts.header(root, WIDTH)
 	WindowParts.titlePlate(header.center, "Inventory")
-	WindowParts.closeButton(header.right, "I", close)
+	WindowParts.closeButton(header.right, "Inventory", close)
 
 	local cells: { Cell } = {}
 	local bagCells: { Cell } = {}
@@ -340,27 +345,28 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	local statsBox, stats = Widgets.panel(root, "Stats")
 	statsBox.Position = UDim2.fromOffset(0, BODY_TOP + EQUIP_HEIGHT + 16)
 	statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, HEIGHT - BODY_TOP - EQUIP_HEIGHT - 16)
-	Widgets.padding(stats, 14, 14)
+	-- Seven stats in two columns: 4 rows * 31 + 3 * 4 = 136, the room there.
+	Widgets.padding(stats, 14, 12)
 	Widgets.make("UIGridLayout", {
-		CellSize = UDim2.new(0.5, -4, 0, 38),
-		CellPadding = UDim2.fromOffset(8, 8),
+		CellSize = UDim2.new(0.5, -4, 0, 31),
+		CellPadding = UDim2.fromOffset(8, 4),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = stats,
 	})
 	local statValues: { [string]: TextLabel } = {}
 	local statSources: { [string]: TextLabel } = {}
 	for index, stat: StatName in Config.STATS do
-		local tile = WindowParts.row(stats, 38, index)
-		local name = Widgets.label(tile, stat, 13, Theme.TEXT, Theme.FONT_BOLD)
-		name.Position = UDim2.fromOffset(10, 3)
-		name.Size = UDim2.new(1, -70, 0, 16)
-		local source = Widgets.label(tile, "", 11, Theme.MUTED)
-		source.Position = UDim2.fromOffset(10, 19)
-		source.Size = UDim2.new(1, -70, 0, 14)
-		local value = Widgets.label(tile, "0", 18, Theme.TEXT, Theme.FONT_HEAVY)
+		local tile = WindowParts.row(stats, 31, index)
+		local name = Widgets.label(tile, statLabel(stat), 12, Theme.TEXT, Theme.FONT_BOLD)
+		name.Position = UDim2.fromOffset(10, 2)
+		name.Size = UDim2.new(1, -66, 0, 15)
+		local source = Widgets.label(tile, "", 10, Theme.MUTED)
+		source.Position = UDim2.fromOffset(10, 16)
+		source.Size = UDim2.new(1, -66, 0, 12)
+		local value = Widgets.label(tile, "0", 16, Theme.TEXT, Theme.FONT_HEAVY)
 		value.AnchorPoint = Vector2.new(1, 0.5)
 		value.Position = UDim2.new(1, -10, 0.5, 0)
-		value.Size = UDim2.fromOffset(70, 22)
+		value.Size = UDim2.fromOffset(60, 20)
 		value.TextXAlignment = Enum.TextXAlignment.Right
 		statValues[stat] = value
 		statSources[stat] = source
@@ -579,7 +585,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			if flat ~= 0 then
 				any = true
 				table.insert(lines, {
-					text = `{signed(flat)} {stat} vs {wornDef.name}`,
+					text = `{signed(flat)} {statLabel(stat)} vs {wornDef.name}`,
 					color = if flat > 0 then Theme.GOOD else Theme.BAD,
 					size = 12,
 				})
@@ -587,7 +593,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			if pct ~= 0 then
 				any = true
 				table.insert(lines, {
-					text = `{signed(pct)}% {stat} vs {wornDef.name}`,
+					text = `{signed(pct)}% {statLabel(stat)} vs {wornDef.name}`,
 					color = if pct > 0 then Theme.GOOD else Theme.BAD,
 					size = 12,
 				})
@@ -643,14 +649,14 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			if flat then
 				table.insert(
 					lines,
-					{ text = `{signed(flat)} {stat}`, color = Theme.TEXT, size = 14 }
+					{ text = `{signed(flat)} {statLabel(stat)}`, color = Theme.TEXT, size = 14 }
 				)
 			end
 			local pct = if def.bonus then def.bonus[stat] else nil
 			if pct then
 				table.insert(
 					lines,
-					{ text = `{signed(pct)}% {stat}`, color = Theme.TEXT, size = 14 }
+					{ text = `{signed(pct)}% {statLabel(stat)}`, color = Theme.TEXT, size = 14 }
 				)
 			end
 		end
@@ -1112,7 +1118,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		refreshItems()
 		refreshAvatar()
 		for _, stat: StatName in Config.STATS do
-			statValues[stat].Text = formatStat(getNumber(`Stat_{stat}`))
+			local value = formatStat(getNumber(`Stat_{stat}`))
+			statValues[stat].Text = if Config.POINT_STATS[stat] then `{value}%` else value
 			local skill = skillFor(stat)
 			statSources[stat].Text = if skill
 				then `{skill} Lv {SkillMath.levelFromXp(getNumber(`Xp_{skill}`))}`

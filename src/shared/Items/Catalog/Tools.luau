@@ -39,6 +39,26 @@ local rows: { ItemTypes.ItemRow } = {
 		note = "A gift from the smith, for smelting and refining.",
 		icon = IconShapes.hammer(Color3.fromRGB(95, 98, 108)),
 	},
+	{
+		id = "StarterAxe",
+		name = "Woodcutter's Axe",
+		kind = "Tool",
+		rarity = "Common",
+		tool = "Axe",
+		sellable = false,
+		note = "Chops full-grown forest trees into logs.",
+		icon = IconShapes.axe(IRON),
+	},
+	{
+		id = "StarterRod",
+		name = "Starter Rod",
+		kind = "Tool",
+		rarity = "Common",
+		tool = "Rod",
+		sellable = false,
+		note = "A simple rod for the lake. Click to cast, click again when a fish bites.",
+		icon = IconShapes.rod(),
+	},
 }
 
 return rows

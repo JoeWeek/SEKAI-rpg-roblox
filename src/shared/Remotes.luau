@@ -15,6 +15,11 @@
 --   DialogueEvent  server -> owner   (kind, ...)     see NpcService
 --   DialogueRequest client -> server (kind, ...)     see NpcService
 --   Notice         server -> owner   (text)          a short message on screen
+--   FurnaceRequest client -> server  (kind, ...)     see SmeltingService
+--   FurnaceEvent   server -> owner   (kind, ...)     open the Furnace window, progress
+--   FishingRequest client -> server  (kind, ...)     cast, hook, reel; see FishingService
+--   FishingEvent   server -> clients (kind, ...)     bobbers, bites, catches
+--   QuestBoardEvent server -> owner  (board)         open the quest board up close
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -32,6 +37,11 @@ export type RemoteName =
 	| "DialogueEvent"
 	| "DialogueRequest"
 	| "Notice"
+	| "FurnaceRequest"
+	| "FurnaceEvent"
+	| "FishingRequest"
+	| "FishingEvent"
+	| "QuestBoardEvent"
 
 local FOLDER_NAME = "Remotes"
 

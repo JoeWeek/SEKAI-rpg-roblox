@@ -11,6 +11,10 @@
 -- Flat values: the class's base stats, the held weapon's damage (instead
 -- of the class's base Damage), Config.CHAR_HP_PER_LEVEL Health per
 -- character level, and worn gear's flat stats (armour's Defense...).
+--
+-- Config.POINT_STATS (Crit Chance, Crit Damage) are percentages already:
+-- their bonuses add straight onto the flat value (5% + 2% = 7%), and
+-- their stat% is 100 + those bonuses, for display only.
 
 local Config = require(script.Parent.Parent.Config)
 local SkillMath = require(script.Parent.Parent.SkillMath)
@@ -59,14 +63,17 @@ function StatMath.compute(input: StatInput): (Stats, Stats, Stats)
 		percent[stat] = 100 + (if input.bonusPercent then input.bonusPercent[stat] or 0 else 0)
 	end
 	for _, skill: SkillName in Config.SKILLS do
-		local stat: StatName = Config.SKILL_STATS[skill]
 		local level = SkillMath.levelFromXp(input.skillXp[skill] or 0)
-		percent[stat] += level * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
+		for _, stat: StatName in Config.SKILL_STATS[skill] do
+			percent[stat] += level * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
+		end
 	end
 
 	local final: { [StatName]: number } = {}
 	for _, stat: StatName in Config.STATS do
-		final[stat] = flat[stat] * percent[stat] / 100
+		final[stat] = if Config.POINT_STATS[stat]
+			then flat[stat] + percent[stat] - 100
+			else flat[stat] * percent[stat] / 100
 	end
 	return (final :: any) :: Stats, (flat :: any) :: Stats, (percent :: any) :: Stats
 end

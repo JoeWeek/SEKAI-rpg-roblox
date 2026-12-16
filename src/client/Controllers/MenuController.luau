@@ -8,6 +8,9 @@
 --   K    Skills     your class's moves (Skills)
 --   M    Map        not built yet: shows "Map coming soon"
 --
+-- Those are the default keys; players can change them in Menu -> Controls
+-- (UI/Keybinds), and the keycaps here follow.
+--
 -- Tab used to show Roblox's player list; that list is turned off so Tab
 -- only opens the Menu.
 --
@@ -27,7 +30,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Theme", "Widgets", "HudEvents", "UiSounds", "Windows" } do
+for _, name in { "Theme", "Widgets", "HudEvents", "UiSounds", "Windows", "Keybinds" } do
 	uiFolder:WaitForChild(name)
 end
 local windowsFolder = uiFolder:WaitForChild("Windows")
@@ -35,6 +38,7 @@ for _, name in { "WindowParts", "Inventory", "Profile", "Skills", "GameMenu" } d
 	windowsFolder:WaitForChild(name)
 end
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local UiSounds = require(script.Parent.Parent.UI.UiSounds)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
@@ -58,21 +62,19 @@ type Window = {
 	fit: UIScale,
 }
 
-local KEYS: { [Enum.KeyCode]: WindowName | "Map" } = {
-	[Enum.KeyCode.I] = "Inventory",
-	[Enum.KeyCode.C] = "Profile",
-	[Enum.KeyCode.K] = "Skills",
-	[Enum.KeyCode.Tab] = "Menu",
-	[Enum.KeyCode.M] = "Map",
-}
+-- The window ids, which are also their Keybinds actions.
+local KEY_ACTIONS: { WindowName | "Map" } = { "Inventory", "Profile", "Skills", "Menu", "Map" }
+
+-- Key -> window, from the player's Keybinds (see bindKeys).
+local keys: { [Enum.KeyCode]: WindowName | "Map" } = {}
 
 -- The bottom-left buttons, left to right.
-local BUTTONS: { { id: WindowName | "Map", key: string, label: string } } = {
-	{ id = "Menu", key = "Tab", label = "Menu" },
-	{ id = "Inventory", key = "I", label = "Inventory" },
-	{ id = "Profile", key = "C", label = "Profile" },
-	{ id = "Skills", key = "K", label = "Skills" },
-	{ id = "Map", key = "M", label = "Map" },
+local BUTTONS: { { id: WindowName | "Map", label: string } } = {
+	{ id = "Menu", label = "Menu" },
+	{ id = "Inventory", label = "Inventory" },
+	{ id = "Profile", label = "Profile" },
+	{ id = "Skills", label = "Skills" },
+	{ id = "Map", label = "Map" },
 }
 local BUTTON_SIZE = 44
 local BUTTON_GAP = 10
@@ -500,7 +502,8 @@ local function buildNav()
 		Widgets.stroke(inner, Color3.new(0, 0, 0), 2, 0.3)
 		buildIcon(button, info.id)
 
-		local key = Widgets.keycap(button, info.key)
+		local key = Widgets.keycap(button, "")
+		Keybinds.label(key, info.id :: Keybinds.Action)
 		key.AnchorPoint = Vector2.new(1, 1)
 		key.Position = UDim2.new(1, 5, 1, 6)
 		key.BackgroundColor3 = Theme.TRACK
@@ -540,7 +543,7 @@ local function onMenuKey(
 	state: Enum.UserInputState,
 	input: InputObject
 ): Enum.ContextActionResult
-	local id: (WindowName | "Map")? = KEYS[input.KeyCode]
+	local id: (WindowName | "Map")? = keys[input.KeyCode]
 	if id == nil then
 		return Enum.ContextActionResult.Pass
 	end
@@ -548,6 +551,25 @@ local function onMenuKey(
 		activate(id)
 	end
 	return Enum.ContextActionResult.Sink
+end
+
+-- (Re)binds the window keys to the player's current Keybinds.
+local function bindKeys()
+	table.clear(keys)
+	local list = {}
+	for _, id in KEY_ACTIONS do
+		local key = Keybinds.get(id :: Keybinds.Action)
+		keys[key] = id :: WindowName | "Map"
+		table.insert(list, key)
+	end
+	ContextActionService:UnbindAction("SekaiMenus")
+	ContextActionService:BindActionAtPriority(
+		"SekaiMenus",
+		onMenuKey,
+		false,
+		Enum.ContextActionPriority.High.Value,
+		table.unpack(list)
+	)
 end
 
 function MenuController.start()
@@ -585,17 +607,8 @@ function MenuController.start()
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescaleOpenWindow)
 	end
 
-	local keys = {}
-	for key in KEYS do
-		table.insert(keys, key)
-	end
-	ContextActionService:BindActionAtPriority(
-		"SekaiMenus",
-		onMenuKey,
-		false,
-		Enum.ContextActionPriority.High.Value,
-		table.unpack(keys)
-	)
+	bindKeys()
+	Keybinds.changed:connect(bindKeys)
 end
 
 return MenuController

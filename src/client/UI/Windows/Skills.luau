@@ -123,7 +123,7 @@ function Skills.build(parent: Instance, close: () -> ()): View
 	apLabel.AutomaticSize = Enum.AutomaticSize.X
 	apLabel.Size = UDim2.fromOffset(0, 20)
 	apLabel.LayoutOrder = 1
-	local closeButton = WindowParts.closeButton(header.right, "K", close)
+	local closeButton = WindowParts.closeButton(header.right, "Skills", close)
 	closeButton.LayoutOrder = 2
 
 	-- Left: the loadout, key by key.
