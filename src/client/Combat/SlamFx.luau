@@ -33,9 +33,8 @@ local TAU = math.pi * 2
 
 -- Look ------------------------------------------------------------------------
 
--- Pale, slightly cool wind and dusty shockwaves (the game's muted palette).
--- Shockwave bands aren't lit by the sun, so they're kept dim and see-through.
-local WIND_COLOR = Color3.fromRGB(214, 222, 230)
+-- Dusty shockwaves and dust (the game's muted palette). Shockwave bands
+-- aren't lit by the sun, so they're kept dim and see-through.
 local WAVE_COLOR = Color3.fromRGB(196, 186, 164)
 local DUST_COLOR = Color3.fromRGB(196, 182, 156)
 local DUST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
@@ -51,42 +50,63 @@ local TERRAIN_STAND_IN: { [Enum.Material]: { color: Color3, material: Enum.Mater
 	},
 }
 
--- Wind: thin streaks that circle the body while it flies, then swirl
--- around the landing spot.
-local WIND_STREAMS = 5
-local WIND_RADIUS = 2.3 -- studs from the body
-local WIND_WIDTH = 0.2
-local WIND_SPIN = math.rad(760) -- per second while following the body
-local WIND_LIFETIME = 0.32 -- how long a streak's tail lasts
-local WIND_MAX_LENGTH = 16 -- studs, so a fast fall doesn't draw one endless line
-local SWIRL_TIME = 1.5 -- seconds the wind swirls after landing
-local SWIRL_RADIUS = 11 -- how far out the swirl spreads
-local SWIRL_RISE = 4 -- and how high it climbs
+-- Wind: spinning rings of wind stream off the body while it flies. They
+-- hang in the air behind it, so the jump and the dive leave a tunnel of
+-- wind, with a soft haze around it. On landing the same wind becomes a
+-- whirlwind rising round the landing spot, and a gust rolls out along the
+-- ground. Textures from Joseph's VFX packs (Big/Tornado-01, Anime/Wind-02).
+local WIND_RING_TEXTURES = {
+	"rbxassetid://16669803246",
+	"rbxassetid://16669782675",
+	"rbxassetid://16669903446",
+}
+local WIND_HAZE_TEXTURE = "rbxassetid://16669505937"
+local WIND_GUST_TEXTURE = "rbxassetid://12685367098"
+-- Speed lines rushing past the body (Joseph's "vfx pack" Line2).
+local WIND_STREAK_TEXTURE = "rbxassetid://9986395843"
+local WIND_TINT = Color3.fromRGB(120, 120, 118)
+-- Rings a second per stud a second of flight, so a slow moment at the top
+-- of the jump doesn't pile them up in one spot.
+local WIND_RATE_PER_SPEED = 2.2
+local WIND_RATE = NumberRange.new(14, 85)
+local SWIRL_TIME = 1.4 -- seconds the whirlwind lasts after landing
+local SWIRL_RATE = 55 -- rings a second at its start
 
--- Landing: rings of broken ground out to about the damage radius.
-type BreakRing = {
-	radius: number,
-	count: number,
-	size: Vector3, -- width (along the ring), thickness, depth (outwards)
-	tilt: NumberRange, -- degrees, inner edge raised
+-- Broken ground: slabs scattered across a rough circle (its edge wobbles in
+-- and out), each its own size, turned its own way and kicked up at its own
+-- angle, with loose rubble between them. Nothing lines up in rings.
+type BreakSpec = {
+	radius: number, -- the rough edge
+	count: number, -- slabs to try for (ones that would overlap are dropped)
+	smallest: Vector3, -- width, thickness, depth
+	largest: Vector3,
+	tilt: NumberRange, -- degrees: up to Max near the middle, Min at the edge
+	spread: number, -- seconds for the break to run out to the edge
+	rubble: number, -- small loose chunks among the slabs
+	rubbleSize: NumberRange,
 }
-local LANDING_BREAK: { BreakRing } = {
-	{ radius = 1.3, count = 5, size = Vector3.new(1.4, 0.8, 1.2), tilt = NumberRange.new(24, 38) },
-	{ radius = 3.4, count = 8, size = Vector3.new(2.2, 1.1, 1.9), tilt = NumberRange.new(20, 34) },
-	{ radius = 6.8, count = 13, size = Vector3.new(2.8, 1.2, 2.3), tilt = NumberRange.new(14, 28) },
-	{
-		radius = 10.3,
-		count = 17,
-		size = Vector3.new(3.1, 1.3, 2.5),
-		tilt = NumberRange.new(10, 22),
-	},
-	{ radius = 13.8, count = 22, size = Vector3.new(3.3, 1.3, 2.5), tilt = NumberRange.new(5, 15) },
+-- Landing: out to about the damage radius.
+local LANDING_BREAK: BreakSpec = {
+	radius = 14.5,
+	count = 64,
+	smallest = Vector3.new(1.1, 0.6, 0.9),
+	largest = Vector3.new(3.9, 1.4, 3.1),
+	tilt = NumberRange.new(6, 40),
+	spread = 0.18,
+	rubble = 28,
+	rubbleSize = NumberRange.new(0.35, 0.95),
 }
--- Takeoff: one small ring under the feet.
-local TAKEOFF_BREAK: { BreakRing } = {
-	{ radius = 1.8, count = 6, size = Vector3.new(1.2, 0.55, 0.9), tilt = NumberRange.new(14, 26) },
+-- Takeoff: a little patch under the feet.
+local TAKEOFF_BREAK: BreakSpec = {
+	radius = 2.6,
+	count = 9,
+	smallest = Vector3.new(0.6, 0.4, 0.5),
+	largest = Vector3.new(1.5, 0.6, 1.2),
+	tilt = NumberRange.new(8, 28),
+	spread = 0.05,
+	rubble = 6,
+	rubbleSize = NumberRange.new(0.2, 0.45),
 }
-local BREAK_SPREAD = 0.035 -- seconds between rings: the break runs outwards
 local LANDING_HOLD = 2.6 -- seconds the broken ground stays before sinking
 local TAKEOFF_HOLD = 1.3
 
@@ -124,19 +144,21 @@ type Look = {
 	dirtMaterial: Enum.Material,
 }
 
-type Stream = {
-	a0: Attachment,
-	a1: Attachment,
-	trail: Trail,
-	phase: number, -- angle around the body
-	height: number, -- up or down from the body's middle
-	reach: number, -- share of the radius
-}
-
 type Wind = {
 	holder: Part,
-	streams: { Stream },
-	angle: number,
+	-- Follows the body, its Y along the way the body is moving.
+	follow: Attachment,
+	followRings: { ParticleEmitter },
+	followHaze: ParticleEmitter,
+	-- A box round the body, also along its way, that streaks rush out of.
+	streakBox: Part,
+	streaks: ParticleEmitter,
+	-- Stands on the landing spot.
+	swirl: Attachment,
+	swirlEmitters: { ParticleEmitter },
+	gust: ParticleEmitter,
+	direction: Vector3, -- smoothed direction of travel
+	last: Vector3?, -- where the body was last frame
 	shown: boolean,
 }
 
@@ -292,35 +314,38 @@ local function tween(
 	return playing
 end
 
--- One slab of broken ground: pops up out of the ground tilted, with its
--- inner edge raised, holds, then sinks back down. It looks like the ground
--- it comes out of (cobbles, grass over dirt, a wooden floor...).
+-- One slab of broken ground at `position`: pops up out of the ground,
+-- turned `yaw` from facing `outward` and kicked up `tilt` degrees (the edge
+-- nearer the impact raised; negative raises the far edge), holds, then
+-- sinks back down. It looks like the ground it comes out of (cobbles, grass
+-- over dirt, a wooden floor...).
 local function slab(
 	params: RaycastParams,
-	center: Vector3,
-	angle: number,
-	distance: number,
+	position: Vector3,
+	outward: Vector3,
 	size: Vector3,
+	yaw: number,
 	tilt: number,
+	roll: number,
+	sink: number, -- share of its thickness left below the ground
 	delay: number,
 	hold: number
 )
-	local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
-	local hit = groundBelow(params, center + direction * distance, 6, 10)
+	local hit = groundBelow(params, position, 6, 10)
 	if hit == nil then
 		return
 	end
 	local look = lookOf(hit)
 	local up = if hit.Normal.Y > 0.6 then hit.Normal else Vector3.yAxis
-	local outward = direction - up * direction:Dot(up)
-	if outward.Magnitude < 1e-3 then
+	local facing = outward - up * outward:Dot(up)
+	if facing.Magnitude < 1e-3 then
 		return
 	end
-	outward = outward.Unit
-	-- Facing outwards (LookVector), standing on the ground.
-	local base = CFrame.fromMatrix(hit.Position, outward:Cross(up), up)
-		* CFrame.Angles(0, math.rad(random:NextNumber(-12, 12)), 0)
-	local final = base * CFrame.Angles(-math.rad(tilt), 0, 0) * CFrame.new(0, -size.Y * 0.2, 0)
+	facing = facing.Unit
+	local base = CFrame.fromMatrix(hit.Position, facing:Cross(up), up) * CFrame.Angles(0, yaw, 0)
+	local final = base
+		* CFrame.Angles(-math.rad(tilt), 0, math.rad(roll))
+		* CFrame.new(0, -size.Y * sink, 0)
 	local hidden = base * CFrame.new(0, -size.Y - 0.6, 0)
 	local skin = CFrame.new(0, size.Y / 2 + 0.06, 0) -- the surface layer on top
 
@@ -336,22 +361,22 @@ local function slab(
 	top.Parent = folder
 
 	task.delay(delay, function()
-		local pop = random:NextNumber(0.12, 0.18)
+		local pop = random:NextNumber(0.1, 0.2)
 		tween(body, pop, { CFrame = final }, Enum.EasingStyle.Back)
 		tween(top, pop, { CFrame = final * skin }, Enum.EasingStyle.Back)
-		task.wait(pop + hold + random:NextNumber(0, 0.4))
-		local sink = CFrame.new(0, -size.Y - 1, 0)
+		task.wait(pop + hold + random:NextNumber(0, 0.5))
+		local down = CFrame.new(0, -size.Y - 1, 0)
 		tween(
 			body,
 			0.8,
-			{ CFrame = final * sink, Transparency = 1 },
+			{ CFrame = final * down, Transparency = 1 },
 			Enum.EasingStyle.Quad,
 			Enum.EasingDirection.In
 		)
 		tween(
 			top,
 			0.8,
-			{ CFrame = final * sink * skin, Transparency = 1 },
+			{ CFrame = final * down * skin, Transparency = 1 },
 			Enum.EasingStyle.Quad,
 			Enum.EasingDirection.In
 		)
@@ -361,29 +386,137 @@ local function slab(
 	end)
 end
 
--- Rings of slabs around `center`, the inner ring first.
-local function breakGround(
+-- A small loose chunk lying at an odd angle among the slabs: a bit of the
+-- surface or of what's underneath.
+local function rubble(
 	params: RaycastParams,
-	center: Vector3,
-	rings: { BreakRing },
+	position: Vector3,
+	side: number,
+	delay: number,
 	hold: number
 )
-	for index, ring in rings do
-		local start = random:NextNumber(0, TAU)
-		for i = 1, ring.count do
-			local angle = start + (i - 1) / ring.count * TAU + random:NextNumber(-0.12, 0.12)
-			local scale = random:NextNumber(0.85, 1.15)
+	local hit = groundBelow(params, position, 6, 10)
+	if hit == nil then
+		return
+	end
+	local look = lookOf(hit)
+	local surface = random:NextNumber() < 0.5
+	local turn = CFrame.Angles(
+		random:NextNumber(0, TAU),
+		random:NextNumber(0, TAU),
+		random:NextNumber(0, TAU)
+	)
+	local final = CFrame.new(hit.Position + hit.Normal * side * 0.2) * turn
+	local hidden = CFrame.new(hit.Position - hit.Normal * (side + 0.5)) * turn
+	local part = piece(
+		Vector3.new(side, side * random:NextNumber(0.55, 1), side * random:NextNumber(0.7, 1.25)),
+		hidden,
+		vary(if surface then look.color else look.dirtColor, 0.1),
+		if surface then look.material else look.dirtMaterial
+	)
+	part.Parent = Fx.folder()
+	task.delay(delay, function()
+		local pop = random:NextNumber(0.1, 0.18)
+		tween(part, pop, { CFrame = final }, Enum.EasingStyle.Back)
+		task.wait(pop + hold + random:NextNumber(0, 0.5))
+		tween(
+			part,
+			0.7,
+			{ CFrame = final - hit.Normal * (side + 0.6), Transparency = 1 },
+			Enum.EasingStyle.Quad,
+			Enum.EasingDirection.In
+		)
+		task.wait(0.75)
+		part:Destroy()
+	end)
+end
+
+-- Breaks the ground around `center` as `spec` says. The break runs outwards
+-- from the middle, a little unevenly.
+local function breakGround(params: RaycastParams, center: Vector3, spec: BreakSpec, hold: number)
+	-- A ragged edge: a few slow wobbles of the reach around the circle.
+	local wobbles: { { number } } = {}
+	for _, lobes in { 2, 3, 5 } do
+		table.insert(wobbles, { lobes, random:NextNumber(0, TAU), random:NextNumber(0.05, 0.13) })
+	end
+	local function reachAt(angle: number): number
+		local scale = 1
+		for _, wobble in wobbles do
+			scale += math.sin(angle * wobble[1] + wobble[2]) * wobble[3]
+		end
+		return spec.radius * scale
+	end
+
+	-- Where slabs already are (flat centre, rough radius), so they don't
+	-- pile into each other.
+	local placed: { { at: Vector3, radius: number } } = {}
+	local function free(at: Vector3, radius: number): boolean
+		for _, other in placed do
+			if (other.at - at).Magnitude < (other.radius + radius) * 0.7 then
+				return false
+			end
+		end
+		return true
+	end
+
+	local smallest, largest = spec.smallest, spec.largest
+	for _ = 1, spec.count do
+		for _ = 1, 8 do
+			local angle = random:NextNumber(0, TAU)
+			local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+			-- Spread evenly over the area, not bunched in the middle.
+			local share = math.sqrt(random:NextNumber(0.01, 1))
+			local at = center + direction * reachAt(angle) * share
+			-- The biggest slabs about halfway out; smaller broken bits in
+			-- the middle and at the edge.
+			local grow = 0.6 + 0.4 * math.sin(share * math.pi)
+			local size = Vector3.new(
+				random:NextNumber(smallest.X, largest.X) * grow,
+				random:NextNumber(smallest.Y, largest.Y),
+				random:NextNumber(smallest.Z, largest.Z) * grow
+			)
+			local radius = math.max(size.X, size.Z) / 2
+			if not free(at, radius) then
+				continue
+			end
+			table.insert(placed, { at = at, radius = radius })
+
+			-- Mostly facing away from the impact, but every slab its own way
+			-- and some any way at all.
+			local yaw = if random:NextNumber() < 0.3
+				then random:NextNumber(-math.pi, math.pi)
+				else random:NextNumber(-0.7, 0.7)
+			local steepness = spec.tilt.Max - (spec.tilt.Max - spec.tilt.Min) * share
+			local tilt = steepness * random:NextNumber(0.45, 1.2)
+			if random:NextNumber() < 0.12 then
+				tilt = -tilt * 0.6 -- tipped the other way
+			end
 			slab(
 				params,
-				center,
-				angle,
-				ring.radius + random:NextNumber(-0.4, 0.4),
-				ring.size * Vector3.new(scale, random:NextNumber(0.9, 1.1), scale),
-				random:NextNumber(ring.tilt.Min, ring.tilt.Max),
-				(index - 1) * BREAK_SPREAD,
+				at,
+				direction,
+				size,
+				yaw,
+				tilt,
+				random:NextNumber(-14, 14),
+				random:NextNumber(0.05, 0.45),
+				spec.spread * share + random:NextNumber(0, 0.06),
 				hold
 			)
+			break
 		end
+	end
+
+	for _ = 1, spec.rubble do
+		local angle = random:NextNumber(0, TAU)
+		local share = math.sqrt(random:NextNumber(0.02, 0.9))
+		rubble(
+			params,
+			center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * reachAt(angle) * share,
+			random:NextNumber(spec.rubbleSize.Min, spec.rubbleSize.Max),
+			spec.spread * share + random:NextNumber(0, 0.08),
+			hold
+		)
 	end
 end
 
@@ -400,13 +533,17 @@ local function throwDirt(
 )
 	local folder = Fx.folder()
 	local dirt = dirtColor()
+	local look = lookOf(groundBelow(groundParams(), center, 3, 6))
 	for _ = 1, count do
 		local angle = random:NextNumber(0, TAU)
 		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local side = random:NextNumber(sizes.Min, sizes.Max)
 		local cube = Instance.new("Part")
-		cube.Size =
-			Vector3.new(side, side * random:NextNumber(0.8, 1), side * random:NextNumber(0.85, 1.1))
+		cube.Size = Vector3.new(
+			side * random:NextNumber(0.7, 1.15),
+			side * random:NextNumber(0.5, 0.95),
+			side * random:NextNumber(0.65, 1.1)
+		)
 		cube.CFrame = CFrame.new(
 			center
 				+ direction * random:NextNumber(startRadius.Min, startRadius.Max)
@@ -416,8 +553,14 @@ local function throwDirt(
 			random:NextNumber(0, TAU),
 			random:NextNumber(0, TAU)
 		)
-		cube.Color = vary(dirt, 0.12)
-		cube.Material = Enum.Material.Ground
+		-- Some are bits of the surface (cobbles, turf...), most are dirt.
+		if random:NextNumber() < 0.35 then
+			cube.Color = vary(look.color, 0.08)
+			cube.Material = look.material
+		else
+			cube.Color = vary(dirt, 0.12)
+			cube.Material = Enum.Material.Ground
+		end
 		cube.TopSurface = Enum.SurfaceType.Smooth
 		cube.BottomSurface = Enum.SurfaceType.Smooth
 		cube.CanQuery = false
@@ -547,85 +690,228 @@ end
 
 -- Wind -------------------------------------------------------------------------
 
-local function makeWind(): Wind
-	local holder =
-		piece(Vector3.one * 0.2, CFrame.identity, WIND_COLOR, Enum.Material.SmoothPlastic)
-	holder.Transparency = 1
-	local streams: { Stream } = {}
-	for i = 1, WIND_STREAMS do
-		local a0 = Instance.new("Attachment")
-		local a1 = Instance.new("Attachment")
-		a0.Parent = holder
-		a1.Parent = holder
-		local trail = Instance.new("Trail")
-		trail.Attachment0 = a0
-		trail.Attachment1 = a1
-		trail.FaceCamera = true
-		trail.Lifetime = WIND_LIFETIME
-		trail.MinLength = 0.05
-		trail.MaxLength = WIND_MAX_LENGTH
-		trail.Color = ColorSequence.new(WIND_COLOR)
-		trail.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.5),
-			NumberSequenceKeypoint.new(0.5, 0.8),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		trail.WidthScale = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(1, 0.15),
-		})
-		trail.LightEmission = 0.1
-		trail.LightInfluence = 0.6
-		trail.Enabled = false -- until the streaks are in place
-		trail.Parent = holder
-		table.insert(streams, {
-			a0 = a0,
-			a1 = a1,
-			trail = trail,
-			phase = (i - 1) / WIND_STREAMS * TAU,
-			height = -2
-				+ (i - 1) / math.max(1, WIND_STREAMS - 1) * 4
-				+ random:NextNumber(-0.3, 0.3),
-			reach = random:NextNumber(0.8, 1.15),
-		})
+local function numbers(points: { { number } }): NumberSequence
+	local keypoints = {}
+	for _, point in points do
+		table.insert(keypoints, NumberSequenceKeypoint.new(point[1], point[2], point[3] or 0))
 	end
-	holder.Parent = Fx.folder()
-	return { holder = holder, streams = streams, angle = random:NextNumber(0, TAU), shown = false }
+	return NumberSequence.new(keypoints)
 end
 
--- Puts the streaks around `center`: `radius` out, `lift` studs up, and
--- `squash` of their spread in height.
-local function placeWind(wind: Wind, center: Vector3, radius: number, lift: number, squash: number)
-	local half = Vector3.new(0, WIND_WIDTH / 2, 0)
-	for _, stream in wind.streams do
-		local angle = wind.angle + stream.phase
-		local reach = radius * stream.reach
-		local at = center
-			+ Vector3.new(
-				math.cos(angle) * reach,
-				lift + stream.height * squash,
-				math.sin(angle) * reach
-			)
-		stream.a0.Position = at - half
-		stream.a1.Position = at + half
+-- An emitter of wind rings: flat swirls lying across the way they move
+-- (VelocityPerpendicular), spinning fast.
+local function windEmitter(texture: string, parent: Attachment): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = texture
+	emitter.Color = ColorSequence.new(WIND_TINT)
+	emitter.LightEmission = 0.7
+	emitter.LightInfluence = 0
+	emitter.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	emitter.Rotation = NumberRange.new(-360, 360)
+	emitter.LockedToPart = false -- rings stay where they were let go
+	emitter.Enabled = false
+	emitter.Parent = parent
+	return emitter
+end
+
+-- A line from `position` along `up`, as a frame whose Y is `up`.
+local function frameAlong(position: Vector3, up: Vector3): CFrame
+	local side = up:Cross(Vector3.zAxis)
+	if side.Magnitude < 0.1 then
+		side = up:Cross(Vector3.xAxis)
 	end
+	return CFrame.fromMatrix(position, side.Unit, up)
+end
+
+local function makeWind(): Wind
+	local holder = piece(Vector3.one * 0.2, CFrame.identity, WIND_TINT, Enum.Material.SmoothPlastic)
+	holder.Transparency = 1
+
+	-- Following the body: rings let go behind it, drifting back along its
+	-- path, and a soft haze.
+	local follow = Instance.new("Attachment")
+	follow.Name = "Follow"
+	follow.Parent = holder
+	local followRings: { ParticleEmitter } = {}
+	for _, texture in WIND_RING_TEXTURES do
+		local ring = windEmitter(texture, follow)
+		ring.EmissionDirection = Enum.NormalId.Bottom
+		ring.Speed = NumberRange.new(2, 5)
+		ring.SpreadAngle = Vector2.new(20, 20)
+		ring.Size = numbers({ { 0, 1.4 }, { 0.3, 4.4, 0.6 }, { 1, 7.5, 1 } })
+		ring.Transparency = numbers({ { 0, 1 }, { 0.12, 0.15 }, { 0.6, 0.4 }, { 1, 1 } })
+		ring.Lifetime = NumberRange.new(0.35, 0.55)
+		ring.RotSpeed = NumberRange.new(280, 420)
+		ring.Drag = 3
+		table.insert(followRings, ring)
+	end
+	-- The haze faces the camera, so the wind has body from any side (rings
+	-- seen edge-on are thin lines).
+	local followHaze = windEmitter(WIND_HAZE_TEXTURE, follow)
+	followHaze.Orientation = Enum.ParticleOrientation.FacingCamera
+	followHaze.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	followHaze.LightEmission = 0.3
+	followHaze.EmissionDirection = Enum.NormalId.Bottom
+	followHaze.Speed = NumberRange.new(1, 3)
+	followHaze.SpreadAngle = Vector2.new(20, 20)
+	followHaze.Size = numbers({ { 0, 3 }, { 1, 10, 1.5 } })
+	followHaze.Transparency = numbers({ { 0, 1 }, { 0.2, 0.62 }, { 1, 1 } })
+	followHaze.Lifetime = NumberRange.new(0.5, 0.75)
+	followHaze.RotSpeed = NumberRange.new(100, 160)
+
+	-- Long thin streaks rushing back along the path, all round the body.
+	local streakBox =
+		piece(Vector3.new(3.4, 4, 3.4), CFrame.identity, WIND_TINT, Enum.Material.SmoothPlastic)
+	streakBox.Transparency = 1
+	streakBox.Parent = holder
+	local streaks = Instance.new("ParticleEmitter")
+	streaks.Texture = WIND_STREAK_TEXTURE
+	streaks.Color = ColorSequence.new(Color3.fromRGB(222, 222, 216))
+	streaks.LightEmission = 0.3
+	streaks.LightInfluence = 0
+	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
+	streaks.Shape = Enum.ParticleEmitterShape.Box
+	streaks.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	streaks.EmissionDirection = Enum.NormalId.Bottom
+	streaks.Speed = NumberRange.new(26, 46)
+	streaks.Size = numbers({ { 0, 1.7, 0.6 }, { 1, 1.7, 0.6 } })
+	streaks.Squash = numbers({ { 0, 0.15 }, { 1, 4 } })
+	streaks.Transparency = numbers({ { 0, 1 }, { 0.15, 0.35 }, { 0.6, 0.5 }, { 1, 1 } })
+	streaks.Lifetime = NumberRange.new(0.12, 0.24)
+	streaks.LockedToPart = false
+	streaks.Enabled = false
+	streaks.Parent = streakBox
+
+	-- On the landing spot: a whirlwind of rings rising and widening, its
+	-- haze, and a gust rolling out flat along the ground.
+	local swirl = Instance.new("Attachment")
+	swirl.Name = "Swirl"
+	swirl.Parent = holder
+	local swirlEmitters: { ParticleEmitter } = {}
+	for _, texture in WIND_RING_TEXTURES do
+		local ring = windEmitter(texture, swirl)
+		ring.EmissionDirection = Enum.NormalId.Top
+		ring.Speed = NumberRange.new(10, 16)
+		ring.SpreadAngle = Vector2.new(5, 5)
+		-- Narrow at the ground, opening out as it climbs.
+		ring.Size = numbers({ { 0, 2 }, { 0.5, 6.5, 1 }, { 1, 11, 1.5 } })
+		ring.Transparency = numbers({ { 0, 1 }, { 0.15, 0.3 }, { 0.75, 0.5 }, { 1, 1 } })
+		ring.Lifetime = NumberRange.new(0.7, 0.95)
+		ring.RotSpeed = NumberRange.new(240, 320)
+		ring.Drag = 0.6
+		table.insert(swirlEmitters, ring)
+	end
+	local swirlHaze = windEmitter(WIND_HAZE_TEXTURE, swirl)
+	swirlHaze.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	swirlHaze.LightEmission = 0.3
+	swirlHaze.EmissionDirection = Enum.NormalId.Top
+	swirlHaze.Speed = NumberRange.new(2, 4)
+	swirlHaze.Size = numbers({ { 0, 6 }, { 1, 16, 2 } })
+	swirlHaze.Transparency = numbers({ { 0, 1 }, { 0.25, 0.75 }, { 1, 1 } })
+	swirlHaze.Lifetime = NumberRange.new(0.8, 1.1)
+	swirlHaze.RotSpeed = NumberRange.new(90, 140)
+	table.insert(swirlEmitters, swirlHaze)
+
+	local gust = windEmitter(WIND_GUST_TEXTURE, swirl)
+	gust.Color = ColorSequence.new(Color3.fromRGB(96, 96, 94))
+	gust.LightEmission = 1
+	gust.Brightness = 0.35
+	gust.EmissionDirection = Enum.NormalId.Top
+	gust.Speed = NumberRange.new(0.5, 6)
+	gust.SpreadAngle = Vector2.new(2, 2)
+	gust.Size = numbers({ { 0, 0 }, { 0.45, 13 }, { 1, 19 } })
+	gust.Transparency = numbers({ { 0, 1 }, { 0.3, 0.1 }, { 1, 1 } })
+	gust.Lifetime = NumberRange.new(0.8, 1)
+	gust.RotSpeed = NumberRange.new(-90, 90)
+	gust.Drag = 9
+
+	holder.Parent = Fx.folder()
+	return {
+		holder = holder,
+		follow = follow,
+		followRings = followRings,
+		followHaze = followHaze,
+		streakBox = streakBox,
+		streaks = streaks,
+		swirl = swirl,
+		swirlEmitters = swirlEmitters,
+		gust = gust,
+		direction = Vector3.yAxis,
+		last = nil,
+		shown = false,
+	}
+end
+
+-- In the air: the wind stays with the body, its rings let go across the
+-- way the body is moving.
+local function followWind(wind: Wind, body: Vector3, dt: number)
+	local last = wind.last
+	wind.last = body
+	local speed = 0
+	if last then
+		local moved = body - last
+		speed = moved.Magnitude / math.max(dt, 1 / 240)
+		if moved.Magnitude > 1e-3 then
+			local blended = wind.direction:Lerp(moved.Unit, math.min(1, dt * 14))
+			if blended.Magnitude > 1e-3 then
+				wind.direction = blended.Unit
+			end
+		end
+	end
+	local along = frameAlong(body, wind.direction)
+	wind.follow.CFrame = along
+	wind.streakBox.CFrame = along
+	local rate = math.clamp(speed * WIND_RATE_PER_SPEED, WIND_RATE.Min, WIND_RATE.Max)
+	for _, ring in wind.followRings do
+		ring.Rate = rate
+	end
+	wind.followHaze.Rate = rate * 0.35
+	wind.streaks.Rate = rate * 0.9
 	if not wind.shown then
-		-- Placed: switch the trails on from next frame, so no streak is
-		-- drawn from where the attachments were made.
+		-- In place: start from next frame, so nothing comes out where the
+		-- attachment was made.
 		wind.shown = true
 		task.defer(function()
-			for _, stream in wind.streams do
-				stream.trail.Enabled = true
+			for _, ring in wind.followRings do
+				ring.Enabled = true
 			end
+			wind.followHaze.Enabled = true
+			wind.streaks.Enabled = true
 		end)
 	end
 end
 
-local function fadeWind(wind: Wind)
-	for _, stream in wind.streams do
-		stream.trail.Enabled = false
+-- Landed: the wind leaves the body and whirls up round the landing spot.
+local function startSwirl(wind: Wind, landing: Vector3, up: Vector3)
+	for _, ring in wind.followRings do
+		ring.Enabled = false
 	end
-	task.delay(WIND_LIFETIME + 0.1, function()
+	wind.followHaze.Enabled = false
+	wind.streaks.Enabled = false
+	wind.swirl.CFrame = frameAlong(landing + up * 0.3, up)
+	for _, emitter in wind.swirlEmitters do
+		emitter.Rate = SWIRL_RATE
+		emitter.Enabled = true
+	end
+	wind.gust:Emit(4)
+end
+
+-- The whirlwind thins out as it ends (`progress` 0 to 1).
+local function swirlWind(wind: Wind, progress: number)
+	local rate = SWIRL_RATE * (1 - progress) ^ 1.5
+	for _, emitter in wind.swirlEmitters do
+		emitter.Rate = rate
+	end
+end
+
+local function fadeWind(wind: Wind)
+	for _, emitter in wind.holder:GetDescendants() do
+		if emitter:IsA("ParticleEmitter") then
+			emitter.Enabled = false
+		end
+	end
+	-- Let the last rings live out their lifetime.
+	task.delay(1.3, function()
 		wind.holder:Destroy()
 	end)
 end
@@ -714,7 +1000,11 @@ local function land(slam: Slam, now: number)
 	slam.landing = center
 	slam.landedAt = now
 
-	-- The ground breaks across about the damage radius...
+	-- The wind that followed the body whirls up round the landing spot...
+	if slam.wind then
+		startSwirl(slam.wind, center, up)
+	end
+	-- ...the ground breaks across about the damage radius...
 	breakGround(params, center, LANDING_BREAK, LANDING_HOLD)
 	-- ...cubes of dirt jump out and away...
 	throwDirt(
@@ -797,30 +1087,20 @@ local function update(slam: Slam, now: number, dt: number): boolean
 			local wind = slam.wind
 			local body = bodyCenter(slam.character)
 			if wind and body then
-				wind.angle += WIND_SPIN * dt
-				placeWind(wind, body, WIND_RADIUS, 0, 1)
+				followWind(wind, body, dt)
 			end
 			return true
 		end
 	end
 
-	-- Landed: the same wind swirls around the landing spot, spreading out,
-	-- climbing and slowing down, then dies away.
-	local wind, landing = slam.wind, slam.landing
-	if wind == nil or landing == nil then
+	-- Landed: the whirlwind round the landing spot thins out and dies away.
+	local wind = slam.wind
+	if wind == nil then
 		return false
 	end
 	local elapsed = now - (slam.landedAt or now)
 	local progress = math.clamp(elapsed / SWIRL_TIME, 0, 1)
-	local eased = 1 - (1 - progress) ^ 2
-	wind.angle += math.rad(1100 - 800 * eased) * dt
-	placeWind(
-		wind,
-		landing,
-		WIND_RADIUS + (SWIRL_RADIUS - WIND_RADIUS) * eased,
-		1 + SWIRL_RISE * eased,
-		0.5
-	)
+	swirlWind(wind, progress)
 	if progress >= 1 then
 		fadeWind(wind)
 		return false
