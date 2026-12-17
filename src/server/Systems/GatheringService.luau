@@ -27,6 +27,8 @@
 --   Depleted  true while it's broken and growing back
 --   Stage     trees only: "Mature" (can be chopped), or the growth stage
 --             it's in (Stump, Sapling, Young; see Config TREE_STAGES)
+--   Young     crops with `youngAt`: true once the cut plant shows young
+--             again (still growing, not harvestable yet)
 --
 -- Forage with tool "Hand" (blackberries, elderberries, wild plums) isn't
 -- swung at: it gets a "Pick" prompt on the interact key instead.
@@ -89,6 +91,8 @@ type NodeState = {
 	token: number,
 	boxCFrame: CFrame,
 	boxSize: Vector3,
+	-- `vanish` nodes: what each part collided with while standing.
+	collide: { [BasePart]: boolean }?,
 }
 
 local GatheringService = {}
@@ -142,12 +146,28 @@ local function distanceTo(state: NodeState, position: Vector3): number
 	return (localPoint - nearest).Magnitude
 end
 
+-- `vanish` nodes (coal rocks): the whole rock goes when it breaks, so it
+-- stops being in the way, and comes back solid when it grows back.
+local function setSolid(state: NodeState, solid: boolean)
+	local collide = state.collide
+	if collide == nil then
+		return
+	end
+	for part, was in collide do
+		part.CanCollide = solid and was
+	end
+end
+
 local function regrow(state: NodeState, token: number)
 	if state.token ~= token or nodes[state.model] ~= state then
 		return
 	end
 	state.depleted = false
 	state.hitsLeft = state.kind.hits
+	setSolid(state, true)
+	if state.kind.youngAt then
+		state.model:SetAttribute("Young", nil)
+	end
 	local wasFelled = state.felled
 	if state.kind.stages or wasFelled then
 		state.model:SetAttribute("Stage", MATURE)
@@ -206,9 +226,19 @@ local function deplete(state: NodeState)
 		growThrough(state, 1)
 		return
 	end
+	setSolid(state, false)
 	local wait = kind.regrow
 	if kind.regrowMax then
 		wait = random:NextNumber(kind.regrow, kind.regrowMax)
+	end
+	local youngAt = kind.youngAt
+	if youngAt then
+		-- Crops: partway through, the young plant shows where it was cut.
+		task.delay(wait * youngAt, function()
+			if state.token == token and state.depleted and nodes[state.model] == state then
+				state.model:SetAttribute("Young", true)
+			end
+		end)
 	end
 	task.delay(wait, regrow, state, token)
 end
@@ -327,6 +357,16 @@ local function register(instance: Instance)
 		return
 	end
 	local boxCFrame, boxSize = reachBox(instance, kind)
+	local collide: { [BasePart]: boolean }? = nil
+	if kind.vanish then
+		local saved = {}
+		for _, d in instance:GetDescendants() do
+			if d:IsA("BasePart") then
+				saved[d] = d.CanCollide
+			end
+		end
+		collide = saved
+	end
 	local state: NodeState = {
 		model = instance,
 		kind = kind,
@@ -339,9 +379,13 @@ local function register(instance: Instance)
 		token = 0,
 		boxCFrame = boxCFrame,
 		boxSize = boxSize,
+		collide = collide,
 	}
 	nodes[instance] = state
 	instance:SetAttribute("Depleted", false)
+	if kind.youngAt then
+		instance:SetAttribute("Young", nil)
+	end
 	local stages = kind.stages
 	if stages then
 		instance:SetAttribute("Stage", MATURE)

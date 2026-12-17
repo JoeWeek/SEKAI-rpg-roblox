@@ -17,7 +17,13 @@
 --     what it gave flies to the player who broke it, "+2 Copper Ore" pops up
 --     over them. Everyone on the server sees it all.
 --   * A node's Depleted attribute (set by the server) hides its resource
---     parts here; when it turns false they grow back in.
+--     parts here (the whole rock for `vanish` nodes like coal); when it
+--     turns false they grow back in. Crops with `youngAt` show a young,
+--     unripe plant while their "Young" attribute is set (its template is
+--     ReplicatedStorage.PlaceAssets.Crops.<NodeType>Young), and the ripe
+--     plant grows back up out of it.
+--   * Breaks pull what they gave into the player (the telekinesis pull).
+--     A felled tree's logs rise off its trunk once it has hit the ground.
 --   * Trees (node types with growth stages) are drawn by TreeController:
 --     a hit makes the tree shudder, the felling swing topples it.
 --   * Hand-picked forage (tool "Hand") isn't aimed at; the server gives it
@@ -57,11 +63,18 @@ type NodeType = Config.GatherNodeType
 type Node = {
 	model: Model,
 	kind: NodeType,
+	typeName: string,
 	home: CFrame, -- the model's pivot, to put it back after a wobble
 	parts: { BasePart }, -- what vanishes and grows back
 	sizes: { [BasePart]: Vector3 },
 	homes: { [BasePart]: CFrame },
-	base: Vector3?, -- crops: the ground point they grow up from
+	base: Vector3?, -- crops and vanishing rocks: the ground point they grow up from
+	chipColor: Color3, -- what flies off a hit
+	-- Crops with `youngAt`: the ripe plant's size and facing (the young one
+	-- is sized and turned from them), and the young plant while it shows.
+	ripeSize: Vector3?,
+	ripeYaw: number,
+	young: Model?,
 	boxPart: BasePart?, -- the part that counts for reach (a tree's Collider)
 	-- The reach box, measured once (nodes don't move; a wobble puts them
 	-- back), and the radius of a ball around it for a quick distance check.
@@ -69,6 +82,7 @@ type Node = {
 	boxSize: Vector3,
 	radius: number,
 	growToken: number,
+	remeasure: boolean, -- a measure is queued (parts streamed in)
 	connections: { RBXScriptConnection },
 }
 
@@ -150,14 +164,139 @@ end
 
 -- Node visuals -----------------------------------------------------------------
 
+-- The parts that vanish when it breaks: every part for `vanish` nodes.
 local function resourceParts(model: Model, kind: NodeType): { BasePart }
 	local list = {}
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and (kind.parts == nil or d.Name == kind.parts) then
+		if d:IsA("BasePart") and (kind.vanish or kind.parts == nil or d.Name == kind.parts) then
 			table.insert(list, d)
 		end
 	end
 	return list
+end
+
+-- What flies off a hit: the colour of the resource itself (the coal, not
+-- the rock it sits in).
+local function resourceColor(model: Model, kind: NodeType): Color3
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and (kind.parts == nil or d.Name == kind.parts) then
+			return d.Color
+		end
+	end
+	return Theme.SILVER
+end
+
+-- Young crops --------------------------------------------------------------------
+
+local YOUNG_GROW_TIME = 1.4
+local cropsFolder: Instance? = nil
+local youngFolder: Folder? = nil
+
+local function getYoungFolder(): Folder
+	local current = youngFolder
+	if current and current.Parent then
+		return current
+	end
+	local made = Instance.new("Folder")
+	made.Name = "YoungCrops"
+	made.Parent = Workspace
+	youngFolder = made
+	return made
+end
+
+-- The young plant's template for a node type (PlaceAssets.Crops.<type>Young).
+-- Its WidthShare/HeightShare attributes size it against the ripe plant.
+local function youngTemplate(typeName: string): Model?
+	if cropsFolder == nil then
+		local assets = ReplicatedStorage:FindFirstChild("PlaceAssets")
+		cropsFolder = if assets then assets:FindFirstChild("Crops") else nil
+	end
+	local folder = cropsFolder
+	local found = if folder then folder:FindFirstChild(`{typeName}Young`) else nil
+	return if found and found:IsA("Model") then found else nil
+end
+
+-- The young plant's height as a share of the ripe one (the ripe plant grows
+-- back from there).
+local function youngShare(node: Node): number
+	local template = youngTemplate(node.typeName)
+	local share = if template then template:GetAttribute("HeightShare") else nil
+	return if typeof(share) == "number" then share else 0.55
+end
+
+local function removeYoung(node: Node)
+	local young = node.young
+	if young then
+		node.young = nil
+		young:Destroy()
+	end
+end
+
+-- A young plant where the ripe one was cut: the template stretched to the
+-- ripe plant's footprint and a share of its height, facing the way the
+-- ripe one did (either way round: corn pairs stand along their row), and
+-- grown up out of the soil.
+local function showYoung(node: Node)
+	local template = youngTemplate(node.typeName)
+	local base = node.base
+	local ripe = node.ripeSize
+	if template == nil or base == nil or ripe == nil or node.young then
+		return
+	end
+	local young = template:Clone()
+	young.Name = "Young"
+	local cframe, size = young:GetBoundingBox()
+	local width = young:GetAttribute("WidthShare")
+	local height = young:GetAttribute("HeightShare")
+	local w = if typeof(width) == "number" then width else 0.85
+	local h = if typeof(height) == "number" then height else 0.55
+	local stretch = Vector3.new(ripe.X * w / size.X, ripe.Y * h / size.Y, ripe.Z * w / size.Z)
+	local bottom = cframe * CFrame.new(0, -size.Y / 2, 0)
+	local spin = CFrame.Angles(
+		0,
+		node.ripeYaw + random:NextInteger(0, 1) * math.pi + random:NextNumber(-0.2, 0.2),
+		0
+	)
+	local placed: { [BasePart]: { size: Vector3, offset: CFrame } } = {}
+	for _, d in young:GetDescendants() do
+		if d:IsA("BasePart") then
+			-- Stretch in the template's own axes, then stand it on the base.
+			local offset = bottom:ToObjectSpace(d.CFrame)
+			local scaled = CFrame.new(offset.Position * stretch) * offset.Rotation
+			local localSize = d.CFrame.Rotation:Inverse() * (bottom.Rotation * stretch)
+			local partSize = d.Size
+				* Vector3.new(math.abs(localSize.X), math.abs(localSize.Y), math.abs(localSize.Z))
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			placed[d] = { size = partSize, offset = scaled }
+		end
+	end
+	young.Parent = getYoungFolder()
+	node.young = young
+	local root = CFrame.new(base) * spin
+	local started = os.clock()
+	local connection: RBXScriptConnection? = nil
+	connection = RunService.RenderStepped:Connect(function()
+		local alpha = math.clamp((os.clock() - started) / YOUNG_GROW_TIME, 0, 1)
+		if node.young ~= young or young.Parent == nil then
+			if connection then
+				connection:Disconnect()
+			end
+			return
+		end
+		local eased = TweenService:GetValue(alpha, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		local scale = 0.2 + 0.8 * eased
+		for part, spot in placed do
+			part.Size = spot.size * scale
+			part.CFrame = root * CFrame.new(spot.offset.Position * scale) * spot.offset.Rotation
+			part.LocalTransparencyModifier = 1 - math.min(1, alpha * 3)
+		end
+		if alpha >= 1 and connection then
+			connection:Disconnect()
+		end
+	end)
 end
 
 local function setHidden(node: Node, hidden: boolean)
@@ -186,11 +325,14 @@ local function scaleParts(node: Node, scale: number)
 	end
 end
 
-local function growBack(node: Node)
+-- `from`: the share of its size it starts at (where a young crop was),
+-- else it grows from a sprout and fades in.
+local function growBack(node: Node, from: number?)
 	node.growToken += 1
 	local token = node.growToken
 	local started = os.clock()
 	local duration = 1.2
+	local start = from or 0.15
 	local connection: RBXScriptConnection? = nil
 	connection = RunService.RenderStepped:Connect(function()
 		local alpha = math.clamp((os.clock() - started) / duration, 0, 1)
@@ -201,9 +343,9 @@ local function growBack(node: Node)
 			return
 		end
 		local eased = TweenService:GetValue(alpha, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-		scaleParts(node, 0.15 + 0.85 * eased)
+		scaleParts(node, start + (1 - start) * eased)
 		for _, part in node.parts do
-			part.LocalTransparencyModifier = 1 - math.min(1, alpha * 3)
+			part.LocalTransparencyModifier = if from then 0 else 1 - math.min(1, alpha * 3)
 		end
 		if alpha >= 1 then
 			scaleParts(node, 1)
@@ -217,15 +359,102 @@ local function growBack(node: Node)
 	end)
 end
 
+-- Crops: the young plant shows while the node is cut and "Young".
+local function refreshYoung(node: Node)
+	local model = node.model
+	if model:GetAttribute("Depleted") == true and model:GetAttribute("Young") == true then
+		showYoung(node)
+	else
+		removeYoung(node)
+	end
+end
+
 local function refreshDepleted(node: Node, animate: boolean)
 	if node.model:GetAttribute("Depleted") == true then
 		node.growToken += 1
 		scaleParts(node, 1)
 		setHidden(node, true)
-	elseif animate then
-		growBack(node)
+		refreshYoung(node)
+		return
+	end
+	-- The ripe crop grows up out of the young one.
+	local from = if node.young then youngShare(node) else nil
+	removeYoung(node)
+	if animate then
+		growBack(node, from)
 	else
 		setHidden(node, false)
+	end
+end
+
+-- Where it grows from, the ripe crop's size and facing, the reach box and
+-- the chip colour, from the parts this client has.
+local function measure(node: Node)
+	local model, kind = node.model, node.kind
+	if kind.growsUp or kind.vanish then
+		local cframe, size = model:GetBoundingBox()
+		node.base = cframe.Position - Vector3.new(0, size.Y / 2, 0)
+	end
+	-- the ripe crop itself (not the stubble under it), in its own axes
+	local ripe = if kind.youngAt then node.parts[1] else nil
+	local ripeHome = if ripe then node.homes[ripe] else nil
+	if ripe and ripeHome then
+		node.ripeSize = node.sizes[ripe]
+		local _, yaw = ripeHome:ToEulerAnglesYXZ()
+		node.ripeYaw = yaw
+	end
+	local boxPart = if kind.box then model:FindFirstChild(kind.box, true) else nil
+	if boxPart and boxPart:IsA("BasePart") then
+		node.boxPart = boxPart
+		node.boxCFrame, node.boxSize = boxPart.CFrame, boxPart.Size
+	else
+		node.boxPart = nil
+		node.boxCFrame, node.boxSize = model:GetBoundingBox()
+	end
+	node.radius = node.boxSize.Magnitude / 2
+	node.chipColor = resourceColor(model, kind)
+end
+
+-- With streaming on, a node's parts can reach this client after the node
+-- does (and leave and come back as new parts): keep its lists in step, so a
+-- mined-out rock still hides.
+local function partAdded(node: Node, d: Instance)
+	if not d:IsA("BasePart") then
+		return
+	end
+	local kind = node.kind
+	if
+		not kind.stages
+		and not node.sizes[d]
+		and (kind.vanish or kind.parts == nil or d.Name == kind.parts)
+	then
+		table.insert(node.parts, d)
+		node.sizes[d] = d.Size
+		node.homes[d] = d.CFrame
+		if node.model:GetAttribute("Depleted") == true then
+			d.LocalTransparencyModifier = 1
+		end
+	end
+	if not node.remeasure then
+		node.remeasure = true
+		task.defer(function()
+			node.remeasure = false
+			if nodes[node.model] == node then
+				measure(node)
+			end
+		end)
+	end
+end
+
+local function partRemoved(node: Node, d: Instance)
+	if not d:IsA("BasePart") or not node.sizes[d] then
+		return
+	end
+	node.sizes[d] = nil
+	node.homes[d] = nil
+	local index = table.find(node.parts, d)
+	if index then
+		table.remove(node.parts, index)
 	end
 end
 
@@ -240,47 +469,61 @@ local function register(instance: Instance)
 	end
 	-- Trees: TreeController draws the stages, nothing to hide here.
 	local parts: { BasePart } = if kind.stages then {} else resourceParts(instance, kind)
-	local boxPart = if kind.box then instance:FindFirstChild(kind.box, true) else nil
 	local sizes = {}
 	local homes = {}
 	for _, part in parts do
 		sizes[part] = part.Size
 		homes[part] = part.CFrame
 	end
-	local base: Vector3? = nil
-	if kind.growsUp then
-		local cframe, size = instance:GetBoundingBox()
-		base = cframe.Position - Vector3.new(0, size.Y / 2, 0)
-	end
-	local reachPart = if boxPart and boxPart:IsA("BasePart") then boxPart else nil
-	local boxCFrame, boxSize
-	if reachPart then
-		boxCFrame, boxSize = reachPart.CFrame, reachPart.Size
-	else
-		boxCFrame, boxSize = instance:GetBoundingBox()
-	end
 	local node: Node = {
 		model = instance,
 		kind = kind,
+		typeName = typeName :: string,
 		home = instance:GetPivot(),
 		parts = parts,
 		sizes = sizes,
 		homes = homes,
-		base = base,
-		boxPart = reachPart,
-		boxCFrame = boxCFrame,
-		boxSize = boxSize,
-		radius = boxSize.Magnitude / 2,
+		base = nil,
+		chipColor = Theme.SILVER,
+		ripeSize = nil,
+		ripeYaw = 0,
+		young = nil,
+		boxPart = nil,
+		boxCFrame = CFrame.identity,
+		boxSize = Vector3.zero,
+		radius = 0,
 		growToken = 0,
+		remeasure = false,
 		connections = {},
 	}
+	measure(node)
 	nodes[instance] = node
+	table.insert(
+		node.connections,
+		instance.DescendantAdded:Connect(function(d)
+			partAdded(node, d)
+		end)
+	)
+	table.insert(
+		node.connections,
+		instance.DescendantRemoving:Connect(function(d)
+			partRemoved(node, d)
+		end)
+	)
 	table.insert(
 		node.connections,
 		instance:GetAttributeChangedSignal("Depleted"):Connect(function()
 			refreshDepleted(node, true)
 		end)
 	)
+	if kind.youngAt then
+		table.insert(
+			node.connections,
+			instance:GetAttributeChangedSignal("Young"):Connect(function()
+				refreshYoung(node)
+			end)
+		)
+	end
 	refreshDepleted(node, false)
 end
 
@@ -291,6 +534,7 @@ local function unregister(instance: Instance)
 	local node = nodes[instance]
 	if node then
 		node.growToken += 1
+		removeYoung(node)
 		for _, connection in node.connections do
 			connection:Disconnect()
 		end
@@ -305,8 +549,7 @@ local function chipColor(node: Node, chopping: boolean?): Color3
 	if node.kind.stages or chopping then
 		return WOOD_CHIP
 	end
-	local first = node.parts[1]
-	return if first then first.Color else Theme.SILVER
+	return node.chipColor
 end
 
 -- The box that counts for reach and aim: a tree's Collider, else the whole
@@ -456,9 +699,9 @@ local function flyItem(itemId: string, from: Vector3, character: Model, delay: n
 	local spin = random:NextNumber(4, 7)
 	local side = Vector3.new(random:NextNumber(-1.5, 1.5), 0, random:NextNumber(-1.5, 1.5))
 	flying:PivotTo(CFrame.new(from))
-	flying.Parent = getFxFolder()
 
 	task.delay(delay, function()
+		flying.Parent = getFxFolder()
 		local started = os.clock()
 		local connection: RBXScriptConnection? = nil
 		connection = RunService.RenderStepped:Connect(function()
@@ -494,19 +737,38 @@ local function flyItem(itemId: string, from: Vector3, character: Model, delay: n
 	end)
 end
 
-local function collect(source: Vector3, who: Player, itemId: string, amount: number)
+-- A tree just felled here: where its trunk will lie and when it lands.
+type Felling = { points: { Vector3 }, landsAt: number }
+local fellings: { [Model]: Felling } = {}
+
+-- What a break gave, pulled into `who` from `source` (the telekinesis pull).
+-- From a felled tree (`felling`) the items rise off its trunk once it
+-- has landed instead.
+local function collect(
+	source: Vector3,
+	who: Player,
+	itemId: string,
+	amount: number,
+	felling: Felling?
+)
 	local character = who.Character
 	if character == nil then
 		return
 	end
+	local start = if felling then math.max(0, felling.landsAt - os.clock()) + 0.15 else 0
+	local gap = if felling then 0.14 else 0.08
 	for index = 1, math.min(amount, MAX_FLYING) do
-		flyItem(itemId, source, character, (index - 1) * 0.08)
+		local from = source
+		if felling and #felling.points > 0 then
+			from = felling.points[(index - 1) % #felling.points + 1]
+		end
+		flyItem(itemId, from, character, start + (index - 1) * gap)
 	end
 	if who == player then
 		local def = ItemDefs.get(itemId)
 		local name = if def then def.name else itemId
 		local color = if def then Theme.RARITY_COLORS[def.rarity] or Theme.TEXT else Theme.TEXT
-		task.delay(FLY_TIME * 0.8, floatText, character, `+{amount} {name}`, color)
+		task.delay(start + FLY_TIME * 0.8, floatText, character, `+{amount} {name}`, color)
 	end
 end
 
@@ -806,10 +1068,27 @@ local function onGatherEvent(kind: string, ...: any)
 		if kind == "break" and typeof(who) == "Instance" and typeof(itemId) == "string" then
 			local centre = nodeCentre(node)
 			chips(centre, chipColor(node, chopping), CHIP_COUNT + 3)
+			local felling: Felling? = nil
 			if node.kind.stages or felled == true then
-				TreeController.fell(node.model, who :: Player)
+				local landsIn, trunk = TreeController.fell(node.model, who :: Player)
+				if landsIn and trunk then
+					local made: Felling = { points = trunk, landsAt = os.clock() + landsIn }
+					fellings[node.model] = made
+					felling = made
+					task.delay(landsIn + 3, function()
+						if fellings[node.model] == made then
+							fellings[node.model] = nil
+						end
+					end)
+				end
 			end
-			collect(centre, who :: Player, itemId, if typeof(amount) == "number" then amount else 1)
+			collect(
+				centre,
+				who :: Player,
+				itemId,
+				if typeof(amount) == "number" then amount else 1,
+				felling
+			)
 		end
 	elseif kind == "collect" then
 		local source, who, itemId, amount = ...
@@ -829,7 +1108,8 @@ local function onGatherEvent(kind: string, ...: any)
 				position,
 				who :: Player,
 				itemId,
-				if typeof(amount) == "number" then amount else 1
+				if typeof(amount) == "number" then amount else 1,
+				if source:IsA("Model") then fellings[source] else nil
 			)
 		end
 	end

@@ -16,7 +16,10 @@
 -- you could step over.
 --
 --   TreeController.fell(model, who)  the felling swing: a copy of the tree
---                                    topples away from whoever felled it
+--                                    topples away from whoever felled it;
+--                                    returns when it lands and points
+--                                    along its fallen trunk (where the
+--                                    logs are pulled up from)
 --   TreeController.shake(model)      a hit: the crown shudders
 --
 -- Display only; the server decides everything.
@@ -490,11 +493,13 @@ local function leafBurst(position: Vector3, count: number)
 end
 
 -- The felling swing: a copy of the full tree topples away from `who` and
--- fades into the ground, while the stump stays.
-function TreeController.fell(model: Model, who: Player?)
+-- fades into the ground, while the stump stays. Returns the seconds until
+-- it hits the ground and points along the trunk as it will lie there, for
+-- the logs to rise from; nil if this tree isn't drawn here.
+function TreeController.fell(model: Model, who: Player?): (number?, { Vector3 }?)
 	local tree = trees[model]
 	if tree == nil then
-		return
+		return nil, nil
 	end
 	local copy = copyOf(tree)
 	local away = Vector3.new(random:NextNumber(-1, 1), 0, random:NextNumber(-1, 1))
@@ -513,6 +518,16 @@ function TreeController.fell(model: Model, who: Player?)
 	local axis = Vector3.new(0, 1, 0):Cross(away).Unit
 	local hinge = CFrame.new(tree.foot)
 	copy.Parent = getFolder()
+	-- Where the logs lie: the trunk, from just past the stump to under the
+	-- crown, a little above the ground.
+	local lying = CFrame.fromAxisAngle(axis, FALL_ANGLE)
+	local trunk: { Vector3 } = {}
+	for _, share in { 0.14, 0.3, 0.22, 0.38 } do
+		table.insert(
+			trunk,
+			tree.foot + lying * Vector3.new(0, tree.height * share, 0) + Vector3.new(0, 0.8, 0)
+		)
+	end
 
 	local started = os.clock()
 	local landed = false
@@ -556,6 +571,7 @@ function TreeController.fell(model: Model, who: Player?)
 			end
 		end
 	end)
+	return FALL_TIME, trunk
 end
 
 -- A hit: the crown shudders.

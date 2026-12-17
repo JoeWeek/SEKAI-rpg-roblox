@@ -222,6 +222,12 @@ table.freeze(TOOL_TIERS)
 --           the parts swell back in place (ore, berries, apples)
 --   regrowMax  if set, each regrow takes a random time between `regrow`
 --           and this
+--   vanish  true: when it breaks the WHOLE node goes (every part, not just
+--           `parts`) and stops colliding until it grows back (coal rocks)
+--   youngAt crops: share of the regrow time after which a young, unripe
+--           plant shows where it was cut (the node's "Young" attribute;
+--           Client CropController draws it). It can't be harvested until
+--           it's full grown again.
 --   box     name of the part whose box counts for reach and aim (a tree's
 --           "Collider", the invisible cylinder in its trunk, so neither its
 --           canopy nor its branches count); nil = the whole model
@@ -251,6 +257,8 @@ export type GatherNodeType = {
 	parts: string?,
 	growsUp: boolean?,
 	regrowMax: number?,
+	vanish: boolean?,
+	youngAt: number?,
 	box: string?,
 	stages: { GrowthStage }?,
 	chop: ChopSpec?,
@@ -324,6 +332,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		amount = { 1, 3 },
 		regrow = 60,
 		parts = "Ore",
+		vanish = true,
 	},
 	IronRock = {
 		label = "Iron Rock",
@@ -349,6 +358,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		regrow = 45,
 		parts = "Crop",
 		growsUp = true,
+		youngAt = 0.5,
 	},
 	Corn = {
 		label = "Corn",
@@ -362,6 +372,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		regrow = 45,
 		parts = "Crop",
 		growsUp = true,
+		youngAt = 0.5,
 	},
 	BerryBush = {
 		label = "Berry Bush",
