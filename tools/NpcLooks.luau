@@ -61,6 +61,11 @@ local ITEMS = {
 	shortBlackHair = 13655562, -- Brooding Black Hair
 	sidePartHair = 12270145, -- Politician Hair
 	glasses = 11884330, -- Nerd Glasses
+	blackPonytail = 376527350, -- Black Ponytail
+	charmerHair = 376548738, -- Brown Charmer Hair
+	palHair = 63690008, -- Pal Hair
+	auburnBun = 81688919, -- Auburn Messy Bun
+	longBraid = 20259030, -- Long Braid
 }
 
 local FACES = {
@@ -398,6 +403,98 @@ local function coatHem(model: Model, outfit: Model, color: Color3)
 	)
 end
 
+-- A cloth headscarf over the top and back of the head, knotted behind.
+local function headscarf(model: Model, outfit: Model, color: Color3)
+	local head = get(model, "Head")
+	local cap = part(
+		outfit,
+		head,
+		"Headscarf",
+		Vector3.new(1.32, 0.8, 1.32),
+		CFrame.new(0, 0.3, 0.06),
+		color,
+		Enum.Material.Fabric
+	)
+	local round = Instance.new("SpecialMesh") -- (a Ball part would be round)
+	round.MeshType = Enum.MeshType.Sphere
+	round.Parent = cap
+	part(
+		outfit,
+		head,
+		"HeadscarfTail",
+		Vector3.new(0.7, 0.9, 0.12),
+		CFrame.new(0, -0.15, back(head, 0.12) - 0.02) * CFrame.Angles(math.rad(-10), 0, 0),
+		color,
+		Enum.Material.Fabric
+	)
+	local knot = part(
+		outfit,
+		head,
+		"HeadscarfKnot",
+		Vector3.new(0.3, 0.3, 0.3),
+		CFrame.new(0, 0.2, back(head, 0.3) - 0.08),
+		color:Lerp(Color3.new(0, 0, 0), 0.2),
+		Enum.Material.Fabric
+	)
+	knot.Shape = Enum.PartType.Ball
+end
+
+-- A shawl round the shoulders, falling to a point at the front.
+local function shawl(model: Model, outfit: Model, color: Color3)
+	local ut = get(model, "UpperTorso")
+	local s = ut.Size
+	part(
+		outfit,
+		ut,
+		"Shawl",
+		Vector3.new(s.X + 0.12, 0.45, s.Z + 0.12),
+		CFrame.new(0, s.Y / 2 - 0.2, 0),
+		color,
+		Enum.Material.Fabric
+	)
+	part(
+		outfit,
+		ut,
+		"ShawlPoint",
+		Vector3.new(0.75, 0.75, 0.06),
+		CFrame.new(0, s.Y / 2 - 0.45, front(ut, 0.06)) * CFrame.Angles(0, 0, math.rad(45)),
+		color,
+		Enum.Material.Fabric
+	)
+end
+
+-- A long skirt over the legs (shoes show under it).
+local function skirt(model: Model, outfit: Model, color: Color3)
+	local lt = get(model, "LowerTorso")
+	part(
+		outfit,
+		lt,
+		"Skirt",
+		Vector3.new(2.1, 0.9, 1.12),
+		CFrame.new(0, -0.2, 0),
+		color,
+		Enum.Material.Fabric
+	)
+	part(
+		outfit,
+		lt,
+		"SkirtHem",
+		Vector3.new(2.3, 1.25, 1.3),
+		CFrame.new(0, -1.25, 0),
+		color,
+		Enum.Material.Fabric
+	)
+	part(
+		outfit,
+		lt,
+		"SkirtBand",
+		Vector3.new(2.32, 0.12, 1.32),
+		CFrame.new(0, -1.82, 0),
+		color:Lerp(Color3.new(0, 0, 0), 0.25),
+		Enum.Material.Fabric
+	)
+end
+
 -- The NPCs -----------------------------------------------------------------
 
 local LOOKS: { [string]: Look } = {
@@ -511,6 +608,226 @@ local LOOKS: { [string]: Look } = {
 	},
 }
 
+-- Market folk: the vendors behind the market stalls and the people
+-- shopping there (no prompts; they just stand idle). MarketKit places
+-- them; L.vendor(i) builds look i.
+local VENDORS: { Look } = {
+	{ -- baker
+		skin = SKIN.fair,
+		face = FACES.joyful,
+		hair = { ITEMS.auburnBun },
+		shirt = rgb(222, 210, 182),
+		sleeves = rgb(222, 210, 182),
+		cuffs = SKIN.fair,
+		pants = rgb(110, 76, 58),
+		boots = rgb(70, 52, 40),
+		extras = function(model, outfit)
+			skirt(model, outfit, rgb(110, 76, 58))
+			apron(model, outfit, rgb(232, 226, 210), true)
+		end,
+	},
+	{ -- greengrocer
+		skin = SKIN.tan,
+		face = FACES.smile,
+		hats = { ITEMS.strawHat },
+		hair = { ITEMS.brownHair },
+		faceAccessories = { ITEMS.brownBeard },
+		shirt = rgb(106, 110, 66),
+		sleeves = rgb(106, 110, 66),
+		pants = rgb(86, 72, 56),
+		boots = rgb(66, 50, 38),
+		extras = function(model, outfit)
+			apron(model, outfit, rgb(150, 120, 86), false)
+			belt(model, outfit, rgb(66, 48, 34), BRASS)
+		end,
+	},
+	{ -- potter
+		skin = SKIN.brown,
+		face = FACES.stare,
+		hair = { ITEMS.shortBlackHair },
+		shirt = rgb(156, 90, 54),
+		sleeves = rgb(156, 90, 54),
+		cuffs = SKIN.brown,
+		pants = rgb(70, 62, 56),
+		boots = rgb(52, 44, 38),
+		extras = function(model, outfit)
+			apron(model, outfit, rgb(168, 130, 100), true)
+		end,
+	},
+	{ -- cloth merchant
+		skin = SKIN.light,
+		face = FACES.glee,
+		hair = { ITEMS.blackPonytail },
+		shirt = rgb(106, 70, 94),
+		sleeves = rgb(106, 70, 94),
+		pants = rgb(64, 78, 106),
+		boots = rgb(60, 46, 36),
+		extras = function(model, outfit)
+			skirt(model, outfit, rgb(64, 78, 106))
+			shawl(model, outfit, rgb(178, 138, 72))
+		end,
+	},
+	{ -- herbalist
+		skin = SKIN.light,
+		face = FACES.notAmused,
+		hats = { ITEMS.beanie },
+		faceAccessories = { ITEMS.mustache, ITEMS.glasses },
+		shirt = rgb(84, 104, 70),
+		sleeves = rgb(84, 104, 70),
+		pants = rgb(96, 84, 66),
+		boots = rgb(66, 50, 38),
+		extras = function(model, outfit)
+			waistcoat(model, outfit, rgb(206, 192, 162))
+		end,
+	},
+	{ -- butcher
+		skin = SKIN.fair,
+		face = FACES.toothy,
+		faceAccessories = { ITEMS.gingerBeard },
+		shirt = rgb(206, 192, 162),
+		sleeves = rgb(206, 192, 162),
+		cuffs = SKIN.fair,
+		pants = rgb(66, 60, 56),
+		boots = rgb(44, 38, 34),
+		extras = function(model, outfit)
+			apron(model, outfit, rgb(196, 178, 160), true)
+			lines(model, outfit, rgb(142, 64, 52), { -0.5 }, {})
+		end,
+	},
+	{ -- fishwife
+		skin = SKIN.tan,
+		face = FACES.chubs,
+		shirt = rgb(64, 78, 106),
+		sleeves = rgb(64, 78, 106),
+		pants = rgb(86, 80, 70),
+		shins = rgb(46, 50, 44),
+		boots = rgb(46, 50, 44),
+		extras = function(model, outfit)
+			headscarf(model, outfit, rgb(62, 104, 100))
+			skirt(model, outfit, rgb(86, 80, 70))
+			apron(model, outfit, rgb(176, 160, 128), false)
+		end,
+	},
+	{ -- potion seller
+		skin = SKIN.deep,
+		face = FACES.smile,
+		hair = { ITEMS.longBraid },
+		shirt = rgb(62, 104, 100),
+		sleeves = rgb(62, 104, 100),
+		pants = rgb(106, 70, 94),
+		boots = rgb(52, 40, 36),
+		extras = function(model, outfit)
+			skirt(model, outfit, rgb(106, 70, 94))
+			belt(model, outfit, rgb(60, 44, 32), BRASS)
+		end,
+	},
+	{ -- grain seller
+		skin = SKIN.brown,
+		face = FACES.joyful,
+		hats = { ITEMS.strawHat },
+		shirt = rgb(206, 192, 162),
+		sleeves = rgb(206, 192, 162),
+		cuffs = SKIN.brown,
+		pants = rgb(140, 110, 70),
+		boots = rgb(84, 62, 44),
+		extras = function(model, outfit)
+			overalls(model, outfit, rgb(140, 110, 70))
+		end,
+	},
+	{ -- chandler
+		skin = SKIN.light,
+		face = FACES.glee,
+		hair = { ITEMS.palHair },
+		shirt = rgb(178, 138, 72),
+		sleeves = rgb(178, 138, 72),
+		pants = rgb(70, 62, 56),
+		boots = rgb(60, 46, 36),
+		extras = function(model, outfit)
+			belt(model, outfit, rgb(66, 48, 34), BRASS)
+			collar(model, outfit, rgb(150, 116, 60))
+		end,
+	},
+	{ -- flower seller
+		skin = SKIN.fair,
+		face = FACES.joyful,
+		hair = { ITEMS.charmerHair },
+		shirt = rgb(206, 192, 162),
+		sleeves = rgb(206, 192, 162),
+		pants = rgb(142, 64, 52),
+		boots = rgb(70, 52, 40),
+		extras = function(model, outfit)
+			skirt(model, outfit, rgb(142, 64, 52))
+			shawl(model, outfit, rgb(84, 104, 70))
+		end,
+	},
+	{ -- cheesemonger
+		skin = SKIN.light,
+		face = FACES.chubs,
+		shirt = rgb(176, 160, 128),
+		sleeves = rgb(176, 160, 128),
+		cuffs = SKIN.light,
+		pants = rgb(84, 104, 70),
+		boots = rgb(60, 46, 36),
+		extras = function(model, outfit)
+			headscarf(model, outfit, rgb(206, 192, 162))
+			skirt(model, outfit, rgb(84, 104, 70))
+			apron(model, outfit, rgb(232, 226, 210), false)
+		end,
+	},
+	{ -- shopper: traveller
+		skin = SKIN.tan,
+		face = FACES.stare,
+		hair = { ITEMS.messyHair },
+		shirt = rgb(96, 84, 66),
+		sleeves = rgb(96, 84, 66),
+		pants = rgb(66, 72, 84),
+		boots = rgb(92, 64, 40),
+		extras = function(model, outfit)
+			coatHem(model, outfit, rgb(96, 84, 66))
+			straps(model, outfit, rgb(60, 44, 32))
+		end,
+	},
+	{ -- shopper: townswoman
+		skin = SKIN.deep,
+		face = FACES.glee,
+		hair = { ITEMS.blackPonytail },
+		shirt = rgb(142, 64, 52),
+		sleeves = rgb(142, 64, 52),
+		pants = rgb(70, 62, 56),
+		boots = rgb(52, 40, 36),
+		extras = function(model, outfit)
+			skirt(model, outfit, rgb(70, 62, 56))
+		end,
+	},
+	{ -- shopper: old man
+		skin = SKIN.fair,
+		face = FACES.notAmused,
+		hair = { ITEMS.sidePartHair },
+		faceAccessories = { ITEMS.brownBeard },
+		shirt = rgb(64, 78, 106),
+		sleeves = rgb(64, 78, 106),
+		pants = rgb(86, 72, 56),
+		boots = rgb(52, 44, 38),
+		extras = function(model, outfit)
+			waistcoat(model, outfit, rgb(176, 160, 128))
+		end,
+	},
+	{ -- shopper: farm girl
+		skin = SKIN.light,
+		face = FACES.smile,
+		hair = { ITEMS.palHair },
+		shirt = rgb(106, 110, 66),
+		sleeves = rgb(222, 210, 182),
+		pants = rgb(150, 120, 86),
+		boots = rgb(84, 62, 44),
+		extras = function(model, outfit)
+			skirt(model, outfit, rgb(150, 120, 86))
+			headscarf(model, outfit, rgb(178, 138, 72))
+		end,
+	},
+}
+L.VENDORS = VENDORS
+
 L.LOOKS = LOOKS
 
 local function ids(list: { number }?): string
@@ -584,9 +901,7 @@ function L.classicHead(model: Model): BasePart
 	return head
 end
 
-function L.build(name: string): Model
-	local look = LOOKS[name]
-	assert(look, `no look for {name}`)
+function L.buildLook(name: string, look: Look): Model
 	local desc = Instance.new("HumanoidDescription")
 	-- Standard Roblox proportions: the default blocky body at scale 1.
 	desc.HeightScale = 1
@@ -631,6 +946,12 @@ function L.build(name: string): Model
 	look.extras(model, outfit)
 	outfit.Parent = model
 	return model
+end
+
+function L.build(name: string): Model
+	local look = LOOKS[name]
+	assert(look, `no look for {name}`)
+	return L.buildLook(name, look)
 end
 
 local function generatedBackup(): Folder
@@ -704,6 +1025,20 @@ function L.replace(name: string): Model
 	else
 		old.Parent = generatedBackup()
 	end
+	return model
+end
+
+-- Market folk (VENDORS[i]) standing at `cframe` (facing its look
+-- direction) on the ground at `groundY`, optionally holding an item, in
+-- Workspace.NPCs with MarketFolk = true (and no NpcId: they only idle).
+function L.placeFolk(i: number, name: string, cframe: CFrame, groundY: number, prop: string?): Model
+	local look = VENDORS[(i - 1) % #VENDORS + 1]
+	local model = L.buildLook(name, look)
+	N.place(model, { name = name, cframe = cframe, groundY = groundY })
+	if prop then
+		holdProp(model, prop)
+	end
+	model:SetAttribute("MarketFolk", true)
 	return model
 end
 
