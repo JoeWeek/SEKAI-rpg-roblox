@@ -334,8 +334,10 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		parts = "Ore",
 		vanish = true,
 	},
+	-- Only in the mine cave (Workspace.MineCave.IronVeins), one vein per far
+	-- pocket.
 	IronRock = {
-		label = "Iron Rock",
+		label = "Iron Vein",
 		tool = "Pickaxe",
 		skill = "Mining",
 		tier = 2,
