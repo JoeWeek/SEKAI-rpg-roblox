@@ -5,8 +5,9 @@
 -- cave, Workspace.MineCave.Zones). While the camera is inside one, the light
 -- and haze ease over to cave values: the outdoor fog thins and turns dark so
 -- far walls fade into black instead of a blue-grey haze, the ambient light
--- drops to a cool dim level, and sounds get a cave echo. Walking back out
--- eases everything back. Display only, on this client.
+-- drops to a cool dim level, and sounds get a cave echo (Audio/Ambience:
+-- the birds and wind fade, a hollow room tone and drips come in). Walking
+-- back out eases everything back. Display only, on this client.
 --
 --   CaveController.inside()   true while the camera is in a cave
 
@@ -15,6 +16,9 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
+
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Ambience")
+local Ambience = require(script.Parent.Parent.Audio.Ambience)
 
 local TAG = "CaveZone"
 local BLEND_TIME = 1.2 -- seconds to ease in or out
@@ -150,7 +154,10 @@ function CaveController.start()
 		if blend ~= applied then
 			applied = blend
 			-- eased, so the change doesn't start or stop with a jolt
-			apply(blend * blend * (3 - 2 * blend))
+			local eased = blend * blend * (3 - 2 * blend)
+			apply(eased)
+			-- the echo, the room tone and drips in; birds and wind out
+			Ambience.setCave(eased)
 		end
 	end)
 end

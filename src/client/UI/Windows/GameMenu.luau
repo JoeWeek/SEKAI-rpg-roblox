@@ -1,7 +1,7 @@
 --!strict
 -- The Menu window (Tab): settings and other odds and ends.
 --
---   Settings    UI and combat sound volumes, XP popups and damage numbers
+--   Settings    UI, combat, world and ambience volumes, XP popups and damage numbers
 --               (kept for this session; saving them comes later)
 --   Controls    every key; click one to change it (UI/Keybinds, kept for
 --               this session like the settings)
@@ -214,6 +214,8 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	Widgets.titleRule(settingsPage, "Sound", nextOrder())
 	sliderRow("UI sounds", "uiVolume", values.uiVolume)
 	sliderRow("Combat sounds", "combatVolume", values.combatVolume)
+	sliderRow("World sounds", "worldVolume", values.worldVolume)
+	sliderRow("Ambience", "ambienceVolume", values.ambienceVolume)
 	Widgets.titleRule(settingsPage, "Display", nextOrder())
 	toggleRow("Show XP popups", "showXpPopups", values.showXpPopups)
 	toggleRow("Show damage numbers", "showDamageNumbers", values.showDamageNumbers)

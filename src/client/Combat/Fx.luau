@@ -5,22 +5,15 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 script.Parent.Parent:WaitForChild("UI"):WaitForChild("Settings")
-script.Parent.Parent.UI:WaitForChild("UiSounds")
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
 local Settings = require(script.Parent.Parent.UI.Settings)
-local UiSounds = require(script.Parent.Parent.UI.UiSounds)
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local Fx = {}
-
--- Classic sword sounds that ship with every Roblox client.
-Fx.SOUNDS = {
-	slash = "rbxasset://sounds/swordslash.wav",
-	lunge = "rbxasset://sounds/swordlunge.wav",
-}
 
 local player = Players.LocalPlayer
 local folder: Folder? = nil
@@ -70,23 +63,15 @@ local function disc(center: Vector3, diameter: number, color: Color3, transparen
 	return p
 end
 
-function Fx.sound(id: string, parent: Instance?, volume: number?, pitch: number?)
-	local sound = Instance.new("Sound")
-	sound.SoundId = id
-	sound.Volume = volume or 0.5
-	sound.PlaybackSpeed = (pitch or 1) * random:NextNumber(0.94, 1.06)
-	sound.SoundGroup = UiSounds.group("Combat") -- the Menu's "Combat sounds" volume
-	sound.Parent = parent or SoundService
-	sound.PlayOnRemove = false
-	sound:Play()
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
-	task.delay(3, function()
-		if sound.Parent then
-			sound:Destroy()
-		end
-	end)
+-- Plays the sound `name` (Audio/SoundList) at `at` (a part, attachment or
+-- point), or flat if `at` is nil. `volume` and `pitch` scale its own.
+function Fx.sound(name: string, at: Sfx.Where?, volume: number?, pitch: number?)
+	local options: Sfx.Options = { volume = volume, pitch = pitch }
+	if at == nil then
+		Sfx.play(name, options)
+	else
+		Sfx.playAt(name, at, options)
+	end
 end
 
 -- Floating text above a model (damage numbers, "DODGE"). Off when the

@@ -340,7 +340,7 @@ close = function()
 	hide(open)
 	setOpen(nil)
 	fadeBackdrop(false)
-	UiSounds.play("Close")
+	UiSounds.play(if open == "Inventory" then "CloseInventory" else "Close")
 end
 
 local function open(name: WindowName)

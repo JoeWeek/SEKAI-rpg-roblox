@@ -654,8 +654,6 @@ local NPC_ANIMATIONS = {
 	SMITH_HAMMER_ID = "",
 	-- Standing idle for every NPC (Roblox's own R15 idle until then).
 	IDLE_ID = "rbxassetid://507766666",
-	-- The anvil's clang on each strike. Paste a sound ID here.
-	ANVIL_SOUND_ID = "",
 }
 table.freeze(NPC_ANIMATIONS)
 

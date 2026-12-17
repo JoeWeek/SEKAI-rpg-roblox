@@ -38,6 +38,8 @@ local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local make = Widgets.make
 
@@ -71,6 +73,8 @@ local requestRemote: RemoteEvent
 local phase: Phase = "idle"
 local phaseAt = 0
 local lines: { [Player]: Line } = {}
+-- The reel whirring while each player fights a fish.
+local reels: { [Player]: Sfx.Loop } = {}
 local fx: Folder
 
 -- Wind-up bar over your head.
@@ -244,6 +248,11 @@ local function buildBobber(): (Model, BasePart, Attachment, ParticleEmitter, Par
 end
 
 local function removeLine(who: Player)
+	local reel = reels[who]
+	if reel then
+		reels[who] = nil
+		reel.stop(0.2)
+	end
 	local line = lines[who]
 	if line == nil then
 		return
@@ -316,12 +325,20 @@ local function setLineState(who: Player, state: "floating" | "bite" | "fighting"
 	line.state = state
 	line.changedAt = os.clock()
 	if state == "bite" then
+		Sfx.playAt("FishBite", line.surface)
 		line.splash:Emit(14)
 		line.ripple:Emit(2)
 	elseif state == "fighting" then
 		line.splash:Emit(10)
+		Sfx.playAt("FishBite", line.surface, { volume = 0.8, pitch = 0.9 })
+		local character = who.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root and reels[who] == nil then
+			reels[who] = Sfx.loop("ReelLoop", root)
+		end
 	elseif state == "floating" then
 		line.splash:Emit(8)
+		Sfx.playAt("BobberLand", line.surface)
 		line.ripple:Emit(1)
 	end
 end
@@ -621,6 +638,8 @@ local function cast()
 		+ (Config.FISHING.CAST_MAX - Config.FISHING.CAST_MIN) * power
 	local target = root.Position + flat * distance
 	MoveAnimator.play(character, "ToolSwing")
+	Sfx.playAt("RodCast", root)
+	Sfx.playAt("ReelOut", root, { delay = 0.12 })
 	requestRemote:FireServer("cast", target)
 	setPhase("casting")
 end
@@ -680,6 +699,13 @@ local function onEvent(kind: string, ...: any)
 		addLine(who, surface)
 		if mine then
 			setPhase("waiting")
+		else
+			local character = who.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if root then
+				Sfx.playAt("RodCast", root)
+				Sfx.playAt("ReelOut", root, { delay = 0.12 })
+			end
 		end
 	elseif kind == "bite" then
 		setLineState(who, "bite")
@@ -693,6 +719,12 @@ local function onEvent(kind: string, ...: any)
 		local _, fishId, from = ...
 		if typeof(fishId) == "string" and typeof(from) == "Vector3" then
 			GatherController.collect(from, who, fishId, 1)
+			Sfx.playAt("FishCatch", from)
+			local character = who.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if root then
+				Sfx.playAt("FishFlop", root, { delay = 0.55 })
+			end
 			if mine then
 				local def = ItemDefs.get(fishId)
 				if def then
@@ -702,6 +734,10 @@ local function onEvent(kind: string, ...: any)
 		end
 	elseif kind == "ended" then
 		local _, reason = ...
+		local line = lines[who]
+		if line and (reason == "missed" or reason == "escaped") then
+			Sfx.playAt("FishEscape", line.surface)
+		end
 		removeLine(who)
 		if mine then
 			if phase == "reeling" or phase == "landing" then

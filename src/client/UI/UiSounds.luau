@@ -1,110 +1,100 @@
 --!strict
--- UiSounds: the short sounds the menus and HUD make.
---
--- PUT YOUR SOUND IDS HERE. In Studio: Toolbox > Creator Store > Audio, find
--- a sound, right-click it > Copy Asset ID, and paste it below as
--- "rbxassetid://<id>". An empty "" plays nothing.
+-- UiSounds: the short sounds the menus and HUD make. They play through
+-- Audio/Sfx; the files and their volumes are in Audio/SoundList (the "Ui"
+-- sounds), all following the "UI sounds" slider in Menu -> Settings.
 --
 --   Hover          hovering over an item (hotbar, inventory, equipment)
---   OpenMenu       opening the Menu or Profile window
+--   Click          any button pressed (played for every button on its own)
+--   OpenMenu       opening the Menu or Profile window, a popup
 --   OpenInventory  opening the Inventory
---   Close          closing any window ("" = silent)
+--   Close          closing any window
+--   CloseInventory closing the Inventory
+--   Tab            switching tabs, the next line of a conversation
+--   Equip/Unequip  taking a tool out or putting it away
+--   Error          something you can't do
+--   Notice         a message from the game
+--   Confirm        something done (a smelt queued...)
+--   Reward         a quest or reward collected
+--   LevelUp        a skill or character level up
 --
--- Volumes are per sound (0..1) and get multiplied by the player's "UI
--- sounds" setting in the Menu. Combat sounds use the "Combat" group, set by
--- the "Combat sounds" setting.
+-- Every button in PlayerGui clicks when pressed; give a button the
+-- attribute SilentClick = true to keep it quiet (one with its own sound).
 
-local ContentProvider = game:GetService("ContentProvider")
-local SoundService = game:GetService("SoundService")
+local Players = game:GetService("Players")
 
-local Settings = require(script.Parent.Settings)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
-export type SoundName = "Hover" | "OpenMenu" | "OpenInventory" | "Close"
+export type SoundName =
+	"Hover"
+	| "Click"
+	| "OpenMenu"
+	| "OpenInventory"
+	| "Close"
+	| "CloseInventory"
+	| "Tab"
+	| "Equip"
+	| "Unequip"
+	| "Error"
+	| "Notice"
+	| "Confirm"
+	| "Reward"
+	| "LevelUp"
 
-local IDS: { [SoundName]: string } = {
-	Hover = "",
-	OpenMenu = "",
-	OpenInventory = "",
-	Close = "",
+local SFX: { [SoundName]: string } = {
+	Hover = "UiHover",
+	Click = "UiClick",
+	OpenMenu = "UiOpen",
+	OpenInventory = "UiInventoryOpen",
+	Close = "UiClose",
+	CloseInventory = "UiInventoryClose",
+	Tab = "UiTab",
+	Equip = "UiEquip",
+	Unequip = "UiUnequip",
+	Error = "UiError",
+	Notice = "UiNotify",
+	Confirm = "UiConfirm",
+	Reward = "UiReward",
+	LevelUp = "LevelUp",
 }
-
-local VOLUMES: { [SoundName]: number } = {
-	Hover = 0.35,
-	OpenMenu = 0.6,
-	OpenInventory = 0.6,
-	Close = 0.45,
-}
-
--- Small random pitch change so repeated sounds don't feel robotic.
-local PITCH_JITTER = 0.04
 
 local UiSounds = {}
 
-local groups: { [string]: SoundGroup } = {}
-local sounds: { [SoundName]: Sound } = {}
-local random = Random.new()
-local lastHover = 0
+local started = false
 
--- The SoundGroup named `name` ("UI" or "Combat"), made on first use.
-function UiSounds.group(name: "UI" | "Combat"): SoundGroup
-	local group: SoundGroup? = groups[name]
-	if group == nil then
-		local made = Instance.new("SoundGroup")
-		made.Name = `Sekai{name}`
-		made.Parent = SoundService
-		groups[name] = made
-		group = made
-	end
-	return group :: SoundGroup
-end
-
-local function applyVolumes()
-	local values = Settings.get()
-	UiSounds.group("UI").Volume = values.uiVolume
-	UiSounds.group("Combat").Volume = values.combatVolume
-end
-
--- Plays a UI sound (nothing if its ID is still empty).
+-- Plays a UI sound.
 function UiSounds.play(name: SoundName)
-	local sound: Sound? = sounds[name]
-	if sound == nil then
+	if name == "LevelUp" then
+		Sfx.play("LevelUp")
+		Sfx.play("LevelUpChime", { delay = 0.05 })
 		return
 	end
-	if name == "Hover" then
-		-- Sweeping the mouse across a row shouldn't machine-gun.
-		local now = os.clock()
-		if now - lastHover < 0.05 then
-			return
-		end
-		lastHover = now
+	Sfx.play(SFX[name])
+end
+
+local function hookButton(button: Instance)
+	if button:IsA("GuiButton") then
+		button.Activated:Connect(function()
+			if button:GetAttribute("SilentClick") ~= true then
+				Sfx.play("UiClick")
+			end
+		end)
 	end
-	sound.PlaybackSpeed = 1 + random:NextNumber(-PITCH_JITTER, PITCH_JITTER)
-	sound.TimePosition = 0
-	sound:Play()
 end
 
 function UiSounds.init()
-	local group = UiSounds.group("UI")
-	local toLoad = {}
-	for name: SoundName, id in IDS do
-		if id ~= "" then
-			local sound = Instance.new("Sound")
-			sound.Name = name
-			sound.SoundId = id
-			sound.Volume = VOLUMES[name]
-			sound.SoundGroup = group
-			sound.Parent = group
-			sounds[name] = sound
-			table.insert(toLoad, sound)
+	if started then
+		return
+	end
+	started = true
+	Sfx.init()
+	task.spawn(function()
+		local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+		playerGui.DescendantAdded:Connect(hookButton)
+		for _, descendant in playerGui:GetDescendants() do
+			hookButton(descendant)
 		end
-	end
-	applyVolumes()
-	Settings.changed:connect(applyVolumes)
-	if #toLoad > 0 then
-		task.spawn(function()
-			ContentProvider:PreloadAsync(toLoad)
-		end)
-	end
+	end)
 end
 
 return UiSounds

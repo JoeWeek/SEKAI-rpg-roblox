@@ -32,6 +32,8 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local WindController = require(script.Parent.WindController)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local TAG = "GatherNode"
 local MATURE = "Mature"
@@ -518,6 +520,7 @@ function TreeController.fell(model: Model, who: Player?): (number?, { Vector3 }?
 	local axis = Vector3.new(0, 1, 0):Cross(away).Unit
 	local hinge = CFrame.new(tree.foot)
 	copy.Parent = getFolder()
+	Sfx.playAt("TreeCrack", tree.foot + Vector3.new(0, 4, 0))
 	-- Where the logs lie: the trunk, from just past the stump to under the
 	-- crown, a little above the ground.
 	local lying = CFrame.fromAxisAngle(axis, FALL_ANGLE)
@@ -552,6 +555,8 @@ function TreeController.fell(model: Model, who: Player?): (number?, { Vector3 }?
 					* CFrame.fromAxisAngle(axis, FALL_ANGLE)
 					* Vector3.new(0, tree.height * 0.6, 0)
 				leafBurst(top, 14)
+				Sfx.playAt("TreeLand", top)
+				Sfx.playAt("TreeLeaves", top)
 			end
 		end
 		copy:PivotTo(hinge * CFrame.fromAxisAngle(axis, angle))

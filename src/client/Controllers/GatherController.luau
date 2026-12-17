@@ -57,6 +57,8 @@ local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TreeController = require(script.Parent.TreeController)
 local WindController = require(script.Parent.WindController)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 type NodeType = Config.GatherNodeType
 
@@ -633,6 +635,36 @@ local function nodeCentre(node: Node): Vector3
 	return cframe.Position + Vector3.new(0, -size.Y * 0.15, 0)
 end
 
+-- Sounds -----------------------------------------------------------------------
+
+-- What a tool makes hitting a node, by the tool it takes.
+local HIT_SOUNDS: { [string]: string } = {
+	Pickaxe = "PickHit",
+	Axe = "Chop",
+	Sickle = "CropCut",
+	Hand = "Forage",
+}
+
+local function hitSound(node: Node)
+	local name = HIT_SOUNDS[node.kind.tool]
+	if name then
+		Sfx.playAt(name, nodeCentre(node))
+	end
+end
+
+-- The last hit: rock splits, the last stalks come away. (A felled tree's
+-- crack and crash are TreeController's.)
+local function breakSound(node: Node)
+	local tool = node.kind.tool
+	if tool == "Pickaxe" then
+		Sfx.playAt("RockBreak", nodeCentre(node))
+	elseif tool == "Sickle" then
+		Sfx.playAt("CropCut", nodeCentre(node), { volume = 1.2, pitch = 0.92 })
+	elseif tool == "Hand" then
+		Sfx.playAt("Forage", nodeCentre(node), { volume = 1.2 })
+	end
+end
+
 -- "+2 Copper Ore" rising over a character.
 local function floatText(character: Model, text: string, color: Color3)
 	local head = character:FindFirstChild("Head")
@@ -702,6 +734,7 @@ local function flyItem(itemId: string, from: Vector3, character: Model, delay: n
 
 	task.delay(delay, function()
 		flying.Parent = getFxFolder()
+		Sfx.playAt("ItemPull", from)
 		local started = os.clock()
 		local connection: RBXScriptConnection? = nil
 		connection = RunService.RenderStepped:Connect(function()
@@ -769,6 +802,7 @@ local function collect(
 		local name = if def then def.name else itemId
 		local color = if def then Theme.RARITY_COLORS[def.rarity] or Theme.TEXT else Theme.TEXT
 		task.delay(start + FLY_TIME * 0.8, floatText, character, `+{amount} {name}`, color)
+		task.delay(start + FLY_TIME * 0.8, Sfx.play, "ItemCollect", nil)
 	end
 end
 
@@ -948,6 +982,7 @@ local function swing()
 			if lands then
 				predicted[model] = os.clock()
 				wobble(target)
+				hitSound(target)
 				chips(nodeCentre(target), chipColor(target, chopping), CHIP_COUNT)
 			end
 		end
@@ -1063,10 +1098,12 @@ local function onGatherEvent(kind: string, ...: any)
 			and os.clock() - predicted[node.model] < 1
 		if not mine then
 			wobble(node)
+			hitSound(node)
 			chips(nodeCentre(node), chipColor(node, chopping), CHIP_COUNT)
 		end
 		if kind == "break" and typeof(who) == "Instance" and typeof(itemId) == "string" then
 			local centre = nodeCentre(node)
+			breakSound(node)
 			chips(centre, chipColor(node, chopping), CHIP_COUNT + 3)
 			local felling: Felling? = nil
 			if node.kind.stages or felled == true then
