@@ -25,6 +25,7 @@ local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local GroundSlam = require(ReplicatedStorage.Shared.Combat.GroundSlam)
 local AnimationWatch = require(script.Parent.AnimationWatch)
 local Fx = require(script.Parent.Fx)
+local VfxPack = require(script.Parent.VfxPack)
 
 local player = Players.LocalPlayer
 local random = Random.new()
@@ -55,15 +56,11 @@ local TERRAIN_STAND_IN: { [Enum.Material]: { color: Color3, material: Enum.Mater
 -- wind, with a soft haze around it. On landing the same wind becomes a
 -- whirlwind rising round the landing spot, and a gust rolls out along the
 -- ground. Textures from Joseph's VFX packs (Big/Tornado-01, Anime/Wind-02).
-local WIND_RING_TEXTURES = {
-	"rbxassetid://16669803246",
-	"rbxassetid://16669782675",
-	"rbxassetid://16669903446",
-}
-local WIND_HAZE_TEXTURE = "rbxassetid://16669505937"
-local WIND_GUST_TEXTURE = "rbxassetid://12685367098"
+local WIND_RING_TEXTURES = VfxPack.WIND_RINGS
+local WIND_HAZE_TEXTURE = VfxPack.WIND_HAZE
+local WIND_GUST_TEXTURE = VfxPack.WIND_GUST
 -- Speed lines rushing past the body (Joseph's "vfx pack" Line2).
-local WIND_STREAK_TEXTURE = "rbxassetid://9986395843"
+local WIND_STREAK_TEXTURE = VfxPack.SPEED_LINE
 local WIND_TINT = Color3.fromRGB(120, 120, 118)
 -- Rings a second per stud a second of flight, so a slow moment at the top
 -- of the jump doesn't pile them up in one spot.

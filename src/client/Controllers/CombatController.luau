@@ -22,9 +22,14 @@
 -- letting go of the button doesn't throw). While aiming you can't walk or
 -- attack; once thrown you stay put until the sword is back in your hand.
 --
--- The sword combo (Joseph's spec, Dec 2026): you can't walk while a swing
--- plays. Each swing lunges you at the nearest mob within 10 studs, or else
--- steps you forward as far as the swing's legs travel (Combat/SwingStep).
+-- The lunge (Joseph's spec, Dec 2026): you can't walk while an attack
+-- plays. Each swing and the Whirlwind lunge you at the nearest mob within
+-- 16 studs, or else step you forward (as far as a swing's legs travel;
+-- Combat/SwingStep). The Ground Slam turns to that mob and leaps just far
+-- enough to land on it (RootMotion.setNextReach). The Sword Throw is aimed
+-- with the camera instead, so it doesn't lunge.
+--
+-- The sword combo:
 -- When a swing ends, its last pose is held for WarriorKit.COMBO_WINDOW
 -- seconds: swing again in that time and the combo carries on, otherwise
 -- you ease back to idle and the next swing starts the combo over. Walking,
@@ -47,6 +52,7 @@ local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local CombatMath = require(ReplicatedStorage.Shared.Combat.CombatMath)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Dodge = require(ReplicatedStorage.Shared.Combat.Dodge)
+local GroundSlam = require(ReplicatedStorage.Shared.Combat.GroundSlam)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
@@ -64,6 +70,7 @@ for _, name in
 		"SwingStep",
 		"SwordSheath",
 		"ThrowGrip",
+		"VfxPack",
 	}
 do
 	combatFolder:WaitForChild(name)
@@ -104,15 +111,25 @@ local player = Players.LocalPlayer
 
 -- Moves that slow you down while they play (multiplier on walk speed; see
 -- Movement/MoveSpeed, which stacks it with sprint). 0 holds you in place:
--- the swings move you themselves (Combat/SwingStep), and so does the
--- Ground Slam's animation (Combat/RootMotion).
+-- the swings and the Whirlwind move you themselves (Combat/SwingStep), and
+-- so does the Ground Slam's animation (Combat/RootMotion).
 local MOVE_SLOW: { [string]: number } = {
 	Light1 = 0,
 	Light2 = 0,
 	Light3 = 0,
 	Skill = 0,
-	Ultimate = 0.65,
+	Ultimate = 0,
 }
+-- Moves that lunge at a mob or step forward like the swings do.
+local LUNGES: { [string]: boolean } = {
+	Light1 = true,
+	Light2 = true,
+	Light3 = true,
+	Ultimate = true,
+}
+-- The Ground Slam's leap can stretch to at most this many times the
+-- animation's own (GroundSlam.TRAVEL), to land on a mob in lunge range.
+local SLAM_MAX_REACH = 1.8
 -- Moves you can't jump during.
 local NO_JUMP: { [string]: boolean } = {
 	Skill = true,
@@ -198,6 +215,19 @@ local function faceCamera(root: BasePart, turn: number?)
 		root.CFrame = CFrame.lookAt(root.Position, root.Position + flat.Unit)
 			* CFrame.Angles(0, math.rad(turn or 0), 0)
 	end
+end
+
+-- The Ground Slam's lunge: with a mob in lunge range, turn to it and make
+-- the leap just long enough to come down at its body (the landing circle
+-- is centred where you land). Call before the slam's animation starts.
+local function slamLunge(root: BasePart)
+	local body, direction, gap = SwingStep.findTarget(root, mobsFolder)
+	if body == nil then
+		RootMotion.setNextReach(1)
+		return
+	end
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + direction)
+	RootMotion.setNextReach(math.clamp(gap / GroundSlam.TRAVEL, 0, SLAM_MAX_REACH))
 end
 
 -- Pushes the character along `direction` (flat, unit) for `duration`
@@ -594,10 +624,14 @@ local function tryAction(action: ActionName)
 		return
 	end
 
-	-- The swings pick their own facing (towards a mob, the camera or
-	-- straight ahead; Combat/SwingStep). Everything else faces the camera.
-	if action ~= "Light" then
+	-- The lunging moves pick their own facing (towards a mob, the camera or
+	-- straight ahead; Combat/SwingStep). Everything else faces the camera,
+	-- and the Ground Slam then turns to a mob in lunge range.
+	if not LUNGES[move.id] then
 		faceCamera(root)
+	end
+	if move.id == "Skill" then
+		slamLunge(root)
 	end
 	lockFacingUntil = busyUntil
 	local slow = MOVE_SLOW[move.id]
@@ -621,6 +655,8 @@ local function tryAction(action: ActionName)
 	local track = if move.animation then MoveTracks.play(character, move) else nil
 	if action == "Light" then
 		holdTrack = track
+	end
+	if LUNGES[move.id] then
 		SwingStep.start(character, humanoid, root, move, track, mobsFolder)
 	end
 	if move.animation then

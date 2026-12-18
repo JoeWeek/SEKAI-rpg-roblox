@@ -50,6 +50,14 @@ local SETTING: { [SoundList.Bus]: Settings.Key } = {
 	World = "worldVolume",
 	Ambience = "ambienceVolume",
 }
+-- Each bus's level under its Settings slider: Combat sits a little above
+-- the rest (Joseph, Dec 18: "slightly louder", about +2.3 dB).
+local BUS_LEVEL: { [SoundList.Bus]: number } = {
+	UI = 1,
+	Combat = 1.3,
+	World = 1,
+	Ambience = 1,
+}
 local GROUP = "Sekai" -- AudioInteractionGroup prefix: emitters only reach their own bus
 local MAX_VOLUME = 10 -- AudioPlayer.Volume's limit
 local DEFAULT_LIMIT = 6
@@ -94,8 +102,9 @@ end
 local function applyVolumes()
 	local values = Settings.get() :: any
 	for bus, fader in faders do
-		local value = values[SETTING[bus :: SoundList.Bus]]
-		fader.Volume = if typeof(value) == "number" then value else 1
+		local key: SoundList.Bus = bus :: SoundList.Bus
+		local value = values[SETTING[key]]
+		fader.Volume = (if typeof(value) == "number" then value else 1) * BUS_LEVEL[key]
 	end
 end
 

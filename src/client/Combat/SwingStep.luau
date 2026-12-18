@@ -1,7 +1,7 @@
 --!strict
--- SwingStep: where your feet take you during the sword combo.
+-- SwingStep: where your feet take you when you attack.
 --
--- Each swing either
+-- Each sword swing (and the Whirlwind) either
 --   * lunges you at the nearest mob within LUNGE_RANGE studs (counted to
 --     the edge of its body): a quick dash that stops just in front of it,
 --     with you turned to face it, or
@@ -35,18 +35,19 @@ local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 type Move = WarriorKit.Move
 
 -- Lunge: a mob whose body comes within this many studs of you, across the
--- ground, pulls you to it.
-local LUNGE_RANGE = 10
+-- ground, pulls you to it (every attack; the Ground Slam leaps onto it
+-- instead, see CombatController).
+local LUNGE_RANGE = 16
 -- A mob further above or below you than this doesn't count (a ledge).
 local LUNGE_HEIGHT = 8
-local LUNGE_SPEED = 75 -- studs per second (10 studs in about 0.13 s)
+local LUNGE_SPEED = 80 -- studs per second (16 studs in about 0.2 s)
 -- The dash stops with you this far from the mob's body, well inside the
 -- swing's 10 x 10 hitbox.
 local LUNGE_GAP = 2.5
 -- Already about this close: just turn to face it.
 local LUNGE_MIN = 0.5
 -- Give up on a dash a wall or another mob has stopped.
-local LUNGE_MAX_TIME = 0.25
+local LUNGE_MAX_TIME = 0.3
 
 -- The step when the animation can't be read.
 local FALLBACK_STEP = 4
@@ -367,6 +368,21 @@ local function nearestMob(root: BasePart, folder: Instance?): (BasePart?, number
 		end
 	end
 	return best, bestGap, bestRadius
+end
+
+-- The mob an attack would lunge at: its body part, the flat direction to
+-- it, and how far its body's edge is (across the ground). Nil if none is
+-- within LUNGE_RANGE.
+function SwingStep.findTarget(root: BasePart, mobs: Instance?): (BasePart?, Vector3, number)
+	local body, gap = nearestMob(root, mobs)
+	if body == nil then
+		return nil, Vector3.zero, 0
+	end
+	local toward = flat(body.Position - root.Position)
+	local direction = if toward.Magnitude > 1e-3
+		then toward.Unit
+		else flat(root.CFrame.LookVector).Unit
+	return body, direction, gap
 end
 
 -- Moving ----------------------------------------------------------------------
