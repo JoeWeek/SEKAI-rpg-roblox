@@ -15,6 +15,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SwordDraw = require(ReplicatedStorage.Shared.Combat.SwordDraw)
 local WeaponHold = require(ReplicatedStorage.Shared.Items.WeaponHold)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local RECONCILE_AFTER = 1.5 -- seconds to wait for the server to agree
 
@@ -69,6 +71,10 @@ local function predict(character: Model, drawn: boolean, remote: RemoteEvent)
 	state.predicted = drawn
 	state.token = token
 	WeaponHold.place(character, drawn)
+	Sfx.playAt(
+		if drawn then "SwordDraw" else "SwordSheath",
+		character:FindFirstChild("HumanoidRootPart") or character
+	)
 	remote:FireServer(if drawn then "Draw" else "Sheathe")
 	task.delay(RECONCILE_AFTER, function()
 		if state.token ~= token then

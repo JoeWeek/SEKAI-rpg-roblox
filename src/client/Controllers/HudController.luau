@@ -688,10 +688,12 @@ local function showSkillLevelUp(skill: SkillName, newLevel: number, levelsGained
 		local gain = levelsGained * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
 		table.insert(lines, `+{formatStat(gain)}% {Config.STAT_LABELS[stat] or stat}`)
 	end
+	UiSounds.play("LevelUp")
 	showBanner(`{skill:upper()} LEVEL {newLevel}`, Theme.SKILL_COLORS[skill], lines, 0.24)
 end
 
 local function showCharLevelUp(newLevel: number, oldLevel: number)
+	UiSounds.play("LevelUp")
 	local gained = newLevel - oldLevel
 	local rewards = { `+{formatNumber(gained * Config.CHAR_HP_PER_LEVEL)} HP` }
 	local ap = CharLevel.apEarned(newLevel) - CharLevel.apEarned(oldLevel)

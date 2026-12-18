@@ -268,6 +268,19 @@ local function playIdle(model: Model)
 		track.Looped = true
 		track.Priority = Enum.AnimationPriority.Idle
 		track:Play()
+		-- start each at its own point in the loop, so a crowd (the market
+		-- folk) doesn't breathe in step
+		-- (the length is 0 until the animation has loaded)
+		local playing = track :: AnimationTrack
+		task.spawn(function()
+			local waited = 0
+			while playing.Length == 0 and waited < 5 do
+				waited += task.wait(0.25)
+			end
+			if playing.Length > 0 then
+				playing.TimePosition = Random.new():NextNumber(0, playing.Length)
+			end
+		end)
 	end
 end
 

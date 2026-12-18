@@ -23,6 +23,8 @@ local Popup = require(script.Parent.Parent.UI.Popup)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local UiSounds = require(script.Parent.Parent.UI.UiSounds)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local make = Widgets.make
 
@@ -119,12 +121,13 @@ local function openNote(note: BoardNotes.Note)
 		TweenService:Create(scale, Theme.POP, { Scale = 1 }):Play()
 	end
 	TweenService:Create(sheet, Theme.SMOOTH, { Rotation = -0.8 }):Play()
-	UiSounds.play("OpenMenu")
+	Sfx.play("PaperUnroll")
 end
 
 local function backToBoard()
 	reader.Visible = false
 	boardView.Visible = true
+	Sfx.play("PaperTurn")
 end
 
 local function buildPaper(parent: Instance, note: BoardNotes.Note, index: number, random: Random)

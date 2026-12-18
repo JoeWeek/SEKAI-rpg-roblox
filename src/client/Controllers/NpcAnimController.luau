@@ -4,8 +4,7 @@
 -- An NPC model in Workspace.NPCs with the attribute Work = "Hammer" (the
 -- Smith) hammers at his anvil: a few strikes, a pause to turn the piece,
 -- again. Each strike throws sparks at the model's WorkPoint attribute (a
--- Vector3 on the anvil) and rings Config.NPC_ANIMATIONS.ANVIL_SOUND_ID if
--- one is set. When someone talks to him (the server sets Talking above 0)
+-- Vector3 on the anvil) and rings the anvil (Audio/SoundList "Anvil"). When someone talks to him (the server sets Talking above 0)
 -- he stops and faces them.
 --
 -- Until Joseph's animation exists the arm moves in code (MoveAnimator
@@ -55,11 +54,7 @@ local function strikeEffects(model: Model)
 		return
 	end
 	Fx.sparks(point, SPARK_COLOR, 10)
-	local id = Config.NPC_ANIMATIONS.ANVIL_SOUND_ID
-	if id ~= "" then
-		local head = model:FindFirstChild("Head")
-		Fx.sound(id, head, 0.35)
-	end
+	Fx.sound("Anvil", point)
 end
 
 -- Joseph's animation, looped while he works.

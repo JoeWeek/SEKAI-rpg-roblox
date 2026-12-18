@@ -204,6 +204,72 @@ local function dash(root: BasePart, direction: Vector3, duration: number)
 	end)
 end
 
+-- Sounds ---------------------------------------------------------------------
+
+-- The whoosh of a move, from the one swinging. The Ground Slam makes its
+-- own sounds (Combat/SlamFx), and so does the throw (Combat/ThrowGrip).
+local function swingSound(moveId: string, root: Instance)
+	if moveId == "Light1" or moveId == "Light2" then
+		Fx.sound("Swing", root)
+	elseif moveId == "Light3" then
+		Fx.sound("SwingHeavy", root)
+	elseif moveId == "Ultimate" then
+		-- Whirlwind: the spin, and a blade whoosh with each of its hits.
+		Fx.sound("SpinWhoosh", root)
+		local move = WarriorKit.moveFor("Ultimate", 1)
+		for _, hitTime in move.hitTimes do
+			task.delay(math.max(0, hitTime - 0.08), function()
+				if root.Parent then
+					Fx.sound("Swing", root, 0.8, 1.08)
+				end
+			end)
+		end
+	end
+end
+
+-- Mobs we've played a death sound for (until they're back up).
+local deathPlayed: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+-- A hit landing on `target`: your own hurt, or the blade meeting what the
+-- target is made of. `big` is a heavy hit.
+local function hitSound(target: Model, big: boolean)
+	local at = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
+	if at == nil then
+		return
+	end
+	if target == player.Character then
+		Fx.sound("Hurt", at)
+		return
+	end
+	local mobType = target:GetAttribute("MobType")
+	local name = if mobType == "StoneBrute"
+		then "HitStone"
+		elseif mobType == "TrainingDummy" then "HitDummy"
+		else "HitFlesh"
+	Fx.sound(name, at, if big then 1.2 else 1, if big then 0.92 else 1)
+end
+
+-- After the server's hit on a mob: knocked down, the dummy topples and the
+-- brute crumbles (once, until it's back up).
+local function deathSound(target: Model)
+	local at = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
+	local mobType = target:GetAttribute("MobType")
+	if at and mobType ~= nil then
+		task.delay(0.05, function()
+			local humanoid = target:FindFirstChildOfClass("Humanoid")
+			if humanoid == nil or target.Parent == nil then
+				return
+			end
+			if humanoid.Health > 0 then
+				deathPlayed[target] = nil
+			elseif not deathPlayed[target] then
+				deathPlayed[target] = true
+				Fx.sound(if mobType == "StoneBrute" then "DeathStone" else "DeathDummy", at)
+			end
+		end)
+	end
+end
+
 -- Instant (predicted) hit feedback; the server sends the real damage.
 local function predictHit(character: Model, move: Move)
 	local _, _, root = getAlive()
@@ -228,6 +294,7 @@ local function predictHit(character: Model, move: Move)
 	local targets = CombatMath.findTargets(root.CFrame, move, 0, folder)
 	for _, target in targets do
 		Fx.hitFlash(target)
+		hitSound(target, move.multiplier >= WarriorKit.BIG_HIT)
 		local part = target.PrimaryPart
 		if part then
 			Fx.sparks(part.Position + (root.Position - part.Position).Unit * 1.2)
@@ -322,6 +389,7 @@ local function predictThrowHits(character: Model)
 		if not throwStruck[target] then
 			throwStruck[target] = true
 			Fx.hitFlash(target)
+			hitSound(target, false)
 			local body = target.PrimaryPart
 			if body then
 				Fx.sparks(body.Position + (handle.Position - body.Position).Unit * 1.2)
@@ -408,6 +476,7 @@ local function dodge(character: Model, humanoid: Humanoid, root: BasePart, move:
 		end)
 	end
 	dash(root, plan.direction, move.duration)
+	Fx.sound("Dodge", root)
 	Fx.afterimage(character)
 	task.delay(0.1, Fx.afterimage, character)
 end
@@ -491,12 +560,7 @@ local function tryAction(action: ActionName)
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	end
 
-	local heavyHit = move.multiplier >= WarriorKit.BIG_HIT
-	Fx.sound(
-		if heavyHit then Fx.SOUNDS.lunge else Fx.SOUNDS.slash,
-		root,
-		if heavyHit then 0.7 else 0.5
-	)
+	swingSound(move.id, root)
 
 	-- A move with a real animation shows its hit when the animation reaches
 	-- the hit marker; the code-made ones (and an animation that failed to
@@ -580,7 +644,7 @@ local function releaseAim()
 	end
 	local move = WarriorKit.moveFor("Throw", 1)
 	local track = throwTrack
-	local release, catch = SwordThrow.RELEASE_TIME, SwordThrow.CATCH_TIME
+	local catch = SwordThrow.CATCH_TIME
 	-- How far the wind-up got (it waits at AIM_TIME while held).
 	local wound = math.clamp(now - aimStartedAt, 0, SwordThrow.AIM_TIME)
 	if track and track.IsPlaying and track.Length > 0 then
@@ -598,11 +662,6 @@ local function releaseAim()
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	table.clear(throwStruck)
 	requestRemote:FireServer("ThrowRelease")
-	task.delay(math.max(0, release - wound), function()
-		if root.Parent then
-			Fx.sound(Fx.SOUNDS.lunge, root, 0.7)
-		end
-	end)
 end
 
 -- Every frame while aiming or while the sword is in the air.
@@ -945,10 +1004,15 @@ local function onCombatEvent(
 			Fx.floatText(target, tostring(b), TAKEN_COLOR, false)
 			Fx.hitFlash(target)
 			Fx.shake(0.4)
+			hitSound(target, big)
 		else
 			if e == true then
 				-- A critical hit (the attacker's Crit Chance).
 				Fx.floatText(target, `{b}!`, CRIT_COLOR, true)
+				local at = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
+				if at then
+					Fx.sound("HitCrit", at)
+				end
 			else
 				Fx.floatText(
 					target,
@@ -959,7 +1023,9 @@ local function onCombatEvent(
 			end
 			if attacker ~= player then
 				Fx.hitFlash(target)
+				hitSound(target, big) -- your own hits sounded when you swung
 			end
+			deathSound(target)
 		end
 	elseif kind == "Dodged" then
 		if typeof(a) == "Instance" and a:IsA("Model") then
@@ -968,6 +1034,10 @@ local function onCombatEvent(
 	elseif kind == "Telegraph" then
 		if typeof(a) == "Vector3" and typeof(b) == "number" and typeof(c) == "number" then
 			Fx.telegraph(a, math.clamp(b, 0, 60), math.clamp(c, 0, 5))
+			-- The brute's ground pound: a rumble as it winds up, then the blow.
+			local center: Vector3 = a
+			Fx.sound("MobWindup", center)
+			task.delay(math.clamp(c, 0, 5), Fx.sound, "MobSlam", center)
 		end
 	elseif kind == "Action" then
 		-- Another player's move: play it on their character.
@@ -985,6 +1055,10 @@ local function onCombatEvent(
 		end
 		if b == "Dodge" then
 			Fx.afterimage(character)
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if root then
+				Fx.sound("Dodge", root)
+			end
 		elseif b == "Cancel" then
 			-- They jumped or dodged out of a swing.
 			MoveAnimator.stop(character)
@@ -999,7 +1073,7 @@ local function onCombatEvent(
 			end
 			local root = character:FindFirstChild("HumanoidRootPart")
 			if root then
-				Fx.sound(Fx.SOUNDS.slash, root, 0.35)
+				swingSound(b, root)
 			end
 		end
 	end

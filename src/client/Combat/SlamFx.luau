@@ -947,6 +947,8 @@ local function takeoff(slam: Slam)
 	local center = if hit then hit.Position else root.Position - Vector3.new(0, 3, 0)
 	local up = if hit and hit.Normal.Y > 0.6 then hit.Normal else Vector3.yAxis
 
+	Fx.sound("SlamJump", root)
+
 	-- A little ground breaks under the feet...
 	breakGround(params, center, TAKEOFF_BREAK, TAKEOFF_HOLD)
 	throwDirt(
@@ -999,6 +1001,8 @@ local function land(slam: Slam, now: number)
 	local up = if hit and hit.Normal.Y > 0.6 then hit.Normal else Vector3.yAxis
 	slam.landing = center
 	slam.landedAt = now
+	Fx.sound("SlamImpact", center)
+	Fx.sound("SlamDebris", center)
 
 	-- The wind that followed the body whirls up round the landing spot...
 	if slam.wind then

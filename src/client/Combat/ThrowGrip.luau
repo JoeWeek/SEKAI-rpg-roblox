@@ -15,6 +15,8 @@ local RunService = game:GetService("RunService")
 
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 type Watch = {
 	character: Model,
@@ -121,6 +123,16 @@ local function update()
 		if flying ~= entry.flying then
 			entry.flying = flying
 			setFlying(entry.character, flying)
+			-- The spin whooshes along with the sword; back in the hand, a catch.
+			local weapon = entry.character:FindFirstChild(Weapons.MODEL_NAME)
+			local at = weapon or entry.character:FindFirstChild("HumanoidRootPart")
+			if at then
+				if flying then
+					Sfx.playAt("ThrowSpin", at)
+				elseif playing then
+					Sfx.playAt("Catch", at)
+				end
+			end
 		end
 		if not playing then
 			watching[track] = nil

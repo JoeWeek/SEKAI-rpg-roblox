@@ -31,6 +31,8 @@ local Items = require(script.Parent.Parent.UI.Items)
 local Popup = require(script.Parent.Parent.UI.Popup)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
+script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local make = Widgets.make
 
@@ -397,7 +399,18 @@ end
 
 -- Furnace glow ----------------------------------------------------------------
 
-type Glow = { light: PointLight?, baseBrightness: number, sparks: ParticleEmitter }
+type Glow = {
+	light: PointLight?,
+	baseBrightness: number,
+	sparks: ParticleEmitter,
+	fire: Sfx.Loop?, -- its crackle, while the camera is near
+	smelting: boolean,
+}
+
+-- The fire's crackle: within FIRE_HEAR studs of the camera, louder while
+-- smelting.
+local FIRE_HEAR = 70
+local FIRE_IDLE = 0.45
 
 local glows: { [BasePart]: Glow } = {}
 
@@ -428,13 +441,36 @@ local function watchFurnace(part: BasePart)
 		light = light,
 		baseBrightness = if light then light.Brightness else 1,
 		sparks = sparks,
+		fire = nil,
+		smelting = ((part:GetAttribute("Smelting") or 0) :: number) > 0,
 	}
 end
 
 local function updateGlows()
 	local t = os.clock()
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else nil
 	for part, glow in glows do
 		local smelting = (part:GetAttribute("Smelting") or 0) :: number > 0
+		if smelting ~= glow.smelting then
+			glow.smelting = smelting
+			if smelting then
+				Sfx.playAt("FireIgnite", part)
+			end
+			local fire = glow.fire
+			if fire then
+				fire.setVolume(if smelting then 1 else FIRE_IDLE, 0.8)
+			end
+		end
+		local near = eye ~= nil and (part.Position - eye).Magnitude < FIRE_HEAR
+		if near and glow.fire == nil then
+			local fire = Sfx.loop("FurnaceFire", part, { volume = 0 })
+			fire.setVolume(if smelting then 1 else FIRE_IDLE, 1)
+			glow.fire = fire
+		elseif not near and glow.fire then
+			(glow.fire :: Sfx.Loop).stop(1)
+			glow.fire = nil
+		end
 		glow.sparks.Enabled = smelting
 		local light = glow.light
 		if light then
@@ -485,7 +521,12 @@ local function onEvent(kind: string, ...: any)
 		popup.open(part)
 		refresh()
 	elseif kind == "progress" then
+		local before = if job then (job :: Job).done else nil
 		setJob(...)
+		-- A bar done: it clinks out of the furnace.
+		if before and job and (job :: Job).done > before and furnace then
+			Sfx.playAt("SmeltDone", furnace :: BasePart)
+		end
 		refresh()
 	elseif kind == "stopped" then
 		job = nil

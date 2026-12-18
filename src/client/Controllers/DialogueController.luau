@@ -25,11 +25,12 @@ local Workspace = game:GetService("Workspace")
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local NpcDefs = require(ReplicatedStorage.Shared.Npc.NpcDefs)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "DialogueBox", "HudEvents" } do
+for _, name in { "DialogueBox", "HudEvents", "UiSounds" } do
 	uiFolder:WaitForChild(name)
 end
 local DialogueBox = require(script.Parent.Parent.UI.DialogueBox)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
+local UiSounds = require(script.Parent.Parent.UI.UiSounds)
 
 type Line = NpcDefs.Line
 
@@ -175,6 +176,7 @@ local function finishTalk()
 	end
 	current.closing = true
 	box.hide()
+	UiSounds.play("Close")
 	ContextActionService:UnbindAction(ACTION_NEXT)
 	ContextActionService:UnbindAction(ACTION_PICK)
 	requestRemote:FireServer("close")
@@ -223,6 +225,7 @@ local function advance()
 		finishTalk()
 		return
 	end
+	UiSounds.play("Tab")
 	showLine(current.index + 1)
 end
 
@@ -374,6 +377,7 @@ local function open(npcId: string, key: NpcDefs.ConversationKey, model: Model)
 	)
 
 	box.show(npc.name, npc.title)
+	UiSounds.play("OpenMenu")
 	task.delay(CAMERA_TIME * 0.5, function()
 		if talk == current and not current.closing then
 			showLine(1)
