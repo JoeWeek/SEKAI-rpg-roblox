@@ -33,8 +33,16 @@ local POSES: { [string]: { Pose } } = {
 }
 
 -- Moves that swing something other than the sword: no sword trail. Ground
--- Slam (Skill) has its own wind trails instead (SlamFx).
-local NO_TRAIL: { [string]: boolean } = { ToolSwing = true, SmithStrike = true, Skill = true }
+-- Slam (Skill) has its own wind trails instead (SlamFx), and the three
+-- sword swings their own red ribbon off the point of the blade (SwingFx).
+local NO_TRAIL: { [string]: boolean } = {
+	ToolSwing = true,
+	SmithStrike = true,
+	Skill = true,
+	Light1 = true,
+	Light2 = true,
+	Light3 = true,
+}
 
 type Shoulder = {
 	joint: Motor6D | AnimationConstraint,

@@ -84,11 +84,11 @@ local function addTrail(model: Model, weapon: Weapon)
 		return
 	end
 	local base = Instance.new("Attachment")
-	base.Name = "TrailBase"
+	base.Name = Weapons.TRAIL_BASE
 	base.Position = spec.base
 	base.Parent = part
 	local tip = Instance.new("Attachment")
-	tip.Name = "TrailTip"
+	tip.Name = Weapons.TRAIL_TIP
 	tip.Position = spec.tip
 	tip.Parent = part
 

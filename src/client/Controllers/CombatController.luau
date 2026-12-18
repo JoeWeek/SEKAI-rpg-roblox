@@ -60,6 +60,7 @@ for _, name in
 		"MoveTracks",
 		"RootMotion",
 		"SlamFx",
+		"SwingFx",
 		"SwingStep",
 		"SwordSheath",
 		"ThrowGrip",
@@ -72,6 +73,7 @@ local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
 local MoveTracks = require(script.Parent.Parent.Combat.MoveTracks)
 local RootMotion = require(script.Parent.Parent.Combat.RootMotion)
 local SlamFx = require(script.Parent.Parent.Combat.SlamFx)
+local SwingFx = require(script.Parent.Parent.Combat.SwingFx)
 local SwingStep = require(script.Parent.Parent.Combat.SwingStep)
 local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
@@ -1176,6 +1178,7 @@ function CombatController.start()
 	ThrowGrip.start()
 	RootMotion.start()
 	SlamFx.start()
+	SwingFx.start()
 	SwingStep.init()
 	RunService.PreAnimation:Connect(holdLastFrame)
 	local gui = buildActionBar()
