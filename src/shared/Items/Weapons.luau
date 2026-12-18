@@ -405,6 +405,11 @@ local Weapons = {
 	-- Attachment in a modelled sheath: where the Handle sits when put away.
 	SHEATH_MOUNT = "SwordMount",
 	TRAIL_NAME = "SwingTrail",
+	-- Attachments on the trail's part at its two ends (`trail.base` and
+	-- `trail.tip`): the swing effects (Client/Combat/SwingFx) find the point
+	-- of the blade by them.
+	TRAIL_BASE = "TrailBase",
+	TRAIL_TIP = "TrailTip",
 
 	-- Standard hold: the blade (Handle +Y) points out of the front of the
 	-- fist, along the grip part's -Z, the way the sword points in the Moon
