@@ -400,7 +400,7 @@ local function swingFrame(samples: { Sample }, now: number): CFrame
 	local toward = if last then last - center else -Vector3.zAxis
 	toward -= normal * toward:Dot(normal)
 	if toward.Magnitude < 1e-3 then
-		toward = Vector3.zAxis:Cross(normal)
+		toward = -normal:Cross(Vector3.zAxis)
 		if toward.Magnitude < 1e-3 then
 			toward = Vector3.xAxis
 		end
