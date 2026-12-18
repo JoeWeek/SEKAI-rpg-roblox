@@ -34,6 +34,7 @@ local SPRINT_ASSET = AnimationWatch.assetNumber(Config.LOCOMOTION_ANIMATIONS.SPR
 local FOOTFALLS = { 0.16, 0.66 }
 local MIN_SPEED = 1.5 -- studs/s; slower counts as standing
 local MIN_WEIGHT = 0.35 -- the run or sprint must be blended in at least this much
+local MIN_GAP = 0.06 -- seconds: steps closer than this (swapping run and sprint) are one
 -- Without a run animation playing (say it failed to load): a step every
 -- this many studs while on the ground.
 local FALLBACK_STRIDE = 5.5
@@ -109,6 +110,7 @@ type Walker = {
 	phase: number?,
 	travelled: number,
 	fallSpeed: number,
+	lastStep: number, -- os.clock() when the last step sounds
 	swim: Sfx.Loop?,
 	climb: Sfx.Loop?,
 	params: RaycastParams,
@@ -137,13 +139,15 @@ end
 
 -- One step. `sprinting` picks a surface's sprint set where it has one
 -- (SoundList "<set>Sprint", such as StepStoneSprint).
-local function footstep(walker: Walker, loudness: number, sprinting: boolean?)
+-- `lead` (seconds) times it to land that long from now.
+local function footstep(walker: Walker, loudness: number, sprinting: boolean?, lead: number?)
 	local volume = loudness * (if isMine(walker) then 1 else OTHERS)
 	local name = surfaceUnder(walker)
 	if sprinting and Sfx.has(name .. "Sprint") then
 		name ..= "Sprint"
 	end
-	Sfx.playAt(name, walker.root, { volume = volume })
+	walker.lastStep = os.clock() + (lead or 0)
+	Sfx.playAt(name, walker.root, { volume = volume, lead = lead })
 end
 
 -- Is the leg animation the sprint?
@@ -302,6 +306,7 @@ local function watch(character: Model)
 		phase = nil,
 		travelled = 0,
 		fallSpeed = 0,
+		lastStep = 0,
 		swim = nil,
 		climb = nil,
 		params = params,
@@ -365,17 +370,39 @@ local function update(dt: number)
 			and track.WeightCurrent >= MIN_WEIGHT
 			and speed > MIN_SPEED
 		then
+			-- Steps are found a frame ahead and started early by just enough
+			-- to land on the footfall, so they keep an even beat at any frame
+			-- rate (the sprint lands 8 a second: a frame late is a stumble).
+			-- walker.phase is how far through the cycle steps are covered.
 			local phase = (track.TimePosition / track.Length) % 1
+			local rate = math.abs(track.Speed) / track.Length -- cycles a second
+			local ahead = math.min(rate * dt, 0.45)
+			local reach = (phase + ahead) % 1
 			local last = walker.phase
-			if walker.track == track and last then
+			if walker.track ~= track then
+				last = phase
+				if walker.track and rate > 0 then
+					-- Just swapped between run and sprint: a footfall the new
+					-- one passed since the last step (bar the first half-step
+					-- after it) still sounds, so the swap doesn't drop a step.
+					local halfStep = 0.5 / (rate * #FOOTFALLS)
+					local back = math.max(0, os.clock() - walker.lastStep - halfStep) * rate
+					last = (phase - math.clamp(back, 0, 0.5 - ahead)) % 1
+				end
+			end
+			if last and rate > 0 then
 				for _, mark in FOOTFALLS do
-					if crossed(last, phase, mark) then
-						local sprinting = isSprint(track)
-						footstep(walker, stepLoudness(speed, sprinting), sprinting)
+					if crossed(last, reach, mark) then
+						local untilMark = (mark - phase) % 1
+						local lead = if untilMark <= ahead then untilMark / rate else 0
+						if os.clock() + lead - walker.lastStep >= MIN_GAP then
+							local sprinting = isSprint(track)
+							footstep(walker, stepLoudness(speed, sprinting), sprinting, lead)
+						end
 					end
 				end
 			end
-			walker.track, walker.phase = track, phase
+			walker.track, walker.phase = track, reach
 			walker.travelled = 0
 		elseif
 			track == nil
