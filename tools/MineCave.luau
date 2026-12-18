@@ -13,18 +13,19 @@
 --                    -- (ServerStorage.MineCaveBackup.TerrainBefore)
 --
 -- Layout (top view, the mouth at the mine portal, x 60 z -600, going north
--- into the mountain):
---   Adit        timbered main tunnel with lanterns and rails, winding north
---   Great Hollow the big cavern (x 62 z -730): rock pillars, a raised west
---                ledge, hanging rock
---   Narrows     a tight passage west off the adit to the West Pocket, with a
---                crawl to a small dead-end pocket
---   Upper Drift climbs east out of the Hollow to the High Pocket, with a
---                side passage to the Seep (a pool fed by a trickle)
---   Deep Run    a ramp down out of the Hollow's north side to the lower level:
---                the Deep Grotto (a dark pool) and the Echo Run to the Echo
---                Pocket
--- Iron only grows here now, as six veins, one per far pocket.
+-- into the mountain). A few big open halls joined by wide, nearly straight
+-- ways (Joseph wants room to move and look around in third person, not
+-- long tight tunnels):
+--   Adit         a short, straight timbered tunnel with lanterns and rails
+--   Great Hollow the main cavern (x 60 z -706, ~130 by 100 studs, ~50 high):
+--                the rails run on to a cart in the middle; rock pillars, a
+--                raised shelf along the west side, a pool with a boardwalk in
+--                the north-east corner
+--   West Gate    a wide way west to the West Hall (x -96), a ledge along
+--                its north wall
+--   East Ramp    a broad slope up to the East Hall (x 196), the highest, with
+--                a seep pool
+-- Iron only grows here now, as six veins, two to a hall.
 
 local AssetService = game:GetService("AssetService")
 local CollectionService = game:GetService("CollectionService")
@@ -37,7 +38,6 @@ local Terrain = Workspace.Terrain
 local AIR = Enum.Material.Air
 local WALL = Enum.Material.Slate
 local FLOOR = Enum.Material.Ground
-local WET = Enum.Material.Mud
 local WATER = Enum.Material.Water
 
 local SEED = 4127
@@ -84,156 +84,171 @@ end
 
 C.CHAMBERS = {
 	{
+		-- the main cavern: the adit and its rails come in at the south, a
+		-- raised shelf runs along the west side, a long pool (with a boardwalk
+		-- over it) lies along the north wall
 		name = "GreatHollow",
-		x = 62,
-		z = -730,
+		x = 60,
+		z = -706,
 		floor = 20,
-		rx = 40,
-		rz = 30,
-		h = 34,
-		-- a raised ledge along the west wall
-		floorAt = function(x: number, _z: number): number
-			return 5 * (1 - smoothstep(30, 38, x))
-		end,
-	},
-	{ name = "WestPocket", x = -66, z = -736, floor = 28.5, rx = 17, rz = 14, h = 18 },
-	{ name = "CrawlPocket", x = -14, z = -642, floor = 26, rx = 10, rz = 10, h = 14 },
-	{ name = "HighPocket", x = 192, z = -752, floor = 40.5, rx = 15, rz = 13, h = 17 },
-	{
-		name = "Seep",
-		x = 186,
-		z = -678,
-		floor = 29,
-		rx = 9,
-		rz = 9,
-		h = 12,
-		floorMat = WET,
+		rx = 66,
+		rz = 50,
+		h = 40,
 		floorAt = function(x: number, z: number): number
-			local d = math.sqrt((x - 190) ^ 2 + (z - 676) ^ 2)
-			return -6 * (1 - smoothstep(3, 5, d))
+			local shelf = 6 * (1 - smoothstep(2, 13, x))
+			local d = math.sqrt(((x - 64) / 2) ^ 2 + (z + 739) ^ 2)
+			local pool = -6 * (1 - smoothstep(4, 8, d))
+			return shelf + pool
 		end,
 	},
 	{
-		name = "DeepGrotto",
-		x = -50,
-		z = -768,
-		floor = 4.6,
-		rx = 22,
-		rz = 17,
-		h = 26,
-		floorMat = WET,
-		-- a pool basin in the west half
-		floorAt = function(x: number, z: number): number
-			local d = math.sqrt(((x + 60) / 1.3) ^ 2 + (z + 768) ^ 2)
-			return -8 * (1 - smoothstep(5, 8, d))
+		-- west through a wide gate, a little higher, with a ledge along its
+		-- north wall
+		name = "WestHall",
+		x = -96,
+		z = -716,
+		floor = 27,
+		rx = 44,
+		rz = 40,
+		h = 30,
+		floorAt = function(_x: number, z: number): number
+			return 4 * smoothstep(737, 747, -z)
 		end,
 	},
-	{ name = "EchoPocket", x = 108, z = -758, floor = 9, rx = 13, rz = 11, h = 16 },
+	{
+		-- east up a broad ramp: the highest hall, with a seep pool
+		name = "EastHall",
+		x = 196,
+		z = -714,
+		floor = 34,
+		rx = 44,
+		rz = 38,
+		h = 30,
+		floorAt = function(x: number, z: number): number
+			local d = math.sqrt((x - 214) ^ 2 + (z + 694) ^ 2)
+			return -6 * (1 - smoothstep(4, 8, d))
+		end,
+	},
 } :: { Chamber }
 
 C.PASSAGES = {
 	{
+		-- straight in from the portal; it widens as it meets the cavern and
+		-- its rails run on to the middle
 		name = "Adit",
 		timbered = true,
 		points = {
 			P(60, -603, 24.3, 9, 14),
-			P(60, -612, 24.6, 8, 14),
-			P(57, -626, 24.8, 7.5, 14),
-			P(50, -642, 24.4, 7.5, 14),
-			P(45, -658, 23.6, 8, 15),
-			P(47, -672, 22.8, 8.5, 16),
-			P(55, -686, 21.8, 9, 17),
-			P(63, -700, 21, 10, 18),
-			P(64, -712, 20.5, 11, 20),
+			P(60, -614, 24.2, 9.5, 15),
+			P(60, -626, 23.6, 10, 16),
+			P(61, -640, 22.6, 11, 18),
+			P(62, -656, 21.4, 12, 20),
+			P(62, -672, 20.6, 12, 22),
+			P(62, -688, 20.3, 12, 22),
 		},
 	},
 	{
-		name = "Narrows",
+		name = "WestGate",
 		points = {
-			P(46, -660, 23.6, 5, 10),
-			P(30, -666, 24.2, 4.5, 9),
-			P(14, -662, 25, 4.5, 9),
-			P(-2, -668, 25.6, 5, 10),
-			P(-18, -680, 26.4, 5, 10),
-			P(-30, -696, 27.2, 5.5, 11),
-			P(-44, -710, 28, 5, 10),
-			P(-56, -724, 28.5, 5.5, 11),
+			P(4, -706, 26, 12, 20),
+			P(-18, -709, 26.3, 12.5, 21),
+			P(-40, -712, 26.7, 12, 20),
+			P(-58, -714, 27, 12, 20),
 		},
 	},
 	{
-		name = "Crawl",
+		name = "EastRamp",
 		points = {
-			P(14, -662, 25, 4, 8),
-			P(4, -654, 25.5, 3.8, 8),
-			P(-6, -646, 26, 4, 8),
-		},
-	},
-	{
-		name = "UpperDrift",
-		points = {
-			P(94, -726, 21, 6.5, 13),
-			P(114, -720, 23.5, 5.5, 11),
-			P(132, -710, 27, 5.5, 11),
-			P(150, -706, 31, 5.5, 11),
-			P(166, -714, 35, 6, 12),
-			P(178, -728, 38.5, 6, 12),
-			P(186, -742, 40, 6, 12),
-		},
-	},
-	{
-		name = "SeepPassage",
-		points = {
-			P(150, -706, 31, 5, 10),
-			P(162, -692, 30, 4.5, 9),
-			P(176, -684, 29.5, 4.5, 9),
-		},
-	},
-	{
-		name = "DeepRun",
-		floor = WET,
-		points = {
-			P(50, -744, 20, 6, 13),
-			P(40, -756, 16, 6, 13),
-			P(26, -767, 11, 6.5, 13),
-			P(10, -774, 7, 7, 13),
-			P(-8, -772, 5, 7.5, 14),
-			P(-28, -767, 4.6, 8, 15),
-		},
-	},
-	{
-		name = "EchoRun",
-		floor = WET,
-		points = {
-			P(10, -774, 7, 6, 12),
-			P(32, -779, 7.5, 5, 10),
-			P(56, -777, 8, 5, 10),
-			P(80, -770, 8.5, 5.5, 11),
-			P(98, -762, 9, 5, 10),
+			P(114, -704, 20.4, 14, 22),
+			P(132, -707, 24, 14, 22),
+			P(150, -710, 29.5, 14, 22),
+			P(168, -713, 33.8, 14, 22),
 		},
 	},
 } :: { Passage }
 
+-- Rock pillars, floor to roof. `floor`: about where the floor is there.
 C.PILLARS = {
-	{ x = 44, z = -722, r = 4.5 },
-	{ x = 84, z = -738, r = 5.5 },
-	{ x = 72, z = -754, r = 3.5 },
-	{ x = -70, z = -778, r = 3 },
+	{ x = 22, z = -684, r = 5.5, floor = 23 },
+	{ x = 106, z = -688, r = 6, floor = 20 },
+	{ x = 30, z = -734, r = 5, floor = 24 },
+	{ x = 86, z = -722, r = 3.5, floor = 20 },
+	{ x = -112, z = -700, r = 5, floor = 27 },
+	{ x = -74, z = -736, r = 4, floor = 28 },
+	{ x = 212, z = -732, r = 5, floor = 34 },
+}
+
+-- Rock outcrops on the floors (radius, height).
+C.BOULDERS = {
+	{ x = 32, z = -662, r = 6, h = 4, floor = 21 },
+	{ x = 90, z = -660, r = 5, h = 3.5, floor = 20 },
+	{ x = 114, z = -676, r = 5, h = 4.5, floor = 20 },
+	{ x = 94, z = -742, r = 5, h = 3.5, floor = 20 },
+	{ x = -122, z = -690, r = 6, h = 4.5, floor = 27 },
+	{ x = -92, z = -728, r = 5, h = 3, floor = 27 },
+	{ x = -58, z = -690, r = 4, h = 3, floor = 27 },
+	{ x = 230, z = -706, r = 6, h = 4.5, floor = 34 },
+	{ x = 176, z = -738, r = 5, h = 3.5, floor = 34 },
+	{ x = 196, z = -688, r = 4, h = 3, floor = 34 },
 }
 
 -- Iron veins: a chamber, and the way from its middle to the wall the vein
--- sits in.
+-- sits in. Two to a hall, far apart.
 C.VEINS = {
-	{ chamber = "WestPocket", dir = Vector3.new(-1, 0, -0.5) },
-	{ chamber = "CrawlPocket", dir = Vector3.new(-1, 0, 0.4) },
-	{ chamber = "HighPocket", dir = Vector3.new(0.6, 0, -1) },
-	{ chamber = "Seep", dir = Vector3.new(0.3, 0, 1) },
-	{ chamber = "DeepGrotto", dir = Vector3.new(0.25, 0, -1) },
-	{ chamber = "EchoPocket", dir = Vector3.new(1, 0, 0.2) },
+	{ chamber = "GreatHollow", dir = Vector3.new(-0.55, 0, -1) },
+	{ chamber = "GreatHollow", dir = Vector3.new(1, 0, 0.75) },
+	{ chamber = "WestHall", dir = Vector3.new(-1, 0, 0.25) },
+	{ chamber = "WestHall", dir = Vector3.new(0.35, 0, 1) },
+	{ chamber = "EastHall", dir = Vector3.new(1, 0, -0.3) },
+	{ chamber = "EastHall", dir = Vector3.new(-0.2, 0, -1) },
 }
 
 C.WATER = {
-	{ name = "DeepGrotto", x = -60, z = -768, rx = 13, rz = 10, level = 4 },
-	{ name = "Seep", x = 190, z = -676, rx = 6, rz = 6, level = 28 },
+	{ name = "HollowPool", x = 64, z = -739, rx = 17, rz = 9, level = 20 },
+	{ name = "Seep", x = 214, z = -694, rx = 10, rz = 10, level = 32 },
+}
+
+-- Lines kept free of stalagmites and loose rock: the boardwalk, and the
+-- rails where they run out into the Great Hollow (x1, z1, x2, z2, radius).
+C.KEEP_CLEAR = {
+	{ 44, -739, 86, -739, 4 },
+	{ 60, -640, 62, -694, 5 },
+}
+
+-- Lamp posts along the ways through each hall (x, z, floor hint).
+C.LAMPS = {
+	-- the Great Hollow
+	{ 48, -662, 21 }, -- either side of the adit's mouth
+	{ 76, -664, 21 },
+	{ 54, -694, 20 }, -- by the cart
+	{ 90, -706, 20 },
+	{ 12, -700, 26 }, -- up on the shelf
+	{ 10, -728, 26 },
+	{ 40, -716, 20 }, -- the foot of the shelf
+	{ 42, -746, 21 }, -- either end of the boardwalk
+	{ 88, -745, 20 },
+	{ 96, -672, 21 },
+	-- the West Gate and the West Hall
+	{ -20, -700, 26 },
+	{ -50, -722, 27 },
+	{ -80, -702, 27 },
+	{ -118, -722, 27 },
+	{ -96, -746, 31 }, -- on the ledge
+	-- the East Ramp and the East Hall
+	{ 128, -698, 22 },
+	{ 152, -718, 30 },
+	{ 178, -702, 34 },
+	{ 206, -704, 34 }, -- by the seep
+	{ 222, -728, 34 },
+}
+
+-- Where the miners left crates and barrels (x, z, floor hint).
+C.STORES = {
+	{ 80, -680, 20 }, -- past the cart
+	{ 6, -690, 26 }, -- up on the shelf
+	{ -70, -698, 27 },
+	{ 180, -728, 34 },
+	{ 124, -722, 20 }, -- the foot of the ramp
 }
 
 -- Helpers --------------------------------------------------------------------
@@ -486,10 +501,39 @@ local function floorAt(x: number, y: number, z: number): number?
 	return if hit then hit.Position.Y else nil
 end
 
+-- False on the water (with a margin), near a C.KEEP_CLEAR line, or by a
+-- lamp post or a pile of stores.
+local function clearOfWays(x: number, z: number): boolean
+	for _, pool in C.WATER do
+		if ((x - pool.x) / (pool.rx + 3)) ^ 2 + ((z - pool.z) / (pool.rz + 3)) ^ 2 <= 1 then
+			return false
+		end
+	end
+	for _, line in C.KEEP_CLEAR do
+		local ax, az, bx, bz, r = line[1], line[2], line[3], line[4], line[5]
+		local dx, dz = bx - ax, bz - az
+		local t = math.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+		if (x - (ax + dx * t)) ^ 2 + (z - (az + dz * t)) ^ 2 < r * r then
+			return false
+		end
+	end
+	for _, spot in C.LAMPS do
+		if (x - spot[1]) ^ 2 + (z - spot[2]) ^ 2 < 16 then
+			return false
+		end
+	end
+	for _, spot in C.STORES do
+		if (x - spot[1]) ^ 2 + (z - spot[2]) ^ 2 < 36 then
+			return false
+		end
+	end
+	return true
+end
+
 -- Rock pillars from floor to roof, flared at both ends.
 local function raisePillars()
 	for _, pillar in C.PILLARS do
-		local floor = floorAt(pillar.x, 28, pillar.z) or 20
+		local floor = floorAt(pillar.x, pillar.floor + 7, pillar.z) or pillar.floor
 		local ceiling = ceilingAt(pillar.x, floor, pillar.z) or floor + 30
 		local region = Region3.new(
 			Vector3.new(pillar.x - pillar.r * 3, floor - 6, pillar.z - pillar.r * 3),
@@ -511,6 +555,37 @@ local function raisePillars()
 						)
 					r += noise(p.X, p.Y, p.Z, 5, 40) * 1.2
 					local solid = math.clamp((r - d) / 3 + 0.5, 0, 1)
+					if solid > occupancies[ix][iy][iz] then
+						occupancies[ix][iy][iz] = solid
+						materials[ix][iy][iz] = WALL
+					end
+				end
+			end
+		end
+		Terrain:WriteVoxels(region, 4, materials, occupancies)
+	end
+end
+
+-- Rock outcrops on the floors: low lumpy mounds to walk round or climb.
+local function raiseBoulders()
+	for i, b in C.BOULDERS do
+		local floor = floorAt(b.x, b.floor + 7, b.z) or b.floor
+		local region = Region3.new(
+			Vector3.new(b.x - b.r * 1.6, floor - 6, b.z - b.r * 1.6),
+			Vector3.new(b.x + b.r * 1.6, floor + b.h * 1.5 + 4, b.z + b.r * 1.6)
+		):ExpandToGrid(4)
+		local materials, occupancies = Terrain:ReadVoxels(region, 4)
+		local size = materials.Size
+		local corner = region.CFrame.Position - region.Size / 2
+		for ix = 1, size.X do
+			for iy = 1, size.Y do
+				for iz = 1, size.Z do
+					local p = corner + Vector3.new(ix - 0.5, iy - 0.5, iz - 0.5) * 4
+					local e = ((p.X - b.x) / b.r) ^ 2
+						+ ((p.Z - b.z) / b.r) ^ 2
+						+ (math.max(0, p.Y - floor) / b.h) ^ 2
+					e += noise(p.X, p.Y, p.Z, 4, 60 + i) * 0.35
+					local solid = math.clamp((1 - e) * 2.5, 0, 1)
 					if solid > occupancies[ix][iy][iz] then
 						occupancies[ix][iy][iz] = solid
 						materials[ix][iy][iz] = WALL
@@ -904,6 +979,8 @@ local function spikesIn(
 	count: number,
 	mites: number
 )
+	-- the bigger the hall, the bigger its hanging rock
+	local grow = math.clamp(c.h / 22, 1, 1.8)
 	for _ = 1, count * 3 do
 		if count <= 0 then
 			break
@@ -916,7 +993,7 @@ local function spikesIn(
 		local ceiling = floor and ceilingAt(x, floor, z)
 		if floor and ceiling and ceiling - floor > 9 then
 			local clear = ceiling - floor
-			local length = math.min(rng:NextNumber(3, 9), clear * 0.35)
+			local length = math.min(rng:NextNumber(3, 9) * grow, clear * 0.3)
 			placeSpike(
 				parent,
 				templates,
@@ -955,8 +1032,8 @@ local function spikesIn(
 		local x = c.x + math.cos(a) * c.rx * d
 		local z = c.z + math.sin(a) * c.rz * d
 		local floor = floorAt(x, c.floor + 7, z)
-		if floor and math.abs(floor - c.floor) < 6 then
-			local length = rng:NextNumber(1.5, 5)
+		if floor and math.abs(floor - c.floor) < 6 and clearOfWays(x, z) then
+			local length = rng:NextNumber(1.5, 5) * grow
 			placeSpike(
 				parent,
 				templates,
@@ -1025,7 +1102,7 @@ local function rubbleAlong(parent: Instance, stones: { MeshPart }, list: { Sampl
 		local wall = sideDistance(mid, side * sign)
 		local at = mid + side * sign * math.max(1, wall - 1.2)
 		local floor = floorAt(at.X, at.Y + 2, at.Z)
-		if floor then
+		if floor and clearOfWays(at.X, at.Z) then
 			for _ = 1, rng:NextInteger(1, 3) do
 				local stone = stones[rng:NextInteger(1, #stones)]:Clone()
 				local size = rng:NextNumber(0.8, 2.6)
@@ -1102,7 +1179,7 @@ end
 -- A spot on a chamber's wall: cast from its middle toward `dir`.
 local function wallSpot(c: Chamber, dir: Vector3, up: number): (Vector3?, Vector3?)
 	local origin = Vector3.new(c.x, (floorAt(c.x, c.floor + 7, c.z) or c.floor) + up, c.z)
-	local hit = castTerrain(origin, dir.Unit * 60)
+	local hit = castTerrain(origin, dir.Unit * 140)
 	if hit then
 		return hit.Position, hit.Normal
 	end
@@ -1157,11 +1234,11 @@ local function zones(parent: Instance)
 	local folder = Instance.new("Model")
 	folder.Name = "Zones"
 	folder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	local function box(name: string, centre: Vector3, size: Vector3)
+	local function box(name: string, min: Vector3, max: Vector3)
 		part(folder, {
 			Name = name,
-			Size = size,
-			CFrame = CFrame.new(centre),
+			Size = max - min,
+			CFrame = CFrame.new((min + max) / 2),
 			Transparency = 1,
 			CanCollide = false,
 			CanQuery = false,
@@ -1169,15 +1246,286 @@ local function zones(parent: Instance)
 			CastShadow = false,
 		})
 	end
-	-- the whole system, in a few boxes (from just inside the portal)
-	box("Front", Vector3.new(30, 40, -652.5), Vector3.new(130, 50, 85))
-	box("Middle", Vector3.new(60, 35, -730), Vector3.new(330, 70, 70))
-	box("Back", Vector3.new(30, 20, -775), Vector3.new(220, 50, 30))
-	box("Seep", Vector3.new(172, 35, -688), Vector3.new(60, 30, 50))
+	-- a box round each hall, and one along each way between them (the
+	-- adit's from just inside the portal)
+	for _, c in C.CHAMBERS do
+		local reach = Vector3.new(c.rx * 1.3, 0, c.rz * 1.3)
+		box(
+			c.name,
+			Vector3.new(c.x, c.floor - 12, c.z) - reach,
+			Vector3.new(c.x, c.floor + c.h * 1.6, c.z) + reach
+		)
+	end
+	for _, passage in C.PASSAGES do
+		local min = Vector3.new(math.huge, math.huge, math.huge)
+		local max = -min
+		for _, p in passage.points do
+			local reach = Vector3.new(p.w * 1.3, 0, p.w * 1.3)
+			min = min:Min(Vector3.new(p.x, p.floor - 6, p.z) - reach)
+			max = max:Max(Vector3.new(p.x, p.floor + p.h * 1.6, p.z) + reach)
+		end
+		if passage.name == "Adit" then
+			max = Vector3.new(max.X, max.Y, math.min(max.Z, -606))
+		end
+		box(passage.name, min, max)
+	end
 	for _, z in folder:GetChildren() do
 		CollectionService:AddTag(z, "CaveZone")
 	end
 	folder.Parent = parent
+end
+
+-- Props -----------------------------------------------------------------------
+
+-- A boardwalk on posts across the pool, from `a` to `b` (deck height from
+-- the floor at the ends).
+local function boardwalk(parent: Instance, a: Vector3, b: Vector3, width: number)
+	local model = Instance.new("Model")
+	model.Name = "Boardwalk"
+	local floorA = floorAt(a.X, a.Y + 6, a.Z) or a.Y
+	local floorB = floorAt(b.X, b.Y + 6, b.Z) or b.Y
+	local deck = math.max(floorA, floorB) + 0.9
+	local flatA, flatB = Vector3.new(a.X, deck, a.Z), Vector3.new(b.X, deck, b.Z)
+	local length = (flatB - flatA).Magnitude
+	local along = CFrame.lookAt(flatA, flatB)
+	local plank = 1.25
+	for i = 0, math.floor(length / plank) do
+		local here = along * CFrame.new(rng:NextNumber(-0.1, 0.1), 0, -(i * plank + plank / 2))
+		part(model, {
+			Name = "Plank",
+			Size = Vector3.new(width + rng:NextNumber(-0.2, 0.2), 0.35, plank - 0.12),
+			CFrame = here * CFrame.Angles(0, rng:NextNumber(-0.02, 0.02), 0),
+			Material = Enum.Material.WoodPlanks,
+			Color = if rng:NextNumber() < 0.3 then TIMBER_DARK else TIMBER,
+		})
+	end
+	for _, side in { -1, 1 } do
+		part(model, {
+			Name = "Stringer",
+			Size = Vector3.new(0.5, 0.6, length),
+			CFrame = along * CFrame.new(side * (width / 2 - 0.4), -0.45, -length / 2),
+			Material = Enum.Material.Wood,
+			Color = TIMBER_DARK,
+		})
+	end
+	-- posts down to the pool bed, every few studs
+	for i = 0, math.floor(length / 5) do
+		for _, side in { -1, 1 } do
+			local top = (along * CFrame.new(
+				side * (width / 2 - 0.4),
+				-0.6,
+				-math.min(i * 5 + 1, length - 1)
+			)).Position
+			local bed = floorAt(top.X, top.Y, top.Z) or (top.Y - 6)
+			local tall = top.Y - bed + 1
+			part(model, {
+				Name = "Post",
+				Size = Vector3.new(0.8, tall, 0.8),
+				CFrame = CFrame.new(top.X, top.Y - tall / 2, top.Z),
+				Material = Enum.Material.Wood,
+				Color = TIMBER,
+			})
+		end
+	end
+	model.Parent = parent
+end
+
+-- An old ore cart standing at the end of the rails, and the stop behind it.
+local function railEnd(parent: Instance, s: Sample)
+	local model = Instance.new("Model")
+	model.Name = "OreCart"
+	local y = (floorAt(s.p.X, s.p.Y + 3, s.p.Z) or s.p.Y) + 0.25
+	local at = CFrame.lookAt(Vector3.new(s.p.X, y, s.p.Z), Vector3.new(s.p.X, y, s.p.Z) + s.dir)
+	local cart = at * CFrame.new(0, 0, 3)
+	part(model, {
+		Name = "Tub",
+		Size = Vector3.new(3.4, 2.2, 4.6),
+		CFrame = cart * CFrame.new(0, 2.05, 0),
+		Material = Enum.Material.WoodPlanks,
+		Color = TIMBER_DARK,
+	})
+	for _, x in { -1.75, 1.75 } do
+		part(model, {
+			Name = "Band",
+			Size = Vector3.new(0.12, 2.3, 4.7),
+			CFrame = cart * CFrame.new(x, 2.05, 0),
+			Material = Enum.Material.Metal,
+			Color = IRON_DARK,
+		})
+	end
+	part(model, {
+		Name = "Load",
+		Size = Vector3.new(3, 0.6, 4.2),
+		CFrame = cart * CFrame.new(0, 3.05, 0),
+		Material = Enum.Material.Slate,
+		Color = rgb(70, 66, 64),
+		CanCollide = false,
+	})
+	for _, x in { -1.35, 1.35 } do
+		for _, z in { -1.4, 1.4 } do
+			part(model, {
+				Shape = Enum.PartType.Cylinder,
+				Name = "Wheel",
+				Size = Vector3.new(0.35, 1.3, 1.3),
+				CFrame = cart * CFrame.new(x * 1.45, 0.65, z),
+				Material = Enum.Material.Metal,
+				Color = IRON_DARK,
+			})
+		end
+	end
+	-- the stop: two posts and a beam across the rails
+	local stop = at * CFrame.new(0, 0, 7)
+	for _, x in { -2.4, 2.4 } do
+		part(model, {
+			Name = "StopPost",
+			Size = Vector3.new(0.9, 2.6, 0.9),
+			CFrame = stop * CFrame.new(x, 1.1, 0),
+			Material = Enum.Material.Wood,
+			Color = TIMBER,
+		})
+	end
+	part(model, {
+		Name = "StopBeam",
+		Size = Vector3.new(6, 0.8, 0.9),
+		CFrame = stop * CFrame.new(0, 2.1, 0),
+		Material = Enum.Material.Wood,
+		Color = TIMBER_DARK,
+	})
+	model.Parent = parent
+end
+
+-- A plank crate, `s` studs a side, its foot at `at`.
+local function crate(parent: Instance, at: CFrame, s: number)
+	local model = Instance.new("Model")
+	model.Name = "Crate"
+	local middle = at * CFrame.new(0, s / 2, 0)
+	part(model, {
+		Name = "Box",
+		Size = Vector3.new(s, s, s),
+		CFrame = middle,
+		Material = Enum.Material.WoodPlanks,
+		Color = TIMBER,
+	})
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			part(model, {
+				Name = "Corner",
+				Size = Vector3.new(0.32, s + 0.04, 0.32),
+				CFrame = middle * CFrame.new(x * (s / 2 - 0.1), 0, z * (s / 2 - 0.1)),
+				Material = Enum.Material.Wood,
+				Color = TIMBER_DARK,
+				CanCollide = false,
+			})
+		end
+	end
+	for _, z in { -1, 1 } do
+		part(model, {
+			Name = "Slat",
+			Size = Vector3.new(s + 0.04, 0.3, 0.4),
+			CFrame = middle * CFrame.new(0, s / 2 - 0.1, z * s * 0.25),
+			Material = Enum.Material.Wood,
+			Color = TIMBER_DARK,
+			CanCollide = false,
+		})
+	end
+	model.Parent = parent
+end
+
+-- A banded barrel, `h` studs tall, its foot at `at`.
+local function barrel(parent: Instance, at: CFrame, h: number)
+	local model = Instance.new("Model")
+	model.Name = "Barrel"
+	local d = h * 0.72
+	local upright = at * CFrame.new(0, h / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	part(model, {
+		Name = "Body",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(h, d, d),
+		CFrame = upright,
+		Material = Enum.Material.WoodPlanks,
+		Color = TIMBER,
+	})
+	for _, y in { -0.3, 0.3 } do
+		part(model, {
+			Name = "Band",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.22, d + 0.08, d + 0.08),
+			CFrame = upright * CFrame.new(y * h, 0, 0),
+			Material = Enum.Material.Metal,
+			Color = IRON_DARK,
+			CanCollide = false,
+		})
+	end
+	model.Parent = parent
+end
+
+-- A few crates and barrels by a wall, some crates stacked.
+local function stores(parent: Instance, x: number, z: number, near: number)
+	local model = Instance.new("Model")
+	model.Name = "Stores"
+	for _ = 1, rng:NextInteger(3, 5) do
+		local px = x + rng:NextNumber(-3, 3)
+		local pz = z + rng:NextNumber(-3, 3)
+		local floor = floorAt(px, near + 6, pz)
+		if floor == nil then
+			continue
+		end
+		local at = CFrame.new(px, floor - 0.1, pz)
+			* CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+		if rng:NextNumber() < 0.35 then
+			barrel(model, at, rng:NextNumber(2.8, 3.3))
+		else
+			local s = rng:NextNumber(2.4, 3.2)
+			crate(model, at, s)
+			if rng:NextNumber() < 0.35 then
+				crate(
+					model,
+					at * CFrame.new(0, s, 0) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0),
+					s * 0.8
+				)
+			end
+		end
+	end
+	model.Parent = parent
+end
+
+-- Loose rock along a hall's walls.
+local function rubbleIn(parent: Instance, stones: { MeshPart }, c: Chamber, count: number)
+	if #stones == 0 then
+		return
+	end
+	for _ = 1, count do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local origin = Vector3.new(c.x, (floorAt(c.x, c.floor + 7, c.z) or c.floor) + 2, c.z)
+		local wall = sideDistance(origin, dir)
+		local hit = castTerrain(origin, dir * 140)
+		local reach = if hit then (hit.Position - origin).Magnitude else wall
+		local at = origin + dir * math.max(2, reach - rng:NextNumber(1.5, 4))
+		local floor = floorAt(at.X, at.Y + 3, at.Z)
+		if floor == nil or not clearOfWays(at.X, at.Z) then
+			continue
+		end
+		for _ = 1, rng:NextInteger(2, 4) do
+			local stone = stones[rng:NextInteger(1, #stones)]:Clone()
+			local size = rng:NextNumber(1, 3.6)
+			local base = stone.Size
+			stone.Size = base * (size / math.max(base.X, base.Y, base.Z))
+			stone.Name = "Rubble"
+			stone.Anchored = true
+			stone.CanCollide = size > 1.8
+			stone.CanTouch = false
+			stone.Color = rgb(86, 82, 78)
+			local jitter = Vector3.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2))
+			stone.CFrame = CFrame.new(at.X + jitter.X, floor + stone.Size.Y * 0.3, at.Z + jitter.Z)
+				* CFrame.Angles(
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0, 6.28),
+					rng:NextNumber(0, 6.28)
+				)
+			stone.Parent = parent
+		end
+	end
 end
 
 -- Build ------------------------------------------------------------------------
@@ -1200,6 +1548,7 @@ function C.build()
 		carvePassage(passage)
 	end
 	raisePillars()
+	raiseBoulders()
 	fillWater()
 	task.wait()
 
@@ -1215,13 +1564,20 @@ function C.build()
 	for _, passage in C.PASSAGES do
 		local list = samples(passage.points, 2)
 		if passage.timbered then
-			-- a timber set every ~10 studs past the portal, every other one lit
+			-- a timber set every ~10 studs while there are walls to hold up,
+			-- every other one lit; the rails run on to the end
 			local count = 0
 			for i = 5, #list - 2, 5 do
-				count += 1
-				timberSet(props, list[i], count % 2 == 1, if count % 4 == 1 then -1 else 1)
+				local s = list[i]
+				local side = Vector3.new(-s.dir.Z, 0, s.dir.X)
+				local mid = s.p + Vector3.new(0, 4, 0)
+				if sideDistance(mid, side) < 16 and sideDistance(mid, -side) < 16 then
+					count += 1
+					timberSet(props, s, count % 2 == 1, if count % 4 == 1 then -1 else 1)
+				end
 			end
 			rails(props, list)
+			railEnd(props, list[#list])
 		end
 		if #templates > 0 then
 			spikesAlong(spikes, templates, list, if passage.timbered then 9 else 6)
@@ -1231,12 +1587,19 @@ function C.build()
 	end
 	if #templates > 0 then
 		for _, c in C.CHAMBERS do
-			local big = c.rx * c.rz > 600
-			spikesIn(spikes, templates, c, if big then 22 else 6, if big then 10 else 3)
+			local area = c.rx * c.rz
+			spikesIn(
+				spikes,
+				templates,
+				c,
+				math.clamp(math.floor(area / 110), 6, 32),
+				math.clamp(math.floor(area / 260), 3, 14)
+			)
+			rubbleIn(props, stones, c, math.clamp(math.floor(area / 180), 5, 20))
 		end
 	end
 
-	-- lanterns the miners left deeper in (fewer, the further you go)
+	-- lanterns on posts along the ways through each hall
 	local function postLamp(x: number, z: number, near: number)
 		local floor = floorAt(x, near + 6, z)
 		if floor == nil then
@@ -1262,30 +1625,27 @@ function C.build()
 		lantern(model, CFrame.new(x + 1.3, floor + 6.2, z), 0.5, true)
 		model.Parent = props
 	end
-	postLamp(56, -708, 21) -- where the adit opens into the Hollow
-	postLamp(74, -716, 20)
-	postLamp(38, -664, 24) -- the Narrows' mouth
-	postLamp(104, -722, 22) -- the Upper Drift's foot
-	postLamp(48, -742, 20) -- the top of the Deep Run
-	postLamp(-36, -766, 5) -- the Deep Grotto's shore
-	postLamp(40, -736, 25) -- up on the Hollow's west ledge
-	postLamp(80, -748, 20) -- the Hollow's north side
-	postLamp(22, -768, 10) -- halfway down the Deep Run
-	postLamp(-56, -727, 28.5) -- the West Pocket's mouth
-	postLamp(184, -738, 40) -- the High Pocket's mouth
-	postLamp(174, -684, 29.5) -- the Seep
-	postLamp(96, -760, 9) -- the Echo Pocket's mouth
-	postLamp(-2, -668, 25.6) -- the Narrows, where the Crawl turns off
+	for _, spot in C.LAMPS do
+		postLamp(spot[1], spot[2], spot[3])
+	end
+
+	-- crates and barrels left by the miners
+	for _, spot in C.STORES do
+		stores(props, spot[1], spot[2], spot[3])
+	end
+
+	-- the boardwalk over the pool
+	boardwalk(props, Vector3.new(44, 20, -739), Vector3.new(86, 20, -739), 4.5)
 
 	-- cold crystal glints in the dark parts
 	local glints: { { chamber: string, dir: Vector3, up: number } } = {
 		{ chamber = "GreatHollow", dir = Vector3.new(-0.2, 0.9, -1), up = 14 },
-		{ chamber = "GreatHollow", dir = Vector3.new(1, 0.6, 0.3), up = 12 },
-		{ chamber = "DeepGrotto", dir = Vector3.new(-0.6, 0.3, -1), up = 4 },
-		{ chamber = "DeepGrotto", dir = Vector3.new(0.3, 0.8, 1), up = 6 },
-		{ chamber = "EchoPocket", dir = Vector3.new(0.4, 0.5, -1), up = 3 },
-		{ chamber = "WestPocket", dir = Vector3.new(0.3, 0.6, 1), up = 3 },
-		{ chamber = "HighPocket", dir = Vector3.new(-1, 0.5, 0.2), up = 3 },
+		{ chamber = "GreatHollow", dir = Vector3.new(1, 0.6, -0.3), up = 12 },
+		{ chamber = "GreatHollow", dir = Vector3.new(0.6, 0.15, -1), up = 3 },
+		{ chamber = "WestHall", dir = Vector3.new(0.3, 0.6, 1), up = 3 },
+		{ chamber = "WestHall", dir = Vector3.new(-1, 0.4, -0.6), up = 6 },
+		{ chamber = "EastHall", dir = Vector3.new(-0.4, 0.5, 1), up = 3 },
+		{ chamber = "EastHall", dir = Vector3.new(0.7, 0.7, -0.8), up = 8 },
 	}
 	for _, spec in glints do
 		local c = chamberNamed(spec.chamber)
@@ -1295,25 +1655,35 @@ function C.build()
 		end
 	end
 
-	-- a soft fill in each chamber, so the dark parts still read (no shadows)
+	-- a soft fill spread over each hall, so the dark parts still read (no
+	-- shadows)
 	for _, c in C.CHAMBERS do
-		local deep = c.floor < 15
-		local fill = part(props, {
-			Name = "FillLight",
-			Size = Vector3.new(0.2, 0.2, 0.2),
-			CFrame = CFrame.new(c.x, c.floor + c.h * 0.55, c.z),
-			Transparency = 1,
-			CanCollide = false,
-			CanQuery = false,
-			CanTouch = false,
-			CastShadow = false,
-		})
-		local light = Instance.new("PointLight")
-		light.Range = math.min(60, math.max(c.rx, c.rz) * 1.5)
-		light.Brightness = if deep then 0.35 else 0.3
-		light.Color = if deep then rgb(150, 172, 196) else rgb(255, 214, 172)
-		light.Shadows = false
-		light.Parent = fill
+		local spots = { Vector3.new(0, 0, 0) }
+		for k = 0, 3 do
+			local a = k * math.pi / 2 + math.pi / 4
+			table.insert(
+				spots,
+				Vector3.new(math.cos(a) * c.rx * 0.55, 0, math.sin(a) * c.rz * 0.55)
+			)
+		end
+		for _, offset in spots do
+			local fill = part(props, {
+				Name = "FillLight",
+				Size = Vector3.new(0.2, 0.2, 0.2),
+				CFrame = CFrame.new(c.x + offset.X, c.floor + c.h * 0.5, c.z + offset.Z),
+				Transparency = 1,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+			})
+			local light = Instance.new("PointLight")
+			light.Range = 50
+			light.Brightness = 0.28
+			light.Color = rgb(255, 214, 172)
+			light.Shadows = false
+			light.Parent = fill
+		end
 	end
 
 	local veins = Instance.new("Folder")
