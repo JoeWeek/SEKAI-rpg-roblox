@@ -16,6 +16,10 @@
 -- little (the dive), that sway stays in the pose. Walls stop you as they
 -- would when walking.
 --
+-- Your own move can go further or less far than the animation's
+-- (RootMotion.setNextReach, the Ground Slam's lunge onto a mob): the body is
+-- still drawn over the root wherever it ends up.
+--
 -- Runs on every client for every character: your client moves you, and
 -- each client takes the same offset out of the pose of everyone it sees.
 
@@ -62,6 +66,7 @@ type Entry = {
 	written: CFrame?, -- the Transform written last frame
 	endedAt: number?,
 	-- Your own character only.
+	reach: number, -- how far you go, as a share of how far the animation goes
 	facing: CFrame?, -- which way you faced when it started
 	push: LinearVelocity?,
 	height: number, -- the body's height above the root, for the camera
@@ -72,6 +77,7 @@ local RootMotion = {}
 local player = Players.LocalPlayer
 local entries: { Entry } = {}
 local cameraOffset = Vector3.zero
+local nextReach = 1
 
 -- The root joint: an AnimationConstraint on upgraded R15 avatars, a Motor6D
 -- on older R15 rigs ("Root") and R6 ("RootJoint").
@@ -169,9 +175,12 @@ local function onPlayed(character: Model, track: AnimationTrack)
 		forward = 0,
 		side = 0,
 		height = 0,
+		reach = 1,
 	}
 	local root = rootOf(character)
 	if character == player.Character and root then
+		entry.reach = nextReach
+		nextReach = 1
 		startPushing(entry, root)
 	end
 	table.insert(entries, entry)
@@ -223,7 +232,8 @@ local function step(entry: Entry, now: number, dt: number): boolean
 
 		local push, facing = entry.push, entry.facing
 		if push and facing then
-			local worldStep = facing:VectorToWorldSpace(Vector3.new(stepSide, 0, -stepForward))
+			local worldStep =
+				facing:VectorToWorldSpace(Vector3.new(stepSide, 0, -stepForward * entry.reach))
 			if worldStep.Magnitude > MAX_STEP then
 				worldStep = worldStep.Unit * MAX_STEP
 			end
@@ -258,6 +268,12 @@ local function updateCamera(dt: number)
 	if humanoid then
 		humanoid.CameraOffset = cameraOffset
 	end
+end
+
+-- Your next animation with root motion carries you `reach` times as far
+-- forward as the animation does (1 = as animated, 0 = stay on the spot).
+function RootMotion.setNextReach(reach: number)
+	nextReach = math.max(reach, 0)
 end
 
 function RootMotion.start()

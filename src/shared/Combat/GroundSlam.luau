@@ -41,6 +41,10 @@ GroundSlam.IMPACT_TIME = 88 / 60
 -- of where the character lands.
 GroundSlam.RADIUS = 16
 
+-- How far forward the animation carries the body (studs, a standard
+-- body). The slam's lunge scales this to land on a mob (CombatController).
+GroundSlam.TRAVEL = 9.4
+
 -- While in the air the camera rises with the character by this share of
 -- its height, so the jump stays in view.
 GroundSlam.CAMERA_FOLLOW = 0.85

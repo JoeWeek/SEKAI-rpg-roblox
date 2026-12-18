@@ -18,9 +18,10 @@
 -- "Thrust" (the third swing, a stab; Joseph, Dec 18):
 --   * The same red ribbon, but dead straight along the way you face: it
 --     follows how far forward the point gets, not the path it takes.
---   * On the hit, a high-impact spike of wind shoots out ahead of the point,
---     with long streaks of wind trailing back along it and two quick rings
---     bursting round it.
+--   * On the hit, a big, high-impact spike of wind shoots out ahead of the
+--     point, with long streaks of wind trailing back along it, three quick
+--     rings bursting round it, and a tunnel of spinning wind rings, haze and
+--     speed lines from Joseph's VFX packs flying out along it.
 --
 -- Runs on every client for every character (it watches for the swing
 -- animations, like SlamFx), so everyone sees everyone's swings. The wind
@@ -35,6 +36,7 @@ local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local AnimationWatch = require(script.Parent.AnimationWatch)
 local Fx = require(script.Parent.Fx)
+local VfxPack = require(script.Parent.VfxPack)
 
 type Move = WarriorKit.Move
 
@@ -240,13 +242,13 @@ local ARC_RING: RingStyle = {
 -- The thrust's bursts round the spike: a whole circle that snaps open.
 local BOOM_BANDS: { Band } = {
 	{
-		offset = -0.25,
+		offset = -0.4,
 		span = 1,
 		lead = 0,
 		color = Color3.fromRGB(170, 170, 166),
 		emission = 0,
-		width = { { 0, 0.55 }, { 0.5, 0.8 }, { 1, 0.55 } },
-		transparency = { { 0, 0.8 }, { 0.5, 0.7 }, { 1, 0.8 } },
+		width = { { 0, 0.9 }, { 0.5, 1.3 }, { 1, 0.9 } },
+		transparency = { { 0, 0.78 }, { 0.5, 0.66 }, { 1, 0.78 } },
 		fade = 1,
 		thins = true,
 		zOffset = 0,
@@ -257,7 +259,7 @@ local BOOM_BANDS: { Band } = {
 		lead = 0,
 		color = Color3.fromRGB(250, 250, 247),
 		emission = 0.8,
-		width = { { 0, 0.14 }, { 0.3, 0.26 }, { 0.65, 0.18 }, { 1, 0.14 } },
+		width = { { 0, 0.24 }, { 0.3, 0.42 }, { 0.65, 0.3 }, { 1, 0.24 } },
 		transparency = { { 0, 0.3 }, { 0.3, 0.05 }, { 0.65, 0.25 }, { 1, 0.3 } },
 		fade = 1.4,
 		thins = true,
@@ -265,12 +267,12 @@ local BOOM_BANDS: { Band } = {
 	},
 }
 local BOOM_RING: RingStyle = {
-	radius = 1.1,
+	radius = 2,
 	span = 360,
-	life = 0.26,
+	life = 0.3,
 	appear = 0.03,
-	hold = 0.06,
-	startScale = 0.45,
+	hold = 0.07,
+	startScale = 0.4,
 	openTime = 0.1,
 	endGrow = 0.9,
 	turn = 120,
@@ -292,10 +294,10 @@ local THRUST_PULLBACK = 0.3
 -- The spike of wind ahead of the point: it shoots out to SPIKE_LENGTH in
 -- SPIKE_SHOOT seconds, reaches SPIKE_STRETCH times that as it fades from
 -- SPIKE_HOLD to SPIKE_LIFE, and thins as it goes.
-local SPIKE_LENGTH = 8
+local SPIKE_LENGTH = 12
 local SPIKE_SHOOT = 0.05
-local SPIKE_HOLD = 0.08
-local SPIKE_LIFE = 0.3
+local SPIKE_HOLD = 0.1
+local SPIKE_LIFE = 0.36
 local SPIKE_STRETCH = 1.2
 -- Layers of the spike, widest first: width at its base (it comes to a
 -- point), transparency at the base and the point, colour and glow.
@@ -309,23 +311,31 @@ type SpikeLayer = {
 }
 local SPIKE_LAYERS: { SpikeLayer } = {
 	{
-		width = 2.4,
-		base = 0.8,
-		point = 0.92,
-		color = Color3.fromRGB(170, 170, 166),
+		width = 6,
+		base = 0.88,
+		point = 0.96,
+		color = Color3.fromRGB(150, 150, 146),
 		emission = 0,
-		length = 0.8,
+		length = 0.7,
 	},
 	{
-		width = 1.3,
-		base = 0.35,
+		width = 4,
+		base = 0.72,
+		point = 0.9,
+		color = Color3.fromRGB(180, 180, 176),
+		emission = 0.2,
+		length = 0.85,
+	},
+	{
+		width = 2.3,
+		base = 0.3,
 		point = 0.6,
-		color = Color3.fromRGB(215, 215, 210),
+		color = Color3.fromRGB(220, 220, 215),
 		emission = 0.4,
 		length = 0.95,
 	},
 	{
-		width = 0.55,
+		width = 1,
 		base = 0,
 		point = 0.15,
 		color = Color3.fromRGB(255, 255, 252),
@@ -337,17 +347,114 @@ local SPIKE_LAYERS: { SpikeLayer } = {
 -- STREAK_REACH studs round its line, each STREAK_LENGTH long, starting up
 -- to STREAK_AHEAD studs past the point. They rush forward STREAK_TRAVEL
 -- studs as they fade over STREAK_LIFE.
-local STREAK_COUNT = 9
-local STREAK_REACH = NumberRange.new(0.35, 1.8)
-local STREAK_LENGTH = NumberRange.new(4, 9.5)
-local STREAK_AHEAD = NumberRange.new(1, 6.5)
-local STREAK_WIDTH = NumberRange.new(0.06, 0.2)
-local STREAK_TRAVEL = 3
-local STREAK_LIFE = NumberRange.new(0.2, 0.32)
-local STREAK_DELAY = 0.05 -- the latest a streak starts
+local STREAK_COUNT = 16
+local STREAK_REACH = NumberRange.new(0.5, 3)
+local STREAK_LENGTH = NumberRange.new(6, 14)
+local STREAK_AHEAD = NumberRange.new(1.5, 9)
+local STREAK_WIDTH = NumberRange.new(0.1, 0.32)
+local STREAK_TRAVEL = 4
+local STREAK_LIFE = NumberRange.new(0.22, 0.36)
+local STREAK_DELAY = 0.06 -- the latest a streak starts
 local STREAK_COLOR = Color3.fromRGB(238, 238, 234)
 -- Bursts round the spike: studs ahead of the point, and when (seconds).
-local BOOMS = { { at = 0.6, delay = 0 }, { at = 3.2, delay = 0.035 } }
+local BOOMS = { { at = 0.6, delay = 0 }, { at = 4, delay = 0.03 }, { at = 8, delay = 0.06 } }
+
+-- Particles from Joseph's VFX packs (VfxPack) give the thrust its body: a
+-- tunnel of spinning wind rings flying out along the spike, a haze round
+-- it, and speed lines.
+type Burst = {
+	texture: string,
+	count: number,
+	orientation: Enum.ParticleOrientation,
+	speed: NumberRange,
+	spread: number, -- degrees off the line
+	size: Points, -- over its life: { time, size, envelope? }
+	transparency: Points,
+	squash: Points?,
+	lifetime: NumberRange,
+	rotSpeed: NumberRange,
+	drag: number,
+	color: Color3,
+	emission: number,
+}
+local BURSTS: { Burst } = {
+	-- Wind rings lying across the spike, flying out along it and opening up.
+	{
+		texture = VfxPack.WIND_RINGS[1],
+		count = 4,
+		orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+		speed = NumberRange.new(14, 46),
+		spread = 3,
+		size = { { 0, 1.6 }, { 0.3, 4.2, 0.6 }, { 1, 7, 1 } },
+		transparency = { { 0, 1 }, { 0.1, 0.15 }, { 0.6, 0.45 }, { 1, 1 } },
+		lifetime = NumberRange.new(0.3, 0.5),
+		rotSpeed = NumberRange.new(320, 520),
+		drag = 4,
+		color = Color3.fromRGB(205, 205, 200),
+		emission = 0.5,
+	},
+	{
+		texture = VfxPack.WIND_RINGS[2],
+		count = 4,
+		orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+		speed = NumberRange.new(10, 40),
+		spread = 3,
+		size = { { 0, 1.2 }, { 0.3, 3.6, 0.6 }, { 1, 6.2, 1 } },
+		transparency = { { 0, 1 }, { 0.1, 0.2 }, { 0.6, 0.5 }, { 1, 1 } },
+		lifetime = NumberRange.new(0.3, 0.5),
+		rotSpeed = NumberRange.new(-520, -320),
+		drag = 4,
+		color = Color3.fromRGB(205, 205, 200),
+		emission = 0.5,
+	},
+	{
+		texture = VfxPack.WIND_RINGS[3],
+		count = 3,
+		orientation = Enum.ParticleOrientation.VelocityPerpendicular,
+		speed = NumberRange.new(20, 50),
+		spread = 3,
+		size = { { 0, 2 }, { 0.3, 5, 0.6 }, { 1, 8, 1 } },
+		transparency = { { 0, 1 }, { 0.1, 0.25 }, { 0.6, 0.55 }, { 1, 1 } },
+		lifetime = NumberRange.new(0.3, 0.45),
+		rotSpeed = NumberRange.new(320, 520),
+		drag = 4,
+		color = Color3.fromRGB(205, 205, 200),
+		emission = 0.5,
+	},
+	-- A soft haze along the spike, facing the camera, so it has body from
+	-- any side.
+	{
+		texture = VfxPack.WIND_HAZE,
+		count = 7,
+		orientation = Enum.ParticleOrientation.FacingCamera,
+		speed = NumberRange.new(6, 34),
+		spread = 8,
+		size = { { 0, 3 }, { 1, 9, 1.5 } },
+		transparency = { { 0, 1 }, { 0.2, 0.6 }, { 1, 1 } },
+		lifetime = NumberRange.new(0.35, 0.55),
+		rotSpeed = NumberRange.new(100, 180),
+		drag = 5,
+		color = Color3.new(1, 1, 1),
+		emission = 0.3,
+	},
+	-- Speed lines shooting out ahead.
+	{
+		texture = VfxPack.SPEED_LINE,
+		count = 14,
+		orientation = Enum.ParticleOrientation.VelocityParallel,
+		speed = NumberRange.new(45, 85),
+		spread = 10,
+		size = { { 0, 1.8, 0.6 }, { 1, 1.8, 0.6 } },
+		squash = { { 0, 0.15 }, { 1, 4 } },
+		transparency = { { 0, 1 }, { 0.15, 0.3 }, { 0.6, 0.5 }, { 1, 1 } },
+		lifetime = NumberRange.new(0.12, 0.24),
+		rotSpeed = NumberRange.new(0, 0),
+		drag = 2,
+		color = Color3.fromRGB(235, 235, 230),
+		emission = 0.4,
+	},
+}
+local BURST_LIFE = 0.6 -- the longest a burst particle lasts, plus a margin
 
 -- Each band is drawn as beams of at most this many degrees, which bend
 -- into a near-perfect circle.
@@ -828,6 +935,43 @@ local function random(range: NumberRange): number
 	return range.Min + math.random() * (range.Max - range.Min)
 end
 
+-- { time, value, envelope? } points as a NumberSequence.
+local function numbers(points: Points): NumberSequence
+	local keypoints: { NumberSequenceKeypoint } = {}
+	for _, point in points do
+		table.insert(keypoints, NumberSequenceKeypoint.new(point[1], point[2], point[3] or 0))
+	end
+	return NumberSequence.new(keypoints)
+end
+
+-- Lets go one burst of particles from `at` (an attachment whose front,
+-- -Z, points along the spike).
+local function emitBurst(burst: Burst, at: Attachment)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = burst.texture
+	emitter.Orientation = burst.orientation
+	emitter.EmissionDirection = Enum.NormalId.Front
+	emitter.Speed = burst.speed
+	emitter.SpreadAngle = Vector2.new(burst.spread, burst.spread)
+	emitter.Size = numbers(burst.size)
+	emitter.Transparency = numbers(burst.transparency)
+	local squash = burst.squash
+	if squash then
+		emitter.Squash = numbers(squash)
+	end
+	emitter.Lifetime = burst.lifetime
+	emitter.Rotation = NumberRange.new(-180, 180)
+	emitter.RotSpeed = burst.rotSpeed
+	emitter.Drag = burst.drag
+	emitter.Color = ColorSequence.new(burst.color)
+	emitter.LightEmission = burst.emission
+	emitter.LightInfluence = 0
+	emitter.LockedToPart = false
+	emitter.Enabled = false
+	emitter.Parent = at
+	emitter:Emit(burst.count)
+end
+
 -- The spike of wind shooting out ahead of the point, with streaks of wind
 -- trailing back along it and bursts round it.
 local function showThrustWind(swing: Swing, now: number)
@@ -871,6 +1015,7 @@ local function showThrustWind(swing: Swing, now: number)
 		local back = attachmentOn(holder, Vector3.zero)
 		local front = attachmentOn(holder, Vector3.zero)
 		local beam = beamBetween(back, front, STREAK_COLOR, 0.6)
+		beam.Enabled = false
 		beam.Segments = 2
 		table.insert(streaks, {
 			back = back,
@@ -886,10 +1031,16 @@ local function showThrustWind(swing: Swing, now: number)
 	end
 	holder.Parent = Fx.folder()
 
+	-- The particles: out of the point, along the spike.
+	for _, burst in BURSTS do
+		emitBurst(burst, base)
+	end
+
 	local bornAt = now
+	local lasts = math.max(SPIKE_LIFE, STREAK_DELAY + STREAK_LIFE.Max, BURST_LIFE)
 	local function update(time: number): boolean
 		local age = time - bornAt
-		if age >= math.max(SPIKE_LIFE, STREAK_DELAY + STREAK_LIFE.Max) or holder.Parent == nil then
+		if age >= lasts or holder.Parent == nil then
 			holder:Destroy()
 			return false
 		end
