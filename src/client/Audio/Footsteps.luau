@@ -40,7 +40,7 @@ local FALLBACK_STRIDE = 5.5
 local HEARING = 90 -- studs from the camera; further away, nothing is played
 local HARD_LANDING = 55 -- studs/s of falling for the heavy landing thud
 local SPLASH_SPEED = 20 -- studs/s of falling for a splash into water
-local SPRINTING = 32 -- studs/s: louder steps from here
+local SPRINTING = 32 -- studs/s: counts as sprinting when no sprint animation plays
 local WALKING = 12 -- studs/s: softer steps below this
 local OTHERS = 0.85 -- other players' steps, a little under your own
 
@@ -135,13 +135,25 @@ local function isMine(walker: Walker): boolean
 	return walker.character == localPlayer.Character
 end
 
-local function footstep(walker: Walker, loudness: number)
+-- One step. `sprinting` picks a surface's sprint set where it has one
+-- (SoundList "<set>Sprint", such as StepStoneSprint).
+local function footstep(walker: Walker, loudness: number, sprinting: boolean?)
 	local volume = loudness * (if isMine(walker) then 1 else OTHERS)
-	Sfx.playAt(surfaceUnder(walker), walker.root, { volume = volume })
+	local name = surfaceUnder(walker)
+	if sprinting and Sfx.has(name .. "Sprint") then
+		name ..= "Sprint"
+	end
+	Sfx.playAt(name, walker.root, { volume = volume })
 end
 
-local function stepLoudness(speed: number): number
-	if speed >= SPRINTING then
+-- Is the leg animation the sprint?
+local function isSprint(track: AnimationTrack): boolean
+	local animation: Animation? = track.Animation
+	return animation ~= nil and AnimationWatch.assetNumber(animation.AnimationId) == SPRINT_ASSET
+end
+
+local function stepLoudness(speed: number, sprinting: boolean): number
+	if sprinting then
 		return 1.15
 	elseif speed < WALKING then
 		return 0.75
@@ -358,7 +370,8 @@ local function update(dt: number)
 			if walker.track == track and last then
 				for _, mark in FOOTFALLS do
 					if crossed(last, phase, mark) then
-						footstep(walker, stepLoudness(speed))
+						local sprinting = isSprint(track)
+						footstep(walker, stepLoudness(speed, sprinting), sprinting)
 					end
 				end
 			end
@@ -374,7 +387,8 @@ local function update(dt: number)
 			walker.travelled += speed * dt
 			if walker.travelled >= FALLBACK_STRIDE then
 				walker.travelled -= FALLBACK_STRIDE
-				footstep(walker, stepLoudness(speed))
+				local sprinting = speed >= SPRINTING
+				footstep(walker, stepLoudness(speed, sprinting), sprinting)
 			end
 		else
 			walker.track, walker.phase = nil, nil

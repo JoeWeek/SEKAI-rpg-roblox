@@ -58,11 +58,13 @@ end
 -- the loop wraps). `gains` even out the steps within a loop.
 local STEP_AT = { 0.59, 1.19, 1.79, 2.38, 2.98, 3.57, 4.18 }
 local STEP_GAIN = 2.5 -- the loops sit ~8 dB under the other sounds
-local function steps(id: number, gains: { number }, skip: number?): { Clip }
+-- `lengths` (optional) cuts each step short, in seconds from its start.
+local function steps(id: number, gains: { number }, skip: number?, lengths: { number }?): { Clip }
 	local clips: { Clip } = {}
 	for index, at in STEP_AT do
 		if index ~= skip then
-			table.insert(clips, c(id, at - 0.005, at + 0.4, gains[index] * STEP_GAIN))
+			local length = if lengths then lengths[index] else 0.4
+			table.insert(clips, c(id, at - 0.005, at + length, gains[index] * STEP_GAIN))
 		end
 	end
 	return clips
@@ -72,7 +74,7 @@ local function step(clips: { Clip }): Def
 	return {
 		bus = "World",
 		clips = clips,
-		volume = 0.32,
+		volume = 0.26,
 		pitch = { 0.94, 1.06 },
 		range = { 14, 70 },
 		limit = 16,
@@ -221,6 +223,17 @@ local SOUNDS: { [string]: Def } = {
 	StepSand = step(steps(100753939042323, { 0.89, 1, 1, 1.26, 0.89, 1, 1.12 })),
 	StepSnow = step(steps(133192114618261, { 1.26, 1.58, 1.12, 0.89, 1.26, 1.58, 1 })),
 	StepStone = step(steps(137073058360744, { 1.12, 1.12, 1.12, 0.89, 1.12, 1.12, 0.71 })),
+	-- Sprinting on stone (the cobbled roads): each step cut to its first
+	-- click. The stone steps above are a heel then a toe, ~0.07 s apart,
+	-- which reads as a double click; at a sprint's pace that blurs.
+	StepStoneSprint = step(
+		steps(
+			137073058360744,
+			{ 1.26, 1.26, 1.26, 1, 1.26, 1.41, 0.89 },
+			nil,
+			{ 0.075, 0.075, 0.075, 0.063, 0.055, 0.063, 0.055 }
+		)
+	),
 	StepConcrete = step(steps(117471457171581, { 0.79, 0.89, 0.79, 0.89, 0.89, 0.71, 1 })),
 	StepWood = step(steps(135105622039627, { 0.5, 1.41, 1.12, 1.26, 1, 1.12, 0.5 })),
 	StepMetal = step(steps(84752055576439, { 1, 1.26, 1.12, 1.26, 0.89, 1, 1.41 })),

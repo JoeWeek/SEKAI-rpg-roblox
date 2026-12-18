@@ -13,7 +13,8 @@
 --   local part = P.preview(mesh)     -- a MeshPart to look at (not saveable)
 --   local uri = P.publish(mesh, "CornPlant_A")  -- "rbxassetid://..."
 --
--- Studs, +Y up, the plant's foot at the origin. Front faces wind
+-- Studs, +Y up, the plant's foot at the origin while building (publish
+-- centres it). Front faces wind
 -- counter-clockwise; leaves and husk flaps are two-sided (a front copy and
 -- a back copy, each with its own normals).
 
@@ -634,9 +635,25 @@ function P.preview(mesh: EditableMesh): MeshPart
 	return part
 end
 
+-- Moves `mesh` so the middle of its bounds is at the origin. Studio now
+-- draws a published mesh around its own origin rather than its middle, so
+-- a plant built foot-at-origin would float half its height above its part.
+function P.center(mesh: EditableMesh)
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, v in mesh:GetVertices() do
+		local p = mesh:GetPosition(v)
+		low, high = low:Min(p), high:Max(p)
+	end
+	local middle = (low + high) / 2
+	for _, v in mesh:GetVertices() do
+		mesh:SetPosition(v, mesh:GetPosition(v) - middle)
+	end
+end
+
 -- Uploads `mesh` as a Mesh asset owned by the signed-in Studio user and
--- returns its "rbxassetid://..." id.
+-- returns its "rbxassetid://..." id. The mesh is centred first (P.center).
 function P.publish(mesh: EditableMesh, name: string): string
+	P.center(mesh)
 	local content =
 		AssetService:CreatePlatformContentAsync(mesh, Enum.AssetType.Mesh, { Name = name })
 	local uri = content.Uri
