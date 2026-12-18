@@ -21,6 +21,10 @@ local SwordThrow = require(script.Parent.SwordThrow)
 export type ActionName = "Light" | "Throw" | "Skill" | "Ultimate" | "Dodge"
 export type MoveId = "Light1" | "Light2" | "Light3" | "Throw" | "Skill" | "Ultimate" | "Dodge"
 export type Shape = "Box" | "Sphere" | "Circle"
+-- How a sword swing looks (Client/Combat/SwingFx): "Arc" (round swings: a
+-- red trail off the point and a circle of wind round the arc) or "Thrust"
+-- (stabs: a straight red trail and a spike of wind ahead of the point).
+export type SwingLook = "Arc" | "Thrust"
 
 export type Move = {
 	id: MoveId,
@@ -43,6 +47,7 @@ export type Move = {
 	animation: string?, -- "rbxassetid://..." (nil = code-made motion, see MoveAnimator)
 	hitEvent: string?, -- marker in the animation where the hit lands
 	cancelable: boolean?, -- jumping or dodging stops the move
+	swingLook: SwingLook?, -- sword swings only (default "Arc")
 	-- Damage multiplier at each ability level, level 1 first (overrides
 	-- `multiplier`, which is then level 1). See multiplierAt.
 	multiplierByLevel: { number }?,
@@ -97,7 +102,7 @@ local MOVES: { [MoveId]: Move } = {
 	Light3 = move({
 		id = "Light3",
 		action = "Light",
-		displayName = "Chop",
+		displayName = "Thrust",
 		multiplier = 1.6,
 		hitTimes = { 7 / 60 },
 		duration = 0.6,
@@ -111,6 +116,7 @@ local MOVES: { [MoveId]: Move } = {
 		animation = "rbxassetid://121565753754542",
 		hitEvent = "hit",
 		cancelable = true,
+		swingLook = "Thrust",
 	}),
 	-- Hold to aim, let go to throw: the sword flies out and back, hitting
 	-- anything that comes within SwordThrow.HIT_RANGE studs of it (each
