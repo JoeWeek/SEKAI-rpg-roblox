@@ -225,7 +225,8 @@ local WarriorKit = {
 	BIG_HIT = 2,
 	-- After a light attack ends, the next one continues the combo if it
 	-- starts within this many seconds; otherwise it starts over at Light1.
-	COMBO_WINDOW = 0.6,
+	-- The swing's last pose is held for this long, then eases back to idle.
+	COMBO_WINDOW = 1.0,
 	ULT_MAX = 100,
 	ULT_COST = 100,
 	-- Dodge: invulnerable for DODGE_IFRAMES seconds. The dash starts at
