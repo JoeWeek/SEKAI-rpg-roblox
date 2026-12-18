@@ -108,6 +108,10 @@ local TAKEOFF_BREAK: BreakSpec = {
 	rubbleSize = NumberRange.new(0.2, 0.45),
 }
 local LANDING_HOLD = 2.6 -- seconds the broken ground stays before sinking
+-- The landing sound (SoundList SlamImpact, Joseph's GroundImpact) rushes in
+-- before its hit: it starts this many seconds early, so the hit lands on
+-- the "Land" event.
+local IMPACT_SOUND_LEAD = 0.34
 local TAKEOFF_HOLD = 1.3
 
 -- Camera shake reaches players this close to a landing.
@@ -173,6 +177,7 @@ type Slam = {
 	landReached: boolean,
 	events: { RBXScriptConnection },
 	tookOff: boolean,
+	impactSounded: boolean,
 	landedAt: number?,
 	landing: Vector3?,
 	wind: Wind?,
@@ -1001,8 +1006,6 @@ local function land(slam: Slam, now: number)
 	local up = if hit and hit.Normal.Y > 0.6 then hit.Normal else Vector3.yAxis
 	slam.landing = center
 	slam.landedAt = now
-	Fx.sound("SlamImpact", center)
-	Fx.sound("SlamDebris", center)
 
 	-- The wind that followed the body whirls up round the landing spot...
 	if slam.wind then
@@ -1076,6 +1079,18 @@ local function update(slam: Slam, now: number, dt: number): boolean
 		takeoff(slam)
 	end
 
+	if
+		not slam.impactSounded
+		and playing
+		and (slam.landReached or time >= impactAt - IMPACT_SOUND_LEAD)
+	then
+		slam.impactSounded = true
+		local root = slam.character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			Fx.sound("SlamImpact", root)
+		end
+	end
+
 	local landedAt = slam.landedAt
 	if landedAt == nil then
 		if playing and (slam.landReached or time >= impactAt) then
@@ -1123,6 +1138,7 @@ local function onPlayed(character: Model, track: AnimationTrack)
 		track = track,
 		jumpReached = false,
 		landReached = false,
+		impactSounded = false,
 		events = {},
 		tookOff = false,
 	}

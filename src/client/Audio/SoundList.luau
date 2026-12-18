@@ -442,23 +442,16 @@ local SOUNDS: { [string]: Def } = {
 		pitch = { 0.75, 0.82 },
 		range = { 14, 120 },
 	},
+	-- The landing is Joseph's own GroundImpact: a short rush, then the hit
+	-- 0.34 s into the clip. SlamFx starts it that early (IMPACT_SOUND_LEAD),
+	-- so the hit lands on the animation's "Land" event; a new take with
+	-- its hit elsewhere needs that lead changed too.
 	SlamImpact = {
 		bus = "Combat",
-		clips = {
-			c(9118588626, 0.24, nil, 0.92),
-			c(9118588971, 0.24, nil, 0.86),
-			c(9116478399, 0.08, nil, 0.77),
-		},
+		clips = { c(107949332600522, 0.06, nil, 0.2) },
 		volume = 1,
-		pitch = { 0.9, 1.0 },
+		pitch = { 0.98, 1.02 },
 		range = { 20, 200 },
-	},
-	SlamDebris = {
-		bus = "Combat",
-		clips = { c(9114220835, 0.16, 3.6, 1.12) },
-		volume = 0.45,
-		pitch = { 0.95, 1.05 },
-		range = { 20, 160 },
 	},
 	-- The Stone Brute's ground pound: a warning rumble, then the impact.
 	MobWindup = {
