@@ -22,6 +22,15 @@
 -- letting go of the button doesn't throw). While aiming you can't walk or
 -- attack; once thrown you stay put until the sword is back in your hand.
 --
+-- The sword combo (Joseph's spec, Dec 2026): you can't walk while a swing
+-- plays. Each swing lunges you at the nearest mob within 10 studs, or else
+-- steps you forward as far as the swing's legs travel (Combat/SwingStep).
+-- When a swing ends, its last pose is held for WarriorKit.COMBO_WINDOW
+-- seconds: swing again in that time and the combo carries on, otherwise
+-- you ease back to idle and the next swing starts the combo over. Walking,
+-- jumping or any other move ends the held pose early (a swing before the
+-- window closes still continues the combo).
+--
 -- On press we check cooldowns locally, play the swing, face the camera and
 -- show hit flashes right away, then tell the server which action it was.
 -- The server re-checks everything and decides the real damage; its hit
@@ -51,6 +60,7 @@ for _, name in
 		"MoveTracks",
 		"RootMotion",
 		"SlamFx",
+		"SwingStep",
 		"SwordSheath",
 		"ThrowGrip",
 	}
@@ -62,6 +72,7 @@ local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
 local MoveTracks = require(script.Parent.Parent.Combat.MoveTracks)
 local RootMotion = require(script.Parent.Parent.Combat.RootMotion)
 local SlamFx = require(script.Parent.Parent.Combat.SlamFx)
+local SwingStep = require(script.Parent.Parent.Combat.SwingStep)
 local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
@@ -91,9 +102,12 @@ local player = Players.LocalPlayer
 
 -- Moves that slow you down while they play (multiplier on walk speed; see
 -- Movement/MoveSpeed, which stacks it with sprint). 0 holds you in place:
--- the Ground Slam's animation moves you itself (Combat/RootMotion).
+-- the swings move you themselves (Combat/SwingStep), and so does the
+-- Ground Slam's animation (Combat/RootMotion).
 local MOVE_SLOW: { [string]: number } = {
-	Light3 = 0.6,
+	Light1 = 0,
+	Light2 = 0,
+	Light3 = 0,
 	Skill = 0,
 	Ultimate = 0.65,
 }
@@ -106,6 +120,14 @@ local BUFFER_WINDOW = 0.3 -- a press this close to the end of a move queues up
 -- still leaning in): fade them out over their last this-many seconds.
 local DODGE_FADE = 0.12
 local ULT_SPIN_SPEED = math.rad(1000) -- degrees per second while whirlwinding
+-- A held swing pose eases back to idle over this many seconds, and into
+-- the next move over NEXT_MOVE_FADE.
+local HOLD_RETURN_FADE = 0.3
+local NEXT_MOVE_FADE = 0.05
+-- A swing stops this close to its end to hold the pose (a track that
+-- reaches its end stops and drops the pose).
+local HOLD_END_MARGIN = 1 / 240
+local MOVE_INPUT = 0.1 -- MoveDirection length that counts as trying to walk
 
 local DAMAGE_COLOR = Color3.fromRGB(255, 255, 255)
 local BIG_DAMAGE_COLOR = Color3.fromRGB(255, 205, 80)
@@ -127,6 +149,10 @@ local buffered: ActionName? = nil
 local bufferedAt = 0
 local currentMove: Move? = nil -- the move playing until busyUntil
 local hitWatch: { RBXScriptConnection } = {} -- current swing's hit marker
+-- The last combo swing's track: it stops on its last frame and holds that
+-- pose until the combo window closes (or you walk, jump or do something
+-- else).
+local holdTrack: AnimationTrack? = nil
 
 -- Sword throw: holding the button aims (the wind-up waits at its cocked-back
 -- frame and you turn with the camera); letting go throws.
@@ -330,10 +356,25 @@ local function cancelMove(character: Model): boolean
 	end
 	buffered = nil
 	lightHeld = false
+	holdTrack = nil
 	clearHitWatch()
+	SwingStep.stop()
 	MoveTracks.stop(character)
 	MoveAnimator.stop(character)
 	return true
+end
+
+-- Ends a held swing pose: it eases back to idle (or into the next move,
+-- with a shorter `fade`).
+local function releaseHold(character: Model, fade: number?)
+	local track = holdTrack
+	if track == nil then
+		return
+	end
+	holdTrack = nil
+	if MoveTracks.current(character) == track then
+		MoveTracks.stop(character, fade or HOLD_RETURN_FADE)
+	end
 end
 
 -- Stops aiming a throw (jump, dodge, or the window losing focus): walking
@@ -361,6 +402,7 @@ local function onJumped(character: Model)
 	if cancelMove(character) or cancelAim(character) then
 		requestRemote:FireServer("Cancel")
 	end
+	releaseHold(character)
 end
 
 -- Instant hit flashes while your thrown sword flies (the server decides the
@@ -447,6 +489,7 @@ local function toggleSword()
 	if os.clock() < busyUntil or not hasWeapon() then
 		return
 	end
+	releaseHold(character)
 	if SwordSheath.isDrawn(character) then
 		SwordSheath.sheathe(character, requestRemote)
 	else
@@ -529,6 +572,10 @@ local function tryAction(action: ActionName)
 	end
 	local move = WarriorKit.moveFor(action, step)
 
+	-- A held swing pose gives way to this move.
+	releaseHold(character, NEXT_MOVE_FADE)
+	SwingStep.stop()
+
 	busyUntil = now + move.duration
 	readyAt[action] = now + move.cooldown
 	currentMove = move
@@ -545,7 +592,11 @@ local function tryAction(action: ActionName)
 		return
 	end
 
-	faceCamera(root)
+	-- The swings pick their own facing (towards a mob, the camera or
+	-- straight ahead; Combat/SwingStep). Everything else faces the camera.
+	if action ~= "Light" then
+		faceCamera(root)
+	end
 	lockFacingUntil = busyUntil
 	local slow = MOVE_SLOW[move.id]
 	if slow then
@@ -566,6 +617,10 @@ local function tryAction(action: ActionName)
 	-- the hit marker; the code-made ones (and an animation that failed to
 	-- load) go by the move's hit times.
 	local track = if move.animation then MoveTracks.play(character, move) else nil
+	if action == "Light" then
+		holdTrack = track
+		SwingStep.start(character, humanoid, root, move, track, mobsFolder)
+	end
 	if move.animation then
 		MoveAnimator.showTrail(character, move.duration, move.id)
 	else
@@ -616,6 +671,7 @@ local function startAim()
 	end
 
 	local move = WarriorKit.moveFor("Throw", 1)
+	releaseHold(character, NEXT_MOVE_FADE)
 	aiming = true
 	aimStartedAt = now
 	busyUntil = math.huge
@@ -691,6 +747,38 @@ local function updateThrow(character: Model, humanoid: Humanoid, root: BasePart,
 	end
 end
 
+-- Before each animation step: the last combo swing, about to finish,
+-- stops on its last frame instead and holds that pose.
+local function holdLastFrame(dt: number)
+	local track = holdTrack
+	if track == nil or not track.IsPlaying or track.Speed <= 0 or track.Length <= 0 then
+		return
+	end
+	local last = track.Length - HOLD_END_MARGIN
+	if track.TimePosition + dt * track.Speed >= last then
+		track:AdjustSpeed(0)
+		track.TimePosition = last
+	end
+end
+
+-- After the swing: the held pose eases back to idle once the combo window
+-- closes, or as soon as you walk or take out a tool.
+local function updateHold(character: Model, humanoid: Humanoid, now: number)
+	local track = holdTrack
+	if track == nil or now < busyUntil then
+		return
+	end
+	if not track.IsPlaying then
+		holdTrack = nil
+	elseif
+		now >= comboExpiresAt
+		or humanoid.MoveDirection.Magnitude > MOVE_INPUT
+		or holdingTool()
+	then
+		releaseHold(character)
+	end
+end
+
 -- Runs every frame: held attack, buffered presses, movement effects.
 local function onHeartbeat(dt: number)
 	local character, humanoid, root = getAlive()
@@ -699,6 +787,7 @@ local function onHeartbeat(dt: number)
 		return
 	end
 	updateThrow(character, humanoid, root, now)
+	updateHold(character, humanoid, now)
 
 	-- Restore movement once the move ends.
 	if slowUntil > 0 and now >= slowUntil then
@@ -1087,6 +1176,8 @@ function CombatController.start()
 	ThrowGrip.start()
 	RootMotion.start()
 	SlamFx.start()
+	SwingStep.init()
+	RunService.PreAnimation:Connect(holdLastFrame)
 	local gui = buildActionBar()
 	bindInputs()
 	bindKeyActions()
@@ -1119,6 +1210,8 @@ function CombatController.start()
 		buffered = nil
 		lightHeld = false
 		currentMove = nil
+		holdTrack = nil
+		SwingStep.stop()
 		aiming = false
 		throwTrack = nil
 		rootedUntil = 0

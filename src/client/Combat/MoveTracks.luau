@@ -118,7 +118,9 @@ function MoveTracks.playKey(character: Model, key: string): AnimationTrack?
 	if track.IsPlaying then
 		track:Stop(0)
 	end
-	track:Play(FADE_IN)
+	-- Full speed: a swing held on its last frame (or a throw held at its
+	-- wind-up) was left at speed 0.
+	track:Play(FADE_IN, 1, 1)
 	return track
 end
 
@@ -135,14 +137,15 @@ function MoveTracks.current(character: Model): AnimationTrack?
 	return if track and track.IsPlaying then track else nil
 end
 
--- Stops whatever move animation is playing (jump or dodge cancel).
-function MoveTracks.stop(character: Model)
+-- Stops whatever move animation is playing (jump or dodge cancel, or a
+-- held swing pose easing back to idle), blending out over `fade` seconds.
+function MoveTracks.stop(character: Model, fade: number?)
 	local state = states[character]
 	local track = if state then state.playing else nil
 	if state and track then
 		state.playing = nil
 		if track.IsPlaying then
-			track:Stop(FADE_OUT)
+			track:Stop(fade or FADE_OUT)
 		end
 	end
 end
