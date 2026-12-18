@@ -18,7 +18,6 @@
 --
 -- Sounds too far from the camera to hear aren't started at all.
 
-local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -32,6 +31,10 @@ export type Options = {
 	volume: number?, -- times the sound's own volume
 	pitch: number?, -- times its playback speed
 	delay: number?, -- seconds to wait before it starts
+	-- Seconds early: the clip starts this much before its `from`, so its
+	-- sound lands that long after now. Lets a caller time a sound between
+	-- frames (footsteps). Only for clips with a `from`.
+	lead: number?,
 }
 export type Loop = {
 	stop: (fade: number?) -> (),
@@ -52,6 +55,7 @@ local MAX_VOLUME = 10 -- AudioPlayer.Volume's limit
 local DEFAULT_LIMIT = 6
 local DEFAULT_RANGE = { 12, 100 }
 local CLEANUP_AFTER = 15 -- seconds: a one-shot that never reports Ended is cleared anyway
+local PRELOAD_WAIT = 30 -- seconds to keep the preloading players about
 -- Inside the caves (CaveController.blend 0..1): the echo's level.
 local CAVE_WET_FROM = -40 -- dB, just inside
 local CAVE_WET_TO = -9 -- dB, all the way in
@@ -166,21 +170,35 @@ function Sfx.init()
 	Settings.changed:connect(applyVolumes)
 	RunService.Heartbeat:Connect(stepFades)
 
-	-- Fetch every file now, so the first play of each doesn't lag.
+	-- Fetch every file now, so the first play of each doesn't lag: an
+	-- AudioPlayer loads its file once it's in the game, so one of each is
+	-- parked here (wired to nothing, silent) until it's ready.
+	-- (ContentProvider:PreloadAsync takes a bare id for an image and fails
+	-- on audio.)
 	task.spawn(function()
-		local ids: { string } = {}
+		local holder = Instance.new("Folder")
+		holder.Name = "Preload"
 		local seen: { [number]: boolean } = {}
+		local loading: { AudioPlayer } = {}
 		for _, def in sounds do
 			for _, clip in def.clips do
 				if not seen[clip.id] then
 					seen[clip.id] = true
-					table.insert(ids, `rbxassetid://{clip.id}`)
+					local player = Instance.new("AudioPlayer")
+					player.Asset = `rbxassetid://{clip.id}`
+					player.Parent = holder
+					table.insert(loading, player)
 				end
 			end
 		end
-		pcall(function()
-			ContentProvider:PreloadAsync(ids)
-		end)
+		holder.Parent = root
+		local deadline = os.clock() + PRELOAD_WAIT
+		for _, player in loading do
+			while not player.IsReady and os.clock() < deadline do
+				task.wait(0.1)
+			end
+		end
+		holder:Destroy()
 	end)
 end
 
@@ -282,7 +300,12 @@ local function newPlayer(
 	end
 	player.PlaybackSpeed = speed
 	if clip.from or clip.to then
-		local region = NumberRange.new(clip.from or 0, clip.to or 3600)
+		local first = clip.from or 0
+		local lead = if options and options.lead and clip.from then options.lead else 0
+		if lead > 0 and not looped then
+			first = math.max(0, first - lead * speed)
+		end
+		local region = NumberRange.new(first, clip.to or 3600)
 		player.PlaybackRegion = region
 		if looped then
 			player.LoopRegion = region
