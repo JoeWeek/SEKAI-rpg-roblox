@@ -2,10 +2,15 @@
 -- HudController: the in-game HUD along the bottom of the screen, plus XP
 -- popups and level-up banners.
 --
---   * Health, mana and stamina bars (health from your Humanoid; mana and
---     stamina from the Mana/MaxMana and Stamina/MaxStamina attributes that
---     VitalsService publishes). A bar flashes when something needs more
---     than you have.
+--   * Health and mana bars (health from your Humanoid, mana from the
+--     Mana/MaxMana attributes VitalsService publishes): rounded, in a
+--     silver ring, split into sections; the health bar has a silver notch
+--     over each section line.
+--   * Stamina (Stamina/MaxStamina) is an upright line beside your
+--     character, not a bar here: it only shows while stamina is going down
+--     or coming back up, and fades once it's full again (or stops changing).
+--     A bar or the stamina line flashes when something needs more than you
+--     have.
 --   * The hotbar: slot 1 is always your primary weapon; the other slots
 --     (keys 2-9 and 0) show only once you bind an item to them in the
 --     Inventory (UI/Hotbar), so empty slots don't take room. Hovering a
@@ -27,6 +32,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -71,6 +77,23 @@ local SLOT_GAP = 6
 local BAR_WIDTH = 470
 local HOTBAR_HEIGHT = SLOT_SIZE + 20
 local XP_SHOW_TIME = 4 -- seconds the XP bar stays up after a change
+local HEALTH_HEIGHT = 24
+local MANA_HEIGHT = 16
+local VITALS_GAP = 7
+local VITALS_HEIGHT = HEALTH_HEIGHT + VITALS_GAP + MANA_HEIGHT
+local BAR_SECTIONS = 8
+
+-- The stamina line: an upright gauge left of your character (a
+-- BillboardGui on the HumanoidRootPart, offset in camera space so it is
+-- always on screen-left), sized in pixels at the HUD's design height.
+local STAMINA_SIZE = Vector2.new(12, 104)
+local STAMINA_OFFSET = Vector3.new(-2, 0.3, 0)
+local STAMINA_LINES = 7 -- sections (6 lines)
+local STAMINA_FULL_HOLD = 0.5 -- seconds it stays after filling up
+-- Seconds without a change before it fades anyway. Longer than
+-- Config.VITALS.STAMINA_REGEN_DELAY, so the pause before refilling doesn't
+-- hide it.
+local STAMINA_IDLE_HIDE = 2.5
 
 local player = Players.LocalPlayer
 
@@ -80,7 +103,12 @@ local screenGui: ScreenGui
 local bottom: Frame
 local healthBar: Widgets.Bar
 local manaBar: Widgets.Bar
-local staminaBar: Widgets.Bar
+local staminaGui: BillboardGui
+local staminaGauge: Widgets.Bar
+local staminaAlpha: NumberValue
+local staminaShown = false
+local staminaToken = 0
+local lastStamina: number? = nil
 local xpBar: Widgets.Bar
 local xpRow: CanvasGroup
 local xpToken = 0
@@ -137,9 +165,50 @@ local function refreshHealth()
 	)
 end
 
+local function fadeStamina(show: boolean)
+	if staminaShown == show then
+		return
+	end
+	staminaShown = show
+	local info = if show then Theme.FAST else TweenInfo.new(0.4)
+	TweenService:Create(staminaAlpha, info, { Value = if show then 1 else 0 }):Play()
+end
+
+-- Shows the stamina line, then fades it after `hold` seconds unless it
+-- changes again first.
+local function showStamina(hold: number)
+	fadeStamina(true)
+	staminaToken += 1
+	local token = staminaToken
+	task.delay(hold, function()
+		if staminaToken == token then
+			fadeStamina(false)
+		end
+	end)
+end
+
+local function refreshStamina()
+	local max = math.max(getNumber("MaxStamina", 1), 1)
+	local value = getNumber("Stamina", max)
+	local fraction = value / max
+	local previous = lastStamina
+	lastStamina = value
+	-- The first value only sets the line up; a full line that didn't
+	-- change (or only refilled on spawn) stays hidden.
+	staminaGauge.set(fraction, nil, previous == nil)
+	if previous == nil or value == previous then
+		return
+	end
+	local full = fraction >= 0.999
+	if full and not staminaShown then
+		return
+	end
+	showStamina(if full then STAMINA_FULL_HOLD else STAMINA_IDLE_HIDE)
+end
+
 local function refreshVitals()
 	manaBar.set(getNumber("Mana") / math.max(getNumber("MaxMana", 1), 1))
-	staminaBar.set(getNumber("Stamina") / math.max(getNumber("MaxStamina", 1), 1))
+	refreshStamina()
 end
 
 -- Hotbar ---------------------------------------------------------------------
@@ -320,11 +389,6 @@ local function rebuildHotbar()
 	for _, view in slotViews do
 		view.button:Destroy()
 	end
-	for _, child in hotbarContent:GetChildren() do
-		if child.Name == "Divider" then
-			child:Destroy()
-		end
-	end
 	table.clear(slotViews)
 	slotItems = items
 
@@ -337,24 +401,7 @@ local function rebuildHotbar()
 		end
 	end
 	hotbarBox.Visible = count > 0
-	local hasExtras = count > (if slotItems[1] then 1 else 0)
-	if slotItems[1] and hasExtras then
-		-- A small stud sets the primary weapon apart from the rest.
-		local divider = Widgets.make("Frame", {
-			Name = "Divider",
-			Size = UDim2.fromOffset(8, SLOT_SIZE),
-			BackgroundTransparency = 1,
-			LayoutOrder = 3,
-			Parent = hotbarContent,
-		})
-		local d = Widgets.diamond(divider, 6, Theme.SILVER)
-		d.AnchorPoint = Vector2.new(0.5, 0.5)
-		d.Position = UDim2.fromScale(0.5, 0.5)
-	end
 	local width = 20 + count * SLOT_SIZE + math.max(count - 1, 0) * SLOT_GAP
-	if slotItems[1] and hasExtras then
-		width += 8 + SLOT_GAP
-	end
 	hotbarBox.Size = UDim2.fromOffset(width, HOTBAR_HEIGHT)
 
 	local weaponView = slotViews[1]
@@ -397,6 +444,46 @@ end
 
 -- Building -------------------------------------------------------------------
 
+-- The stamina line beside your character. Hidden (faded out) until
+-- stamina changes; see refreshStamina.
+local function buildStaminaLine()
+	staminaGui = Widgets.make("BillboardGui", {
+		Name = "SekaiStamina",
+		Size = UDim2.fromOffset(STAMINA_SIZE.X, STAMINA_SIZE.Y),
+		StudsOffset = STAMINA_OFFSET,
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Enabled = false,
+	})
+	staminaGauge = Widgets.gauge(staminaGui, "Stamina", Theme.STAMINA, STAMINA_SIZE.X, {
+		trail = true,
+		sections = STAMINA_LINES,
+		vertical = true,
+	})
+	local holder = staminaGauge.frame
+	holder.Size = UDim2.fromScale(1, 1)
+	-- Same size on screen as the HUD: scale with the screen height.
+	local function rescale()
+		local camera = Workspace.CurrentCamera
+		local height = if camera then camera.ViewportSize.Y else Widgets.HUD_DESIGN_HEIGHT
+		local scale = math.clamp(height / Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE, 1)
+		staminaGui.Size =
+			UDim2.fromOffset(math.round(STAMINA_SIZE.X * scale), math.round(STAMINA_SIZE.Y * scale))
+	end
+	rescale()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	end
+	local setAlpha = Widgets.fader(holder)
+	staminaAlpha = Widgets.make("NumberValue", { Name = "StaminaAlpha", Value = 0 })
+	staminaAlpha.Changed:Connect(setAlpha)
+	setAlpha(0)
+	staminaGui.Parent = player:WaitForChild("PlayerGui")
+end
+
 local function buildHud()
 	screenGui = Widgets.make("ScreenGui", {
 		Name = "SekaiHud",
@@ -409,34 +496,33 @@ local function buildHud()
 		Name = "Bottom",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -14),
-		Size = UDim2.fromOffset(660, 150),
+		Size = UDim2.fromOffset(660, 160),
 		BackgroundTransparency = 1,
 		Parent = screenGui,
 	})
 	Widgets.autoScale(bottom, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
 
-	-- Bottom up: hotbar, then health with mana and stamina side by side
-	-- under it, then the XP bar.
-	local vitalsBottom = HOTBAR_HEIGHT + 10
+	-- Bottom up: hotbar, then mana under health, then the XP bar.
+	local vitalsBottom = HOTBAR_HEIGHT + VITALS_GAP
 	local vitals = Widgets.make("Frame", {
 		Name = "Vitals",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -vitalsBottom),
-		Size = UDim2.fromOffset(BAR_WIDTH, 39),
+		Size = UDim2.fromOffset(BAR_WIDTH, VITALS_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = bottom,
 	})
-	healthBar = Widgets.bar(vitals, "Health", Theme.HEALTH, 20, true, true)
-	local half = (BAR_WIDTH - 16) / 2
-	manaBar = Widgets.bar(vitals, "Mana", Theme.MANA, 12)
-	manaBar.frame.Size = UDim2.fromOffset(half, 12)
-	manaBar.frame.Position = UDim2.fromOffset(0, 27)
-	staminaBar = Widgets.bar(vitals, "Stamina", Theme.STAMINA, 12)
-	staminaBar.frame.Size = UDim2.fromOffset(half, 12)
-	staminaBar.frame.Position = UDim2.fromOffset(BAR_WIDTH - half, 27)
+	healthBar = Widgets.gauge(vitals, "Health", Theme.HEALTH, HEALTH_HEIGHT, {
+		text = true,
+		trail = true,
+		sections = BAR_SECTIONS,
+		notches = true,
+	})
+	manaBar = Widgets.gauge(vitals, "Mana", Theme.MANA, MANA_HEIGHT, { sections = BAR_SECTIONS })
+	manaBar.frame.Position = UDim2.fromOffset(0, HEALTH_HEIGHT + VITALS_GAP)
 
-	-- Hotbar.
-	hotbarBox, hotbarContent = Widgets.panel(bottom, "Hotbar", true)
+	-- Hotbar (no corner brackets).
+	hotbarBox, hotbarContent = Widgets.panel(bottom, "Hotbar", true, false)
 	hotbarBox.AnchorPoint = Vector2.new(0.5, 1)
 	hotbarBox.Position = UDim2.fromScale(0.5, 1)
 	Widgets.padding(hotbarContent, 10, 10)
@@ -453,7 +539,7 @@ local function buildHud()
 	xpRow = Widgets.make("CanvasGroup", {
 		Name = "Xp",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -(vitalsBottom + 39 + 10)),
+		Position = UDim2.new(0.5, 0, 1, -(vitalsBottom + VITALS_HEIGHT + 10)),
 		Size = UDim2.fromOffset(BAR_WIDTH, 16),
 		BackgroundTransparency = 1,
 		GroupTransparency = 1,
@@ -462,10 +548,10 @@ local function buildHud()
 	})
 	levelLabel = Widgets.label(xpRow, "LV 0", 13, Theme.TITLE, Theme.FONT_TITLE)
 	levelLabel.Size = UDim2.fromOffset(56, 16)
-	xpBar = Widgets.bar(xpRow, "Bar", Theme.XP, 8)
+	xpBar = Widgets.gauge(xpRow, "Bar", Theme.XP, 12, { sections = BAR_SECTIONS })
 	xpBar.frame.AnchorPoint = Vector2.new(0, 0.5)
-	xpBar.frame.Position = UDim2.new(0, 60, 0.5, 0)
-	xpBar.frame.Size = UDim2.new(1, -60 - 130, 0, 8)
+	xpBar.frame.Position = UDim2.new(0, 56, 0.5, 0)
+	xpBar.frame.Size = UDim2.new(1, -56 - 124, 0, 12)
 	xpLabel = Widgets.label(xpRow, "", 12, Theme.MUTED, Theme.FONT_BOLD)
 	xpLabel.AnchorPoint = Vector2.new(1, 0)
 	xpLabel.Position = UDim2.fromScale(1, 0)
@@ -490,6 +576,7 @@ local function buildHud()
 	)
 
 	screenGui.Parent = player:WaitForChild("PlayerGui")
+	buildStaminaLine()
 end
 
 -- Refresh --------------------------------------------------------------------
@@ -534,6 +621,7 @@ local function refresh()
 	lastCharLevel = charLevel
 	refreshVitals()
 	screenGui.Enabled = player:GetAttribute("DataLoaded") == true
+	staminaGui.Enabled = screenGui.Enabled and HudEvents.openWindow == nil
 end
 
 local function queueRefresh()
@@ -557,6 +645,10 @@ local function watchCharacter(character: Model)
 		)
 		healthBar.set(1, nil, true)
 		refreshHealth()
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if root and root:IsA("BasePart") then
+		staminaGui.Adornee = root
 	end
 	table.insert(
 		characterConnections,
@@ -783,13 +875,15 @@ function HudController.start()
 
 	HudEvents.notEnough:connect(function(vital)
 		if vital == "Stamina" then
-			staminaBar.flash()
+			showStamina(STAMINA_IDLE_HIDE)
+			staminaGauge.flash()
 		elseif vital == "Mana" then
 			manaBar.flash()
 		end
 	end)
 	HudEvents.windowChanged:connect(function(window)
 		bottom.Visible = window == nil
+		staminaGui.Enabled = screenGui.Enabled and window == nil
 	end)
 
 	ContextActionService:BindAction(

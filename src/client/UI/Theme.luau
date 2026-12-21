@@ -33,11 +33,12 @@ Theme.DIM = Color3.fromHex("#8f8476")
 Theme.GOOD = Color3.fromHex("#4ade80")
 Theme.BAD = Color3.fromHex("#f87171")
 
--- Bars: { top of the fill, bottom of the fill }.
-Theme.HEALTH = { Color3.fromHex("#d24a57"), Color3.fromHex("#8a1c2a") }
-Theme.MANA = { Color3.fromHex("#4f8fe0"), Color3.fromHex("#1f4f94") }
-Theme.STAMINA = { Color3.fromHex("#82ad5a"), Color3.fromHex("#456a2c") }
-Theme.XP = { Color3.fromHex("#e6ded0"), Color3.fromHex("#9e968a") }
+-- Bars: { top of the fill, bottom of the fill } (left and right on the
+-- upright stamina line). Darker since Dec 21 (Joseph's HUD mockup).
+Theme.HEALTH = { Color3.fromHex("#b23f4c"), Color3.fromHex("#5a0f1a") }
+Theme.MANA = { Color3.fromHex("#3b74c0"), Color3.fromHex("#123267") }
+Theme.STAMINA = { Color3.fromHex("#74a24c"), Color3.fromHex("#2d4a1b") }
+Theme.XP = { Color3.fromHex("#c6beb0"), Color3.fromHex("#6b645a") }
 
 Theme.SKILL_COLORS = {
 	Combat = Color3.fromHex("#d9615a"),
