@@ -20,7 +20,7 @@
 -- move and publishes the Stamina attribute). This tells the server when a
 -- sprint starts and stops. Run dry and the sprint ends (a switched-on one
 -- too); it can't start again until stamina is back up to
--- Config.VITALS.SPRINT_RESTART_STAMINA, and trying flashes the stamina bar.
+-- Config.VITALS.SPRINT_RESTART_STAMINA, and trying flashes the stamina line.
 --
 -- Also re-applies MoveSpeed every frame, so the server's own WalkSpeed
 -- writes (stat changes, respawns) can't undo a sprint or a combat lock.
