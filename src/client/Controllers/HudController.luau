@@ -87,7 +87,7 @@ local BAR_SECTIONS = 8
 -- BillboardGui on the HumanoidRootPart, offset in camera space so it is
 -- always on screen-left), sized in pixels at the HUD's design height.
 local STAMINA_SIZE = Vector2.new(12, 104)
-local STAMINA_OFFSET = Vector3.new(-2, 0.3, 0)
+local STAMINA_OFFSET = Vector3.new(-2.4, 0.3, 0) -- studs: X = left of the body, Y = up
 local STAMINA_LINES = 7 -- sections (6 lines)
 local STAMINA_FULL_HOLD = 0.5 -- seconds it stays after filling up
 -- Seconds without a change before it fades anyway. Longer than
