@@ -1,7 +1,7 @@
 --!strict
 -- AudioController: starts SEKAI's sound (Audio/Sfx), the characters'
--- movement sounds (Audio/Footsteps) and the world's background sound
--- (Audio/Ambience), and plays a few small sounds nothing else owns: taking
+-- movement sounds (Audio/Footsteps), the world's background sound
+-- (Audio/Ambience) and the music (Audio/Music), and plays a few small sounds nothing else owns: taking
 -- a tool out or putting it away, and other players drawing and sheathing
 -- their swords (your own are played as you do it, by Combat/SwordSheath).
 
@@ -12,6 +12,7 @@ local WeaponHold = require(ReplicatedStorage.Shared.Items.WeaponHold)
 script.Parent.Parent:WaitForChild("Audio")
 local Ambience = require(script.Parent.Parent.Audio.Ambience)
 local Footsteps = require(script.Parent.Parent.Audio.Footsteps)
+local Music = require(script.Parent.Parent.Audio.Music)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local AudioController = {}
@@ -44,6 +45,7 @@ end
 function AudioController.start()
 	Footsteps.start()
 	Ambience.start()
+	Music.start()
 
 	-- A tool (pickaxe, axe, sickle, rod) taken out or put away.
 	local held = localPlayer:GetAttribute("HeldItem")

@@ -774,18 +774,24 @@ local function showBanner(titleText: string, color: Color3, lines: { string }, h
 	end)
 end
 
+-- A skill level-up pays character XP, so it often levels the character up in
+-- the same moment. The character's banner and sound then wait this long, so
+-- the two sounds play one after the other instead of on top of each other.
+local CHAR_LEVEL_UP_WAIT = 1.1
+local lastSkillLevelUp = -math.huge -- os.clock() of the last one
+
 local function showSkillLevelUp(skill: SkillName, newLevel: number, levelsGained: number)
 	local lines = {}
 	for _, stat: StatName in Config.SKILL_STATS[skill] do
 		local gain = levelsGained * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
 		table.insert(lines, `+{formatStat(gain)}% {Config.STAT_LABELS[stat] or stat}`)
 	end
-	UiSounds.play("LevelUp")
+	lastSkillLevelUp = os.clock()
+	UiSounds.play("SkillLevelUp")
 	showBanner(`{skill:upper()} LEVEL {newLevel}`, Theme.SKILL_COLORS[skill], lines, 0.24)
 end
 
 local function showCharLevelUp(newLevel: number, oldLevel: number)
-	UiSounds.play("LevelUp")
 	local gained = newLevel - oldLevel
 	local rewards = { `+{formatNumber(gained * Config.CHAR_HP_PER_LEVEL)} HP` }
 	local ap = CharLevel.apEarned(newLevel) - CharLevel.apEarned(oldLevel)
@@ -807,7 +813,16 @@ local function showCharLevelUp(newLevel: number, oldLevel: number)
 	if #news > 0 then
 		table.insert(lines, table.concat(news, "  ·  "))
 	end
-	showBanner(`LEVEL {newLevel}`, Theme.TITLE, lines, 0.12)
+	local function show()
+		UiSounds.play("CharLevelUp")
+		showBanner(`LEVEL {newLevel}`, Theme.TITLE, lines, 0.12)
+	end
+	local wait = lastSkillLevelUp + CHAR_LEVEL_UP_WAIT - os.clock()
+	if wait > 0 then
+		task.delay(wait, show)
+	else
+		show()
+	end
 end
 
 local function onXpGained(rawSkill: unknown, rawAmount: unknown, rawTotal: unknown)

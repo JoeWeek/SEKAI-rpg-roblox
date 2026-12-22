@@ -12,9 +12,10 @@
 -- How it's wired: every sound is an AudioPlayer. Flat ones go straight to
 -- their bus; ones in the world go through an AudioEmitter on the part or
 -- point, heard by a listener on the camera for their bus. Each bus (UI,
--- Combat, World, Ambience) is an AudioFader set by its slider in Menu ->
--- Settings, and all four play out of one AudioDeviceOutput. The world
--- buses pass a reverb that CaveController fades in inside the caves.
+-- Combat, World, Ambience, Music) is an AudioFader set by its slider in
+-- Menu -> Settings, and all of them play out of one AudioDeviceOutput. The
+-- world buses pass a reverb that CaveController fades in inside the caves;
+-- UI and Music are flat only and skip it.
 --
 -- Sounds too far from the camera to hear aren't started at all.
 
@@ -43,12 +44,15 @@ export type Loop = {
 	isPlaying: () -> boolean,
 }
 
-local BUSES: { SoundList.Bus } = { "UI", "Combat", "World", "Ambience" }
+local BUSES: { SoundList.Bus } = { "UI", "Combat", "World", "Ambience", "Music" }
+-- Buses with no place in the world: always flat, no cave echo.
+local FLAT: { [SoundList.Bus]: boolean } = { UI = true, Music = true }
 local SETTING: { [SoundList.Bus]: Settings.Key } = {
 	UI = "uiVolume",
 	Combat = "combatVolume",
 	World = "worldVolume",
 	Ambience = "ambienceVolume",
+	Music = "musicVolume",
 }
 -- Each bus's level under its Settings slider: Combat sits a little above
 -- the rest (Joseph, Dec 18: "slightly louder", about +2.3 dB).
@@ -57,6 +61,7 @@ local BUS_LEVEL: { [SoundList.Bus]: number } = {
 	Combat = 1.3,
 	World = 1,
 	Ambience = 1,
+	Music = 1,
 }
 local GROUP = "Sekai" -- AudioInteractionGroup prefix: emitters only reach their own bus
 local MAX_VOLUME = 10 -- AudioPlayer.Volume's limit
@@ -141,13 +146,13 @@ function Sfx.init()
 	local output = Instance.new("AudioDeviceOutput")
 	output.Name = "Output"
 	output.Parent = root
-	for _, bus in BUSES do
+	for _, bus: SoundList.Bus in BUSES do
 		local fader = Instance.new("AudioFader")
 		fader.Name = bus
 		fader.Parent = root
 		wire(fader, output, root)
 		faders[bus] = fader
-		if bus == "UI" then
+		if FLAT[bus] then
 			continue
 		end
 		-- The world's sounds for this bus, heard from the camera...
@@ -209,6 +214,13 @@ function Sfx.init()
 		end
 		holder:Destroy()
 	end)
+end
+
+-- Puts a caller's own AudioPlayer on `bus`, flat, for sounds that need more
+-- than a one-shot or a loop (Music). The caller plays and destroys it.
+function Sfx.connect(player: AudioPlayer, bus: SoundList.Bus)
+	player.Parent = folder
+	wire(player, faders[bus], player)
 end
 
 -- How deep into a cave the camera is (0 outside, 1 inside): fades the echo.
@@ -372,7 +384,7 @@ local function start(
 	local clip = pickClip(name, def)
 	local player = newPlayer(def, clip, options, looped)
 	local parts: { Instance } = { player }
-	if where ~= nil and def.bus ~= "UI" then
+	if where ~= nil and not FLAT[def.bus] then
 		local emitter, point = newEmitter(def, where)
 		if emitter == nil then
 			player:Destroy()
@@ -408,7 +420,7 @@ local function play(name: string, where: Where?, options: Options?)
 	if def == nil or folder == nil then
 		return
 	end
-	if where ~= nil and def.bus ~= "UI" and not inRange(def, where) then
+	if where ~= nil and not FLAT[def.bus] and not inRange(def, where) then
 		return
 	end
 	if not allowed(name, def) then
