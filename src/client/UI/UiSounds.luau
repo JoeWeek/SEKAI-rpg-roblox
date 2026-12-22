@@ -15,7 +15,8 @@
 --   Notice         a message from the game
 --   Confirm        something done (a smelt queued...)
 --   Reward         a quest or reward collected
---   LevelUp        a skill or character level up
+--   SkillLevelUp   a skill level up
+--   CharLevelUp    a character level up
 --
 -- Every button in PlayerGui clicks when pressed; give a button the
 -- attribute SilentClick = true to keep it quiet (one with its own sound).
@@ -39,7 +40,8 @@ export type SoundName =
 	| "Notice"
 	| "Confirm"
 	| "Reward"
-	| "LevelUp"
+	| "SkillLevelUp"
+	| "CharLevelUp"
 
 local SFX: { [SoundName]: string } = {
 	Hover = "UiHover",
@@ -55,7 +57,8 @@ local SFX: { [SoundName]: string } = {
 	Notice = "UiNotify",
 	Confirm = "UiConfirm",
 	Reward = "UiReward",
-	LevelUp = "LevelUp",
+	SkillLevelUp = "SkillLevelUp",
+	CharLevelUp = "CharLevelUp",
 }
 
 local UiSounds = {}
@@ -64,11 +67,6 @@ local started = false
 
 -- Plays a UI sound.
 function UiSounds.play(name: SoundName)
-	if name == "LevelUp" then
-		Sfx.play("LevelUp")
-		Sfx.play("LevelUpChime", { delay = 0.05 })
-		return
-	end
 	Sfx.play(SFX[name])
 end
 

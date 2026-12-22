@@ -1,8 +1,9 @@
 --!strict
 -- The Menu window (Tab): settings and other odds and ends.
 --
---   Settings    UI, combat, world and ambience volumes, XP popups and damage numbers
---               (kept for this session; saving them comes later)
+--   Settings    UI, combat, world, ambience and music volumes, XP popups
+--               and damage numbers (kept for this session; saving them
+--               comes later)
 --   Controls    every key; click one to change it (UI/Keybinds, kept for
 --               this session like the settings)
 --   Characters  switching characters (coming)
@@ -107,7 +108,7 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 		PaddingBottom = UDim.new(0, 20),
 		Parent = content,
 	})
-	local function page(id: string): Frame
+	local function page(id: string, gap: number?): Frame
 		local frame = Widgets.make("Frame", {
 			Name = id,
 			Size = UDim2.fromScale(1, 1),
@@ -115,7 +116,7 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 			Visible = false,
 			Parent = content,
 		})
-		Widgets.list(frame, Enum.FillDirection.Vertical, 14)
+		Widgets.list(frame, Enum.FillDirection.Vertical, gap or 14)
 		pages[id] = frame
 		return frame
 	end
@@ -154,7 +155,7 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	end
 
 	-------------------------------------------------------------- Settings
-	local settingsPage = page("Settings")
+	local settingsPage = page("Settings", 10)
 	local values = Settings.get()
 	local order = 0
 	local function nextOrder(): number
@@ -195,7 +196,7 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	local function toggleRow(label: string, key: Settings.Key, on: boolean)
 		local row = Widgets.make("Frame", {
 			Name = label,
-			Size = UDim2.new(1, 0, 0, 40),
+			Size = UDim2.new(1, 0, 0, 34),
 			BackgroundTransparency = 1,
 			LayoutOrder = nextOrder(),
 			Parent = settingsPage,
@@ -216,6 +217,7 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	sliderRow("Combat sounds", "combatVolume", values.combatVolume)
 	sliderRow("World sounds", "worldVolume", values.worldVolume)
 	sliderRow("Ambience", "ambienceVolume", values.ambienceVolume)
+	sliderRow("Music", "musicVolume", values.musicVolume)
 	Widgets.titleRule(settingsPage, "Display", nextOrder())
 	toggleRow("Show XP popups", "showXpPopups", values.showXpPopups)
 	toggleRow("Show damage numbers", "showDamageNumbers", values.showDamageNumbers)

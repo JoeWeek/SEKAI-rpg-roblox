@@ -52,7 +52,7 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `SmeltingService` | Once the Smith has taught you smelting, using the furnace by the mine opens the Furnace window: pick a bar and how many, and it smelts them one by one while you stay close (a copper bar takes 2 copper ore and 1 coal, an iron bar 2 iron ore and 1 coal; recipes in `Config.SMELTING`). The copper tools are made there too for now: Copper Pickaxe and Copper Axe from 3 copper bars and 1 coal, Copper Sickle from 2 bars and 1 coal. |
 | `DevCommands` | Chat commands for testing, Studio only. |
 
-On the client, `TreeController` draws the trees' growth stages and the falling tree, and `WindController` sways every leaf tagged `WindShake` near the camera. `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`).
+On the client, `TreeController` draws the trees' growth stages and the falling tree, and `WindController` sways every leaf tagged `WindShake` near the camera. `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`). `Audio/Music` plays the background songs: one from the pool, then 5 minutes without music once it has finished, then the next (add songs to `SONGS` there).
 
 Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level, unlocks, saving), `src/shared/Progression/Activities.luau` (character XP rewards) and `src/shared/Combat/WarriorKit.luau` (moves).
 

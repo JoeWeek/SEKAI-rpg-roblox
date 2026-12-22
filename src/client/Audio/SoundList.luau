@@ -6,7 +6,8 @@
 -- Each sound:
 --   bus     which volume slider in Menu -> Settings it follows:
 --           "UI", "Combat", "World" (footsteps, gathering, fishing, the
---           forge) or "Ambience" (birds, wind, the crowd, water, the cave)
+--           forge), "Ambience" (birds, wind, the crowd, water, the cave)
+--           or "Music" (the songs, which are listed in Music instead)
 --   clips   one or more takes; each play picks one at random (never the
 --           same take twice in a row). A take is an audio asset id, and
 --           optionally `from`/`to` (seconds: play only that part of the
@@ -19,8 +20,9 @@
 --   gap     seconds that must pass before it plays again (default 0)
 --
 -- The ids are Roblox's licensed Pro Sound Effects library (free to use in
--- any experience), Roblox's own UI sounds, and AmbientSorcery's matched
--- footstep and UI set from the Creator Store. `gain` comes from measuring
+-- any experience), Roblox's own UI sounds, AmbientSorcery's matched
+-- footstep and UI set from the Creator Store, and Joseph's own recordings
+-- (the level-ups, the Ground Slam landing). `gain` comes from measuring
 -- each file's loudness (AudioPlayer:GetWaveformAsync), so every take lands
 -- near the same level before `volume` is applied: changing `volume` is all
 -- it takes to make a sound louder or quieter.
@@ -29,7 +31,7 @@
 -- sound > Copy Asset ID, and replace the id (set its gain to 1, then tune
 -- `volume` by ear).
 
-export type Bus = "UI" | "Combat" | "World" | "Ambience"
+export type Bus = "UI" | "Combat" | "World" | "Ambience" | "Music"
 
 export type Clip = {
 	id: number,
@@ -176,20 +178,24 @@ local SOUNDS: { [string]: Def } = {
 		pitch = UI_PITCH,
 		gap = 0.1,
 	},
-	-- Level ups: Roblox's tonal stinger with a soft chime shimmer on top.
-	LevelUp = {
+	-- Level ups: Joseph's own two pieces. `from`/`to` cut the silence off
+	-- their ends (LevelUpOfFifths starts 0.74 s into its file). No pitch
+	-- range: they're music. HudController plays them with their banners.
+	-- A skill levelled up: his "LevelUpOfFifths".
+	SkillLevelUp = {
 		bus = "UI",
-		clips = { c(15675043410, nil, nil, 0.67) },
+		clips = { c(95386351313861, 0.735, 3.3, 0.6) },
 		volume = 0.7,
 		gap = 0.3,
-		limit = 1,
+		limit = 2,
 	},
-	LevelUpChime = {
+	-- The character levelled up: his "LevelUp0".
+	CharLevelUp = {
 		bus = "UI",
-		clips = { c(9116394876, nil, nil, 6) },
-		volume = 0.45,
+		clips = { c(97604261825531, nil, 4.2, 0.7) },
+		volume = 0.7,
 		gap = 0.3,
-		limit = 1,
+		limit = 2,
 	},
 	-- Paper: the quest board and its notes.
 	PaperUnroll = {

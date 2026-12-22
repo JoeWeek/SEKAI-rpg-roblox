@@ -15,6 +15,7 @@ export type Values = {
 	combatVolume: number, -- 0..1, swings, hits and other combat sounds
 	worldVolume: number, -- 0..1, footsteps, gathering, fishing and the forge
 	ambienceVolume: number, -- 0..1, birds, wind, the market crowd, water and the caves
+	musicVolume: number, -- 0..1, the background songs
 	showXpPopups: boolean,
 	showDamageNumbers: boolean,
 }
@@ -24,6 +25,7 @@ export type Key =
 	| "combatVolume"
 	| "worldVolume"
 	| "ambienceVolume"
+	| "musicVolume"
 	| "showXpPopups"
 	| "showDamageNumbers"
 
@@ -32,6 +34,7 @@ local values: Values = {
 	combatVolume = 1,
 	worldVolume = 1,
 	ambienceVolume = 0.8,
+	musicVolume = 0.8,
 	showXpPopups = true,
 	showDamageNumbers = true,
 }
