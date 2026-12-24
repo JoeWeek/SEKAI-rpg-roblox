@@ -836,7 +836,7 @@ local function hangers(parent: Instance, from: CFrame, width: number, kind: stri
 				0.5,
 				0.45,
 				hang * CFrame.new(0, -0.25, 0),
-				rgb(196, 140, 74),
+				rgb(205, 112, 44),
 				Enum.Material.Neon
 			)
 		end
@@ -1305,7 +1305,7 @@ local function stall(parent: Instance, spec: StallSpec)
 			0.7,
 			0.5,
 			origin * CFrame.new(w / 2 - 1, front - 0.9, d / 2 - 0.3),
-			rgb(196, 140, 74),
+			rgb(205, 112, 44),
 			Enum.Material.Neon
 		)
 		cylinder(
@@ -1437,7 +1437,7 @@ local function tent(
 		0.6,
 		0.45,
 		origin * CFrame.new(0, height * 0.5, 0.6),
-		rgb(196, 140, 74),
+		rgb(205, 112, 44),
 		Enum.Material.Neon
 	)
 	local light = Instance.new("PointLight")
@@ -1613,7 +1613,7 @@ local function pole(parent: Instance, x: number, z: number, height: number): Vec
 		0.75,
 		0.5,
 		base * CFrame.new(1.1, height - 1.5, 0),
-		rgb(196, 140, 74),
+		rgb(205, 112, 44),
 		Enum.Material.Neon
 	)
 	cylinder(model, 0.15, 0.65, base * CFrame.new(1.1, height - 1.05, 0), IRON, Enum.Material.Metal)

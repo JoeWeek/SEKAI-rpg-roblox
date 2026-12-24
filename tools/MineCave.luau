@@ -2201,13 +2201,13 @@ local function lightShaft(parent: Instance, centre: Vector3)
 	spot.Face = Enum.NormalId.Bottom
 	spot.Angle = 38
 	spot.Range = 60
-	spot.Brightness = 2.5
+	spot.Brightness = 7
 	spot.Color = SHAFT_LIGHT
 	spot.Shadows = true
 	spot.Parent = source
 	local glow = Instance.new("PointLight")
-	glow.Range = 16
-	glow.Brightness = 1.2
+	glow.Range = 26
+	glow.Brightness = 2.4
 	glow.Color = SHAFT_LIGHT
 	glow.Shadows = false
 	glow.Parent = source
@@ -2969,8 +2969,8 @@ function C.build()
 			})
 			local light = Instance.new("PointLight")
 			light.Range = 50
-			light.Brightness = 0.28
-			light.Color = rgb(255, 214, 172)
+			light.Brightness = 0.16
+			light.Color = rgb(170, 188, 216)
 			light.Shadows = false
 			light.Parent = fill
 		end
