@@ -410,7 +410,7 @@ end
 function B:hangLantern(top, drop, o)
 	o = o or {}
 	local y = top.Y - drop
-	local glow = self:box(Vector3.new(0.72, 1.05, 0.72), CFrame.new(top.X, y - 0.78, top.Z), C(226, 156, 92), M.Neon, true)
+	local glow = self:box(Vector3.new(0.72, 1.05, 0.72), CFrame.new(top.X, y - 0.78, top.Z), C(205, 112, 44), M.Neon, true)
 	for _, p in ipairs({
 		self:box(Vector3.new(0.12, drop, 0.12), CFrame.new(top - Vector3.new(0, drop / 2, 0)), P.iron, M.Metal, true),
 		self:box(Vector3.new(1.0, 0.25, 1.0), CFrame.new(top.X, y - 0.12, top.Z), P.iron, M.Metal, true),
