@@ -10,6 +10,9 @@
 --     dungeon's own place, and when they come back from it or follow a
 --     friend's party here from another server.
 --
+-- The dungeon's own place never shows the menu. A playtest there without a
+-- character gets one made up for it.
+--
 -- Playing a character makes it the active one (PlayerDataService) and gives
 -- the player a body (SpawnService). "Main menu" in the Menu window does the
 -- opposite, and saves. It isn't possible inside the dungeon.
@@ -239,7 +242,7 @@ function handlers.Leave(player)
 	if not PlayerDataService.isLoaded(player) then
 		return
 	end
-	if DungeonService.isBusy(player) then
+	if Places.isDungeon() or DungeonService.isBusy(player) then
 		refuse(player, "Leave the dungeon first.")
 		return
 	end
@@ -288,6 +291,21 @@ local function resumes(player: Player, profile: Types.AccountProfile): string?
 	return if traveled or skips or Places.isDungeon() then character.id else nil
 end
 
+-- In the dungeon's own place without a character to carry on as. Nobody gets
+-- there through the gate like that: it's a playtest, or someone who joined
+-- the place by itself (DungeonService sends those to the world).
+local function withoutCharacter(player: Player)
+	if RunService:IsStudio() then
+		local made =
+			PlayerDataService.createCharacter(player, Config.CLASSES[1], player.DisplayName)
+		if made then
+			CharacterSelectService.play(player, made.id)
+		end
+	elseif game.PrivateServerId ~= "" then
+		player:Kick("Pick a character in SEKAI first.")
+	end
+end
+
 local function onAccount(player: Player, profile: Types.AccountProfile)
 	checkNames(player, profile)
 	if player.Parent ~= Players then
@@ -296,6 +314,8 @@ local function onAccount(player: Player, profile: Types.AccountProfile)
 	local id = resumes(player, profile)
 	if id then
 		CharacterSelectService.play(player, id)
+	elseif Places.isDungeon() then
+		withoutCharacter(player)
 	else
 		showMenu(player)
 	end

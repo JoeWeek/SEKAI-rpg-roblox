@@ -4,11 +4,15 @@
 --   Settings    sound volumes, XP popups and damage numbers
 --   Graphics    presets, shadows, effects, brightness... (GraphicsPage)
 --   Controls    every key; click one to change it (ControlsPage)
---   Main menu   leaves the world, to switch characters (MainMenuController)
+--   Main menu   leaves the world, to switch characters (MainMenuController);
+--               not in the dungeon's own place
 --
 -- Everything on the first three is saved with the account
 -- (SettingsController).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local HudEvents = require(script.Parent.Parent.HudEvents)
 local Widgets = require(script.Parent.Parent.Widgets)
 local ControlsPage = require(script.Parent.ControlsPage)
@@ -112,7 +116,11 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 		end
 		nav.select(id)
 	end
-	nav = WindowParts.tabs(root, SECTIONS, show, true)
+	local sections = table.clone(SECTIONS)
+	if Places.isDungeon() then
+		table.remove(sections) -- no main menu there
+	end
+	nav = WindowParts.tabs(root, sections, show, true)
 	nav.frame.Position = UDim2.fromOffset(0, bodyTop)
 	nav.frame.Size = UDim2.fromOffset(NAV_WIDTH, bodyHeight)
 
