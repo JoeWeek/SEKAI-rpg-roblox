@@ -144,15 +144,14 @@ local function onPlayerAdded(player: Player)
 	end)
 end
 
--- Sets how much mana the player can hold. What a bigger bar adds comes
--- filled.
+-- Sets how much mana the player can hold. What a bigger bar adds starts
+-- empty, or taking a ring off and on would be free mana.
 function VitalsService.setMaxMana(player: Player, amount: number)
 	local most = math.max(1, math.floor(amount + 0.5))
-	local before = maxOf(player, "Mana")
 	player:SetAttribute("MaxMana", most)
 	local state = states[player]
 	if state then
-		state.mana = math.clamp(state.mana + math.max(0, most - before), 0, most)
+		state.mana = math.min(state.mana, most)
 		publish(player, state, "Mana")
 	end
 end
