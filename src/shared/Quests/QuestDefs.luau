@@ -312,7 +312,7 @@ local LIST: { Quest } = {
 				take = true,
 			},
 		},
-		coins = 70,
+		coins = 120,
 	},
 	{
 		id = "WhatTheWoodsGive",
