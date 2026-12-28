@@ -33,9 +33,11 @@ local Settings = require(script.Parent.Parent.UI.Settings)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
 
--- How far small details show, in studs from the camera.
+-- How far the smallest details show, in studs from the camera.
 local DETAIL_RANGE: { [string]: number } = { Low = 110, Medium = 220, High = math.huge }
--- A detail is thin enough to miss: nothing longer than this, in studs.
+-- Up to how long a part is one of those, in studs. Longer ones, up to the
+-- second number, show twice as far; anything longer always shows.
+local SMALL_SIZE = 2.5
 local DETAIL_SIZE = 7
 -- Details are shown and hidden by the square of ground they stand on.
 local CELL = 40
@@ -62,6 +64,7 @@ local GATHER_TAG = "GatherNode"
 
 type Cell = {
 	middle: Vector3,
+	reach: number, -- x DETAIL_RANGE
 	parts: { [BasePart]: boolean },
 	count: number,
 	hidden: boolean,
@@ -77,12 +80,20 @@ local cellOf: { [BasePart]: Cell } = {}
 
 -- Details ---------------------------------------------------------------------
 
+local function longest(part: BasePart): number
+	local size = part.Size
+	return math.max(size.X, size.Y, size.Z)
+end
+
 local function isDetail(part: BasePart): boolean
 	if part.CanCollide or not part.Anchored or part.Transparency >= 1 then
 		return false
 	end
-	local size = part.Size
-	if math.max(size.X, size.Y, size.Z) > DETAIL_SIZE then
+	if longest(part) > DETAIL_SIZE then
+		return false
+	end
+	-- Lit windows and lamps are what a far village is made of.
+	if part.Material == Enum.Material.Neon or part.Material == Enum.Material.Glass then
 		return false
 	end
 	-- A picture or a sign would stay behind without its part.
@@ -118,11 +129,14 @@ local function addDetail(part: BasePart)
 		return
 	end
 	local at = part.Position
-	local key = Vector3.new(math.floor(at.X / CELL), 0, math.floor(at.Z / CELL))
+	local reach = if longest(part) > SMALL_SIZE then 2 else 1
+	-- Small and longer parts of a square are kept apart (the key's Y).
+	local key = Vector3.new(math.floor(at.X / CELL), reach, math.floor(at.Z / CELL))
 	local cell = cells[key]
 	if cell == nil then
 		cell = {
 			middle = Vector3.new((key.X + 0.5) * CELL, 0, (key.Z + 0.5) * CELL),
+			reach = reach,
 			parts = {},
 			count = 0,
 			hidden = false,
@@ -155,7 +169,7 @@ local function stepDetails()
 	if camera == nil then
 		return
 	end
-	local reach = range()
+	local base = range()
 	local from = camera.CFrame.Position * Vector3.new(1, 0, 1)
 	local budget = PARTS_PER_STEP
 	for key, cell in cells do
@@ -163,6 +177,7 @@ local function stepDetails()
 			cells[key] = nil
 			continue
 		end
+		local reach = base * cell.reach
 		local limit = if cell.hidden then reach - HYSTERESIS else reach
 		local hidden = (cell.middle - from).Magnitude > limit
 		if hidden ~= cell.hidden then
