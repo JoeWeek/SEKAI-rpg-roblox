@@ -32,6 +32,7 @@ Theme.MUTED = Color3.fromHex("#b8ad9c")
 Theme.DIM = Color3.fromHex("#8f8476")
 Theme.GOOD = Color3.fromHex("#4ade80")
 Theme.BAD = Color3.fromHex("#f87171")
+Theme.GHOSTLY = Color3.fromHex("#8ff0de") -- Ectoplasm's light, when it goes into gear
 
 -- Bars: { top of the fill, bottom of the fill } (left and right on the
 -- upright stamina line). Darker since Dec 21 (Joseph's HUD mockup).

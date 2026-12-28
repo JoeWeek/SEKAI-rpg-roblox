@@ -740,7 +740,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 				run = function()
 					popup.open(def.id, plus, worn)
 				end,
-				blocked = if plus >= Enhance.MAX then `At +{Enhance.MAX}` else nil,
+				blocked = if plus >= Enhance.MAX then "Max level" else nil,
 			})
 		end
 		if spot.kind == "hotbar" then

@@ -63,9 +63,17 @@ local SWAY_TIME = 6
 local PIP = 14
 local PIP_GAP = 13
 local PIP_ROW = 46 -- as tall as the Enhance button beside it
-local SPARKS = 14
+local AMBIENT = Color3.fromRGB(170, 160, 150)
+local LIGHT = Color3.fromRGB(255, 244, 228)
+-- A new level: the item's flash, and the rings and sparks round it.
+local FLASH = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local BURST = TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local SPARKS = 24
 -- Seconds to wait for the server's answer before the button works again.
 local ANSWER_WAIT = 3
+-- Seconds after a new level before the button takes another press, so a
+-- double click buys one level, not two.
+local NEXT_WAIT = 0.35
 
 local player = Players.LocalPlayer
 local make = Widgets.make
@@ -112,6 +120,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 	local shown: Shown? = nil
 	local waiting = 0 -- goes up with every press and every answer
 	local isWaiting = false
+	local readyAt = 0 -- os.clock() when the button takes presses again
 	local refresh: () -> ()
 
 	-- Middle: the item ---------------------------------------------------------
@@ -151,8 +160,8 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(170, 160, 150),
-		LightColor = Color3.fromRGB(255, 244, 228),
+		Ambient = AMBIENT,
+		LightColor = LIGHT,
 		LightDirection = Vector3.new(-1, -1, -1),
 		ZIndex = 2,
 		Parent = stage,
@@ -252,7 +261,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 	local button, setButton = ItemPanes.action(detail, "Enhance", function()
 		local current = shown
 		local cost = if current then Enhance.cost(current.def, current.plus) else nil
-		if current == nil or cost == nil or isWaiting then
+		if current == nil or cost == nil or isWaiting or os.clock() < readyAt then
 			return
 		end
 		if coins() < cost.coins or Items.count(cost.item) < cost.count then
@@ -398,52 +407,82 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		setButton(ready and not isWaiting, "Enhance")
 	end
 
-	-- The new level: the item flashes, its ring bursts outwards and sparks fly.
-	local function celebrate(color: Color3, level: number)
+	-- The new level: Ectoplasm's light flashes through the item, two rings
+	-- burst outwards and sparks fly.
+	local function celebrate(level: number)
 		UiSounds.play(if level >= Enhance.MAX then "Reward" else "Confirm")
 		Widgets.pop(picture)
 		local pip = pips[level]
 		if pip then
 			Widgets.pop(pip.frame)
 		end
-		glow.BackgroundTransparency = 0.3
-		TweenService:Create(
-			glow,
-			TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ BackgroundTransparency = GLOW_CLEAR }
-		):Play()
+		picture.Ambient = Color3.new(1, 1, 1)
+		picture.LightColor = Theme.GHOSTLY
+		TweenService:Create(picture, FLASH, { Ambient = AMBIENT, LightColor = LIGHT }):Play()
+		local rest = glow.BackgroundColor3
+		local flash = make("Frame", {
+			Name = "Flash",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Theme.GHOSTLY,
+			BackgroundTransparency = 0.35,
+			Parent = glow,
+		})
+		Widgets.corner(flash, GLOW / 2)
+		TweenService:Create(flash, FLASH, { BackgroundTransparency = 1, BackgroundColor3 = rest })
+			:Play()
 
-		local info = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 		local burst = make("Frame", {
 			Name = "Burst",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = glow.Position,
-			Size = UDim2.fromOffset(GLOW * 0.7, GLOW * 0.7),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			ZIndex = 3,
 			Parent = stage,
 		})
-		local round = Widgets.corner(burst, 0)
-		round.CornerRadius = UDim.new(0.5, 0)
-		local line = Widgets.stroke(burst, color, 5, 0)
-		TweenService:Create(burst, info, { Size = UDim2.fromOffset(GLOW * 1.4, GLOW * 1.4) }):Play()
-		TweenService:Create(line, info, { Transparency = 1, Thickness = 1 }):Play()
+		for index = 1, 2 do
+			local wave = make("Frame", {
+				Name = "Wave",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(GLOW * 0.6, GLOW * 0.6),
+				BackgroundTransparency = 1,
+				Parent = burst,
+			})
+			local round = Widgets.corner(wave, 0)
+			round.CornerRadius = UDim.new(0.5, 0)
+			local line = Widgets.stroke(wave, Theme.GHOSTLY, if index == 1 then 6 else 2, 0)
+			local info = TweenInfo.new(
+				BURST.Time,
+				BURST.EasingStyle,
+				BURST.EasingDirection,
+				0,
+				false,
+				(index - 1) * 0.08
+			)
+			local size = GLOW * (1.15 + index * 0.15)
+			TweenService:Create(wave, info, { Size = UDim2.fromOffset(size, size) }):Play()
+			TweenService:Create(line, info, { Transparency = 1, Thickness = 1 }):Play()
+		end
 		for index = 1, SPARKS do
-			local angle = (index + math.random() * 0.6) / SPARKS * 2 * math.pi
+			local angle = (index + math.random() * 0.8) / SPARKS * 2 * math.pi
 			local out = Vector2.new(math.cos(angle), math.sin(angle))
-			local far = 170 + math.random() * 70
-			local spark = Widgets.diamond(burst, 5 + math.random() * 6, color)
+			local near = GLOW * 0.2
+			local far = GLOW * (0.45 + math.random() * 0.3)
+			local color = if index % 3 == 0 then Theme.TITLE else Theme.GHOSTLY
+			local spark = Widgets.diamond(burst, 4 + math.random() * 8, color)
 			spark.AnchorPoint = Vector2.new(0.5, 0.5)
-			spark.Position = UDim2.new(0.5, out.X * 70, 0.5, out.Y * 70)
-			spark.ZIndex = 3
-			TweenService:Create(spark, info, {
+			spark.Position = UDim2.new(0.5, out.X * near, 0.5, out.Y * near)
+			TweenService:Create(spark, BURST, {
 				Position = UDim2.new(0.5, out.X * far, 0.5, out.Y * far),
+				Size = UDim2.fromOffset(2, 2),
 				BackgroundTransparency = 1,
 				Rotation = 225,
 			}):Play()
 		end
-		task.delay(info.Time, function()
+		task.delay(BURST.Time + 0.1, function()
 			burst:Destroy()
+			flash:Destroy()
 		end)
 	end
 
@@ -524,7 +563,8 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		local current = shown
 		if current and current.def.id == id and plus == current.plus + 1 then
 			current.plus = plus
-			celebrate(Theme.RARITY_COLORS[current.def.rarity] or Theme.TEXT, plus)
+			readyAt = os.clock() + NEXT_WAIT
+			celebrate(plus)
 		end
 	end)
 	Items.changed:connect(function()
