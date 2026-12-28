@@ -14,6 +14,7 @@ local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local Widgets = require(script.Parent.Parent.UI.Widgets)
 local Fx = require(script.Parent.Fx)
 local Moving = require(script.Parent.Moving)
 local SlamFx = require(script.Parent.SlamFx)
@@ -39,7 +40,7 @@ local ITEM_HEIGHT = 6.2 -- over the floor
 local ITEM_GAP = 4.6
 local COINS_HEIGHT = 10.4
 local COINS_MOST = 24
-local COIN_WORTH = 18 -- coins each one stands for
+local COIN_WORTH = 400 -- coins each one stands for
 local GRAVITY = -70
 
 export type Loot = { coins: number, items: { { id: string, n: number } } }
@@ -505,7 +506,7 @@ local function burstCoins(chest: Chest, coins: number, began: number, flyAt: num
 	-- How many, over everything else that comes out.
 	task.delay(LATCH_TIME + 0.35, function()
 		local spot = holderAt(chest.all.home * CFrame.new(0, COINS_HEIGHT, 0), flyAt + 1)
-		nameTag(spot, `{coins} coins`, GOLD, 0, flyAt - LATCH_TIME)
+		nameTag(spot, `{Widgets.commas(coins)} coins`, GOLD, 0, flyAt - LATCH_TIME)
 	end)
 end
 

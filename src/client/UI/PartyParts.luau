@@ -114,16 +114,4 @@ function PartyParts.levelOf(userId: number): number?
 	return if typeof(level) == "number" then level else nil
 end
 
--- 15274 -> "15,274"
-function PartyParts.commas(value: number): string
-	local text = tostring(math.floor(value + 0.5))
-	while true do
-		local longer, changed = text:gsub("^(%-?%d+)(%d%d%d)", "%1,%2")
-		text = longer
-		if changed == 0 then
-			return text
-		end
-	end
-end
-
 return PartyParts
