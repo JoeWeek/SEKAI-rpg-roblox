@@ -43,12 +43,15 @@ local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Theme", "Widgets", "HudEvents", "Hotbar", "Settings", "UiSounds", "ItemIcon" } do
+for _, name in
+	{ "Theme", "Widgets", "HudEvents", "Hotbar", "Keybinds", "Settings", "UiSounds", "ItemIcon" }
+do
 	uiFolder:WaitForChild(name)
 end
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local ItemIcon = require(script.Parent.Parent.UI.ItemIcon)
+local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local UiSounds = require(script.Parent.Parent.UI.UiSounds)
@@ -342,7 +345,8 @@ local function buildSlot(index: number, item: HotbarItem): SlotView
 		fallback.Visible = def == nil or not ItemIcon.item(viewport, def)
 	end
 
-	local key = Widgets.label(button, Hotbar.KEY_LABELS[index], 12, Theme.MUTED, Theme.FONT_BOLD)
+	local key = Widgets.label(button, "", 12, Theme.MUTED, Theme.FONT_BOLD)
+	Keybinds.label(key, Hotbar.ACTIONS[index])
 	key.Position = UDim2.fromOffset(5, 2)
 	key.Size = UDim2.fromOffset(16, 14)
 	key.ZIndex = 4
@@ -430,7 +434,7 @@ local function onHotbarKey(_: string, state: Enum.UserInputState, input: InputOb
 	if state ~= Enum.UserInputState.Begin then
 		return Enum.ContextActionResult.Pass
 	end
-	local index = table.find(Hotbar.KEY_CODES, input.KeyCode)
+	local index = Hotbar.slotFor(input)
 	if index == nil or slotItems[index] == nil or HudEvents.openWindow ~= nil then
 		return Enum.ContextActionResult.Pass
 	end
@@ -439,7 +443,17 @@ local function onHotbarKey(_: string, state: Enum.UserInputState, input: InputOb
 		Widgets.pop(view.button)
 	end
 	HudEvents.hotbarUsed:fire(index)
-	return Enum.ContextActionResult.Sink
+	return Keybinds.sink(input)
+end
+
+local function bindHotbarKeys()
+	ContextActionService:UnbindAction("SekaiHotbar")
+	ContextActionService:BindAction(
+		"SekaiHotbar",
+		onHotbarKey,
+		false,
+		table.unpack(Hotbar.inputs())
+	)
 end
 
 -- Building -------------------------------------------------------------------
@@ -900,12 +914,8 @@ function HudController.start()
 		staminaGui.Enabled = screenGui.Enabled and window == nil
 	end)
 
-	ContextActionService:BindAction(
-		"SekaiHotbar",
-		onHotbarKey,
-		false,
-		table.unpack(Hotbar.KEY_CODES)
-	)
+	bindHotbarKeys()
+	Keybinds.changed:connect(bindHotbarKeys)
 	Hotbar.changed:connect(queueHotbar)
 
 	Remotes.get("XpGained").OnClientEvent:Connect(onXpGained)

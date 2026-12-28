@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Ghosts = require(ReplicatedStorage.Shared.Combat.Ghosts)
+local EffectLevel = require(script.Parent.EffectLevel)
 local Fx = require(script.Parent.Fx)
 local GhostPoses = require(script.Parent.GhostPoses)
 local SlamFx = require(script.Parent.SlamFx)
@@ -584,7 +585,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 		end
 		for own in emitters do
 			if own.Name == "RuneSparks" then
-				own:Emit(10)
+				own:Emit(EffectLevel.count(10))
 			end
 		end
 
@@ -642,13 +643,13 @@ function GhostFx.new(model: Model, typeName: string): Show
 		local mist = haze(spot, 0.8 * scale)
 		mist.Speed = NumberRange.new(4, 9)
 		mist.Lifetime = NumberRange.new(0.35, 0.7)
-		mist:Emit(mistCount)
+		mist:Emit(EffectLevel.count(mistCount))
 		local flecks = motes(spot, scale)
 		flecks.SpreadAngle = Vector2.new(180, 180)
 		flecks.Speed = NumberRange.new(8, 16)
 		flecks.Drag = 4
 		flecks.Lifetime = NumberRange.new(0.3, 0.7)
-		flecks:Emit(sparkCount)
+		flecks:Emit(EffectLevel.count(sparkCount))
 	end
 
 	local function makeWisp(from: Vector3, life: number): Part
@@ -716,7 +717,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 			local glint = motes(soul, scale)
 			glint.SpreadAngle = Vector2.new(180, 180)
 			glint.Speed = NumberRange.new(5, 11)
-			glint:Emit(14)
+			glint:Emit(EffectLevel.count(14))
 		end)
 	end
 
@@ -741,7 +742,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 			local tongues = flames(low, 2.6 * scale)
 			tongues.Speed = NumberRange.new(5, 11)
 			tongues.SpreadAngle = Vector2.new(24, 24)
-			tongues:Emit(if elite then 12 else 8)
+			tongues:Emit(EffectLevel.count(if elite then 12 else 8))
 			-- The whirl lets go: rings opening out as they climb.
 			for _, ring in swirls(low, scale, NumberRange.new(7 * scale, 12 * scale)) do
 				ring.Size = seq({ { 0, 1.8 * scale }, { 1, 7.5 * scale, 1 } })

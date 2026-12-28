@@ -158,14 +158,13 @@ function InviteCard.new(level: () -> number, answer: (from: number, yes: boolean
 			ACTION,
 			function(_, state, input: InputObject)
 				if state == Enum.UserInputState.Begin then
-					say(input.KeyCode == Keybinds.get("AcceptInvite"))
+					say(Keybinds.matches("AcceptInvite", input))
 				end
-				return Enum.ContextActionResult.Sink
+				return Keybinds.sink(input)
 			end,
 			false,
 			Enum.ContextActionPriority.High.Value + 2,
-			Keybinds.get("AcceptInvite"),
-			Keybinds.get("DeclineInvite")
+			table.unpack(Keybinds.inputs("AcceptInvite", "DeclineInvite"))
 		)
 	end
 	Keybinds.changed:connect(bind)

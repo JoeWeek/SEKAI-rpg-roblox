@@ -24,6 +24,8 @@
 --   DungeonEvent   server -> clients (kind, ...)     the gate, trips, the fire, chests; see DungeonService
 --   PartyRequest   client -> server  (kind, ...)     dungeon parties; see DungeonService/Party
 --   PartyEvent     server -> owner   (kind, ...)     your party, the gate's window, invitations
+--   SettingsRequest client -> server (kind, ...)     load or save your settings; see SettingsService
+--   SettingsEvent  server -> owner   (saved)         your saved settings and keys
 --   MenuRequest    client -> server  (kind, ...)     the main menu; see CharacterSelectService
 --   MenuEvent      server -> owner   (kind, ...)     your characters, what was refused
 
@@ -52,6 +54,8 @@ export type RemoteName =
 	| "DungeonEvent"
 	| "PartyRequest"
 	| "PartyEvent"
+	| "SettingsRequest"
+	| "SettingsEvent"
 	| "MenuRequest"
 	| "MenuEvent"
 

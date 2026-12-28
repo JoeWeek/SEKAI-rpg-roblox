@@ -147,9 +147,9 @@ function Popup.new(name: string, size: Vector2, title: string): Popup
 				end,
 				false,
 				Enum.ContextActionPriority.High.Value + 1,
-				Keybinds.get("Interact"),
 				Enum.KeyCode.Backspace,
-				Enum.KeyCode.ButtonB
+				Enum.KeyCode.ButtonB,
+				table.unpack(Keybinds.inputs("Interact"))
 			)
 		end
 		if watch == nil then

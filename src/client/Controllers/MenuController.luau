@@ -2,7 +2,7 @@
 -- MenuController: the menu buttons in the bottom left and the windows they
 -- open.
 --
---   Tab  Menu       settings and controls (GameMenu)
+--   Tab  Menu       settings, graphics and controls (GameMenu)
 --   I    Inventory  equipment, stats, items and the hotbar (Inventory)
 --   C    Profile    character level, skill levels and stats (Profile)
 --   K    Skills     your class's moves (Skills)
@@ -21,6 +21,10 @@
 --
 -- Windows are built the first time they open, and scale down to fit small
 -- screens. Sounds come from UI/UiSounds (OpenInventory, OpenMenu, Close).
+--
+--   MenuController.openSettings("Graphics")   the Menu on that page, from
+--       another screen (the main menu). It needs no character, and closing
+--       it goes back to that screen.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Lighting = game:GetService("Lighting")
@@ -34,7 +38,18 @@ for _, name in { "Theme", "Widgets", "HudEvents", "UiSounds", "Windows", "Keybin
 	uiFolder:WaitForChild(name)
 end
 local windowsFolder = uiFolder:WaitForChild("Windows")
-for _, name in { "WindowParts", "Inventory", "Profile", "Skills", "GameMenu" } do
+for _, name in
+	{
+		"WindowParts",
+		"SettingRows",
+		"GraphicsPage",
+		"ControlsPage",
+		"Inventory",
+		"Profile",
+		"Skills",
+		"GameMenu",
+	}
+do
 	windowsFolder:WaitForChild(name)
 end
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
@@ -64,9 +79,6 @@ type Window = {
 
 -- The window ids, which are also their Keybinds actions.
 local KEY_ACTIONS: { WindowName | "Map" } = { "Inventory", "Profile", "Skills", "Menu", "Map" }
-
--- Key -> window, from the player's Keybinds (see bindKeys).
-local keys: { [Enum.KeyCode]: WindowName | "Map" } = {}
 
 -- The bottom-left buttons, left to right.
 local BUTTONS: { { id: WindowName | "Map", label: string } } = {
@@ -109,6 +121,9 @@ local toastToken = 0
 
 local windows: { [WindowName]: Window } = {}
 local current: WindowName? = nil
+local showMenuPage: ((page: string) -> ())? = nil -- set once the Menu is built
+-- The screen that opened the settings (openSettings), to go back to.
+local returnTo: string? = nil
 local refreshQueued = false
 local fadeTweens: { Tween } = {}
 
@@ -277,7 +292,9 @@ local function getWindow(name: WindowName): Window
 	elseif name == "Skills" then
 		view = Skills.build(windowsGui, close)
 	else
-		view = GameMenu.build(windowsGui, close)
+		local menu = GameMenu.build(windowsGui, close)
+		showMenuPage = menu.show
+		view = menu
 	end
 	view.root.Visible = false
 	view.root.ZIndex = 2
@@ -339,16 +356,22 @@ close = function()
 	end
 	hide(open)
 	setOpen(nil)
+	local back = returnTo
+	if back then
+		returnTo = nil
+		HudEvents.openWindow = back
+		HudEvents.windowChanged:fire(back)
+	end
 	fadeBackdrop(false)
 	UiSounds.play(if open == "Inventory" then "CloseInventory" else "Close")
 end
 
-local function open(name: WindowName)
+local function open(name: WindowName, anywhere: boolean?)
 	if current == name then
 		close()
 		return
 	end
-	if player:GetAttribute("DataLoaded") ~= true then
+	if not anywhere and (returnTo or player:GetAttribute("DataLoaded") ~= true) then
 		return
 	end
 	local previous: WindowName? = current
@@ -378,6 +401,20 @@ local function activate(id: WindowName | "Map")
 		showToast("Map coming soon")
 	else
 		open(id)
+	end
+end
+
+function MenuController.openSettings(page: string?)
+	if current ~= "Menu" then
+		local from = HudEvents.openWindow
+		if from ~= nil and from ~= current then
+			returnTo = from
+		end
+		open("Menu", true)
+	end
+	local show = showMenuPage
+	if show then
+		show(page or "Settings")
 	end
 end
 
@@ -549,32 +586,26 @@ local function onMenuKey(
 	state: Enum.UserInputState,
 	input: InputObject
 ): Enum.ContextActionResult
-	local id: (WindowName | "Map")? = keys[input.KeyCode]
-	if id == nil then
-		return Enum.ContextActionResult.Pass
-	end
 	if state == Enum.UserInputState.Begin then
-		activate(id)
+		for _, id: WindowName | "Map" in KEY_ACTIONS do
+			if Keybinds.matches(id, input) then
+				activate(id)
+				break
+			end
+		end
 	end
-	return Enum.ContextActionResult.Sink
+	return Keybinds.sink(input)
 end
 
 -- (Re)binds the window keys to the player's current Keybinds.
 local function bindKeys()
-	table.clear(keys)
-	local list = {}
-	for _, id in KEY_ACTIONS do
-		local key = Keybinds.get(id :: Keybinds.Action)
-		keys[key] = id :: WindowName | "Map"
-		table.insert(list, key)
-	end
 	ContextActionService:UnbindAction("SekaiMenus")
 	ContextActionService:BindActionAtPriority(
 		"SekaiMenus",
 		onMenuKey,
 		false,
 		Enum.ContextActionPriority.High.Value,
-		table.unpack(list)
+		table.unpack(Keybinds.inputs(table.unpack(KEY_ACTIONS :: { any })))
 	)
 end
 

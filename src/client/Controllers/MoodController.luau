@@ -23,7 +23,15 @@ local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+script.Parent.Parent:WaitForChild("UI"):WaitForChild("Settings")
+local Settings = require(script.Parent.Parent.UI.Settings)
+
 local CHECK_EVERY = 0.2
+-- The Brightness slider (Menu -> Graphics) at either end adds or takes away
+-- this much exposure.
+local BRIGHTNESS_RANGE = 0.8
+-- How much of the sun is left under a roof with shadows off.
+local UNSHADOWED_SUN = 0.12
 
 type Look = {
 	brightness: number?, -- the sun
@@ -43,6 +51,9 @@ type Look = {
 
 type Mood = {
 	tag: string,
+	-- A roof all round: with shadows switched off (Menu -> Graphics) the sun
+	-- would shine straight through it, so it's turned down in there instead.
+	roofed: boolean?,
 	seconds: number, -- the longest a full fade takes
 	depth: number, -- studs in from a box's side where the mood is full (0 = at the edge)
 	look: Look,
@@ -85,6 +96,7 @@ local MOODS: { { name: string, mood: Mood } } = {
 		name = "Cave",
 		mood = {
 			tag = "CaveZone",
+			roofed = true,
 			seconds = 1.2,
 			depth = 0,
 			look = {
@@ -104,6 +116,7 @@ local MOODS: { { name: string, mood: Mood } } = {
 		name = "Dungeon",
 		mood = {
 			tag = "DungeonZone",
+			roofed = true,
 			seconds = 0.6,
 			depth = 0,
 			look = {
@@ -227,11 +240,20 @@ local function apply()
 			end
 		end
 	end
+	local settings = Settings.get()
+	if settings.shadows == "Off" then
+		for _, state in states do
+			if state.mood.roofed then
+				now.brightness *= 1 - (1 - UNSHADOWED_SUN) * eased(state.blend)
+			end
+		end
+	end
 	Lighting.Brightness = now.brightness
 	Lighting.ColorShift_Top = now.sun
 	Lighting.Ambient = now.ambient
 	Lighting.OutdoorAmbient = now.outdoor
 	Lighting.ExposureCompensation = now.exposure
+		+ (settings.brightness - 0.5) * 2 * BRIGHTNESS_RANGE
 	local air = atmosphere
 	if air then
 		air.Density = now.density
@@ -287,6 +309,12 @@ function MoodController.start()
 	for _, state in states do
 		trackZones(state)
 	end
+	apply()
+	Settings.changed:connect(function(key)
+		if key == "brightness" or key == "shadows" then
+			apply()
+		end
+	end)
 
 	RunService.RenderStepped:Connect(function(dt: number)
 		local now = os.clock()

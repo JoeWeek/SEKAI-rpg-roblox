@@ -44,9 +44,11 @@ local Locomotion = require(script.Parent.Parent.Movement.Locomotion)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 uiFolder:WaitForChild("HudEvents")
 uiFolder:WaitForChild("Keybinds")
+uiFolder:WaitForChild("Settings")
 uiFolder:WaitForChild("Theme")
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
+local Settings = require(script.Parent.Parent.UI.Settings)
 local Theme = require(script.Parent.Parent.UI.Theme)
 
 local MOVING = 0.1 -- MoveDirection length that counts as moving
@@ -61,7 +63,7 @@ local toggled = false -- switched on with L3 or the touch button
 local toggleMoved = false -- you've moved since switching it on
 local stillFor = 0
 local ramp = 0 -- 0 walking .. 1 full sprint (before easing)
-local restFov: number? = nil -- the camera's field of view before sprinting
+local widened = false -- the camera is wider than normal for a sprint
 local exhausted = false -- ran out of stamina; waiting for it to refill a bit
 local wanted = false -- last frame you were trying to sprint
 local sprintSent = false -- what the server was last told
@@ -149,10 +151,15 @@ local function buildInputs()
 	hold.Name = "SprintHold"
 	hold.Type = Enum.InputActionType.Bool
 	hold.Parent = context
-	local holdKey = bind(hold, "KeyboardBinding", Keybinds.get("Sprint"))
 	-- Players can move sprint off Shift (Menu -> Controls).
+	local holdKeys = {
+		bind(hold, "KeyboardBinding", Keybinds.key("Sprint", 1)),
+		bind(hold, "SecondBinding", Keybinds.key("Sprint", 2)),
+	}
 	Keybinds.changed:connect(function()
-		holdKey.KeyCode = Keybinds.get("Sprint")
+		for slot, binding in holdKeys do
+			binding.KeyCode = Keybinds.key("Sprint", slot)
+		end
 	end)
 
 	-- Press to switch sprint on (or off).
@@ -189,12 +196,11 @@ local function updateCamera(amount: number)
 		return
 	end
 	if amount > 0 then
-		local rest = restFov or camera.FieldOfView
-		restFov = rest
-		camera.FieldOfView = rest + Config.SPRINT_FOV_BOOST * amount
-	elseif restFov then
-		camera.FieldOfView = restFov
-		restFov = nil
+		widened = true
+		camera.FieldOfView = Settings.fieldOfView() + Config.SPRINT_FOV_BOOST * amount
+	elseif widened then
+		widened = false
+		camera.FieldOfView = Settings.fieldOfView()
 	end
 end
 
@@ -247,6 +253,19 @@ end
 function MovementController.start()
 	sprintRemote = Remotes.get("SprintState")
 	buildInputs()
+	-- The player's field of view (Menu -> Graphics).
+	local function applyFov()
+		local camera = Workspace.CurrentCamera
+		if camera then
+			camera.FieldOfView = Settings.fieldOfView()
+		end
+	end
+	applyFov()
+	Settings.changed:connect(function(key)
+		if key == "fieldOfView" then
+			applyFov()
+		end
+	end)
 	RunService.Heartbeat:Connect(onHeartbeat)
 	player.CharacterAdded:Connect(function()
 		toggled = false

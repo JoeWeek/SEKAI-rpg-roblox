@@ -5,9 +5,9 @@
 --
 -- Camera lock is Roblox's own Shift Lock (the camera sits over your
 -- shoulder and your character turns with it). Left Shift is sprint now, so
--- we move the default player scripts' MouseLockSwitchAction from Shift to
--- Left Alt. Players still turn on Shift Lock Switch in Roblox's settings
--- menu (it's on by default), as before.
+-- Movement/RobloxKeys moves it to Left Alt, along with putting the player's
+-- keys on Roblox's walking and jumping. Players still turn on Shift Lock
+-- Switch in Roblox's settings menu (it's on by default), as before.
 --
 -- While camera lock is on (or Roblox's camera-toggle mode), Roblox swaps
 -- the mouse cursor for a crosshair. We hide the cursor then and draw a thin
@@ -17,13 +17,10 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local StarterPlayer = game:GetService("StarterPlayer")
 local UserInputService = game:GetService("UserInputService")
 
-script.Parent.Parent:WaitForChild("UI"):WaitForChild("Keybinds")
-local Keybinds = require(script.Parent.Parent.UI.Keybinds)
-
-local FIND_TIMEOUT = 15 -- seconds to wait for Roblox's player scripts
+script.Parent.Parent:WaitForChild("Movement"):WaitForChild("RobloxKeys")
+local RobloxKeys = require(script.Parent.Parent.Movement.RobloxKeys)
 
 -- The crosshairs Roblox's camera scripts put on the mouse.
 local CROSSHAIRS = {
@@ -54,63 +51,6 @@ local mouseLockModule: Instance? = nil -- the PlayerModule's MouseLockController
 local cursorGui: ScreenGui
 local cursor: Frame
 local showing = false
-
--- Waits for `root`.a.b.c..., giving up after FIND_TIMEOUT.
-local function waitForPath(root: Instance, path: { string }): Instance?
-	local current: Instance? = root
-	for _, name in path do
-		if current == nil then
-			return nil
-		end
-		current = current:WaitForChild(name, FIND_TIMEOUT)
-	end
-	return current
-end
-
--- Roblox's default player scripts live in PlayerScripts or, newer, in
--- StarterPlayer on the client.
-local function findPlayerModule(): Instance?
-	local deadline = os.clock() + FIND_TIMEOUT
-	repeat
-		local playerScripts = player:FindFirstChild("PlayerScripts")
-		local found = (if playerScripts then playerScripts:FindFirstChild("PlayerModule") else nil)
-			or StarterPlayer:FindFirstChild("PlayerModule")
-		if found then
-			return found
-		end
-		task.wait(0.2)
-	until os.clock() > deadline
-	return nil
-end
-
--- Moves camera lock from Shift to Left Alt (the player's CameraLock key),
--- and follows them when they change it.
-local function rebindCameraLock(playerModule: Instance)
-	local action =
-		waitForPath(playerModule, { "InputContexts", "CameraContext", "MouseLockSwitchAction" })
-	if action == nil then
-		warn("[SEKAI] camera lock action not found; it stays on Shift")
-		return
-	end
-	local keyBinding: InputBinding? = nil
-	for _, binding in action:GetChildren() do
-		if binding:IsA("InputBinding") then
-			if binding.KeyCode == Enum.KeyCode.LeftShift then
-				keyBinding = binding
-			elseif binding.KeyCode == Enum.KeyCode.RightShift then
-				binding.KeyCode = Enum.KeyCode.None
-			end
-		end
-	end
-	local found = keyBinding
-	if found == nil then
-		return
-	end
-	found.KeyCode = Keybinds.get("CameraLock")
-	Keybinds.changed:connect(function()
-		found.KeyCode = Keybinds.get("CameraLock")
-	end)
-end
 
 -- One stroke of the chevron. `extra` thickens it and lengthens the arms to
 -- match, for the shadow layers.
@@ -199,13 +139,16 @@ function CameraController.start()
 		end
 	end)
 
-	local playerModule = findPlayerModule()
+	local playerModule = RobloxKeys.find()
 	if playerModule == nil then
-		warn("[SEKAI] Roblox player scripts not found; camera lock stays on Shift")
+		warn(
+			"[SEKAI] Roblox player scripts not found; walking, jumping and camera lock keep their keys"
+		)
 		return
 	end
-	mouseLockModule = waitForPath(playerModule, { "CameraModule", "MouseLockController" })
-	rebindCameraLock(playerModule)
+	RobloxKeys.start(playerModule)
+	mouseLockModule =
+		RobloxKeys.waitForPath(playerModule, { "CameraModule", "MouseLockController" })
 	refresh()
 end
 

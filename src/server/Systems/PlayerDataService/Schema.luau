@@ -19,6 +19,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Bag = require(ReplicatedStorage.Shared.Items.Bag)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
@@ -180,6 +181,7 @@ function Schema.newProfile(now: number): AccountProfile
 		extraCharacterSlots = 0,
 		characters = {},
 		lastCharacterId = nil,
+		settings = PlayerSettings.empty(),
 	}
 end
 
@@ -256,6 +258,7 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 	if typeof(data.lastCharacterId) ~= "string" then
 		data.lastCharacterId = nil
 	end
+	data.settings = PlayerSettings.clean(data.settings)
 
 	local characters: { CharacterData } = {}
 	if typeof(data.characters) == "table" then

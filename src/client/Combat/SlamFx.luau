@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local GroundSlam = require(ReplicatedStorage.Shared.Combat.GroundSlam)
 local AnimationWatch = require(script.Parent.AnimationWatch)
+local EffectLevel = require(script.Parent.EffectLevel)
 local Fx = require(script.Parent.Fx)
 local VfxPack = require(script.Parent.VfxPack)
 
@@ -647,7 +648,7 @@ local function kickDust(center: Vector3, color: Color3, count: number)
 	end
 	holder.Parent = Fx.folder()
 	for _, one in emitters do
-		one:Emit(math.max(1, math.round(count / bursts)))
+		one:Emit(EffectLevel.count(count / bursts))
 	end
 	task.delay(2, function()
 		holder:Destroy()
@@ -877,6 +878,7 @@ local function followWind(wind: Wind, body: Vector3, dt: number)
 	wind.follow.CFrame = along
 	wind.streakBox.CFrame = along
 	local rate = math.clamp(speed * WIND_RATE_PER_SPEED, WIND_RATE.Min, WIND_RATE.Max)
+		* EffectLevel.share()
 	for _, ring in wind.followRings do
 		ring.Rate = rate
 	end
@@ -905,7 +907,7 @@ local function startSwirl(wind: Wind, landing: Vector3, up: Vector3)
 	wind.streaks.Enabled = false
 	wind.swirl.CFrame = frameAlong(landing + up * 0.3, up)
 	for _, emitter in wind.swirlEmitters do
-		emitter.Rate = SWIRL_RATE
+		emitter.Rate = SWIRL_RATE * EffectLevel.share()
 		emitter.Enabled = true
 	end
 	wind.gust:Emit(4)
@@ -913,7 +915,7 @@ end
 
 -- The whirlwind thins out as it ends (`progress` 0 to 1).
 local function swirlWind(wind: Wind, progress: number)
-	local rate = SWIRL_RATE * (1 - progress) ^ 1.5
+	local rate = SWIRL_RATE * EffectLevel.share() * (1 - progress) ^ 1.5
 	for _, emitter in wind.swirlEmitters do
 		emitter.Rate = rate
 	end

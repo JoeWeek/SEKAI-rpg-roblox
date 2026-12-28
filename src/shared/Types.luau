@@ -94,6 +94,15 @@ export type CharacterData = {
 	bank: { [string]: number }, -- itemId -> quantity stored (this character only)
 }
 
+-- A player's choices from the Menu (see Shared/PlayerSettings, which knows
+-- what each may be). Only what they changed from the default is in here.
+export type SavedSettings = {
+	general: { [string]: number | boolean | string }, -- sound and popups
+	computer: { [string]: number | boolean | string }, -- graphics on a computer
+	touch: { [string]: number | boolean | string }, -- graphics on a phone or tablet
+	keys: { [string]: string }, -- "Dodge/1" -> "Q"; slot 2 is the second key
+}
+
 -- Everything saved for one Roblox account.
 export type AccountProfile = {
 	version: number, -- schema version; see PlayerDataService/Schema
@@ -103,6 +112,7 @@ export type AccountProfile = {
 	extraCharacterSlots: number,
 	characters: { CharacterData },
 	lastCharacterId: string?, -- character to pick automatically on join
+	settings: SavedSettings, -- shared by every character
 }
 
 -- What the main menu shows of a character.
