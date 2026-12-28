@@ -897,6 +897,52 @@ local function showCharLevelUp(newLevel: number, oldLevel: number)
 	end
 end
 
+-- Level-ups that come while a window is open (something finished at the forge)
+-- wait until it's closed, because the window would cover them. Several levels
+-- of one skill, or of the character, then show as one.
+type LevelUp = { key: string, from: number, to: number, show: (from: number, to: number) -> () }
+local CHARACTER = "Character"
+local HELD_WAIT = 0.4 -- a talk closes just before the window it opens
+local HELD_GAP = 3 -- between two skills, which use the same spot
+local heldLevelUps: { LevelUp } = {}
+local showingHeld = false
+
+local function levelUp(key: string, from: number, to: number, show: (number, number) -> ())
+	if HudEvents.openWindow == nil then
+		show(from, to)
+		return
+	end
+	for _, held in heldLevelUps do
+		if held.key == key then
+			held.to = to
+			return
+		end
+	end
+	table.insert(heldLevelUps, { key = key, from = from, to = to, show = show })
+end
+
+local function showHeldLevelUps()
+	if showingHeld or #heldLevelUps == 0 then
+		return
+	end
+	showingHeld = true
+	task.wait(HELD_WAIT)
+	local nextSkillAt = 0
+	while HudEvents.openWindow == nil and #heldLevelUps > 0 do
+		local isSkill = heldLevelUps[1].key ~= CHARACTER
+		if isSkill and os.clock() < nextSkillAt then
+			task.wait(0.1)
+			continue
+		end
+		local held = table.remove(heldLevelUps, 1) :: LevelUp
+		if isSkill then
+			nextSkillAt = os.clock() + HELD_GAP
+		end
+		held.show(held.from, held.to)
+	end
+	showingHeld = false
+end
+
 local function onXpGained(rawSkill: unknown, rawAmount: unknown, rawTotal: unknown)
 	if
 		typeof(rawSkill) ~= "string"
@@ -913,7 +959,9 @@ local function onXpGained(rawSkill: unknown, rawAmount: unknown, rawTotal: unkno
 	local oldLevel = SkillMath.levelFromXp(rawTotal - rawAmount)
 	local newLevel = SkillMath.levelFromXp(rawTotal)
 	if newLevel > oldLevel then
-		showSkillLevelUp(skill, newLevel, newLevel - oldLevel)
+		levelUp(skill, oldLevel, newLevel, function(from, to)
+			showSkillLevelUp(skill, to, to - from)
+		end)
 	end
 end
 
@@ -929,7 +977,9 @@ local function onCharXpGained(rawAmount: unknown, rawTotal: unknown, rawReason: 
 	local oldLevel = CharLevel.levelFromXp(rawTotal - rawAmount)
 	local newLevel = CharLevel.levelFromXp(rawTotal)
 	if newLevel > oldLevel then
-		showCharLevelUp(newLevel, oldLevel)
+		levelUp(CHARACTER, oldLevel, newLevel, function(from, to)
+			showCharLevelUp(to, from)
+		end)
 	end
 end
 
@@ -971,6 +1021,11 @@ function HudController.start()
 	HudEvents.windowChanged:connect(function(window)
 		bottom.Visible = window == nil
 		staminaGui.Enabled = screenGui.Enabled and window == nil
+		if player:GetAttribute("DataLoaded") ~= true then
+			table.clear(heldLevelUps) -- at the main menu: they were another character's
+		elseif window == nil then
+			task.spawn(showHeldLevelUps)
+		end
 	end)
 
 	bindHotbarKeys()
