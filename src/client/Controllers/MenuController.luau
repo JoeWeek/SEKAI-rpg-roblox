@@ -4,7 +4,9 @@
 --
 --   Tab  Menu       settings, graphics and controls (GameMenu)
 --   I    Inventory  equipment, stats, items and the hotbar (Inventory)
---   C    Profile    character level, skill levels and stats (Profile)
+--   C    Profile    character level, skill levels, stats and spending
+--                   ability points (Profile); its button counts the points
+--                   left to spend
 --   K    Skills     your class's moves (Skills)
 --   J    Quests     the story, side quests and today's jobs (Quests)
 --   M    Map        the region, your quests and the places found (Map)
@@ -50,6 +52,7 @@ for _, name in
 		"GraphicsPage",
 		"ControlsPage",
 		"CollectionLog",
+		"Attributes",
 		"Inventory",
 		"Profile",
 		"Skills",
@@ -611,6 +614,33 @@ local function buildNav()
 			activate(info.id)
 		end)
 	end
+
+	local profileButton = nav:FindFirstChild("Profile") :: TextButton
+	local badge = Widgets.make("TextLabel", {
+		Name = "PointsLeft",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -3, 0, 3),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = Theme.ACCENT,
+		TextSize = 13,
+		FontFace = Theme.FONT_HEAVY,
+		TextColor3 = Theme.TITLE,
+		ZIndex = 3,
+		Parent = profileButton,
+	})
+	Widgets.corner(badge, 11)
+	Widgets.stroke(badge, Theme.SILVER, 1, 0.35)
+	local function onPoints()
+		local points = player:GetAttribute("ClassAP")
+		local some = typeof(points) == "number" and points > 0
+		if some and not badge.Visible then
+			Widgets.pop(profileButton)
+		end
+		badge.Visible = some
+		badge.Text = tostring(points)
+	end
+	player:GetAttributeChangedSignal("ClassAP"):Connect(onPoints)
+	onPoints()
 
 	navGui.Parent = player:WaitForChild("PlayerGui")
 end

@@ -107,7 +107,7 @@ local LIST: { [ActivityName]: Activity } = {
 
 	-- Collection log. LogEntry's base comes from LOG_ENTRY_BASE by rarity.
 	LogEntry = once(0),
-	LogPage = once(4000),
+	LogPage = once(1500),
 }
 for _, activity in LIST do
 	table.freeze(activity)

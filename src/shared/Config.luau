@@ -7,6 +7,7 @@ local Types = require(script.Parent.Types)
 type SkillName = Types.SkillName
 type StatName = Types.StatName
 type ClassName = Types.ClassName
+type AttributeName = Types.AttributeName
 
 -- The stats each skill's levels raise (Fishing raises two).
 local SKILL_STATS: { [SkillName]: { StatName } } = {
@@ -76,20 +77,47 @@ local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
 table.freeze(CLASS_BASE_STATS)
 
 -- % added to a stat for each level of its linked skill (level 0 = no bonus,
--- level 1 = +2.5%, level 100 = +250%). Crit Chance gets much less: it's
--- the strongest stat.
+-- level 1 = +2.5%, level 100 = +250%). Crit Chance and Speed get much less:
+-- they're the strongest stats.
 local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
 	Damage = 2.5, -- from Combat
 	Health = 2.5, -- from Farming
 	Defense = 2.5, -- from Mining; each Defense point cuts damage taken (see CombatMath)
-	Speed = 2.5, -- from Foraging; WalkSpeed, so Foraging 100 = 24 * 3.5 = 84
+	Speed = 0.5, -- from Foraging; WalkSpeed, so Foraging 100 = 24 * 1.5 = 36
 	Intelligence = 2.5, -- from Artisanry (provisional); the biggest mana bar
 	CritDamage = 2.5, -- from Fishing; Fishing 100 = 50 + 250 = 300% extra on a crit
 	CritChance = 0.2, -- from Fishing; Fishing 100 = 5 + 20 = 25% of hits crit
 }
 table.freeze(STAT_PERCENT_PER_SKILL_LEVEL)
 
--- Class AP from character levels: +1 for every level up to PER_LEVEL_UNTIL,
+-- What players spend ability points (AP) on, in display order.
+local ATTRIBUTES: { AttributeName } =
+	{ "Strength", "Vitality", "Agility", "Intelligence", "Dexterity" }
+table.freeze(ATTRIBUTES)
+
+-- The % each point adds to stat%, just like a skill level does (POINT_STATS
+-- get it straight on). Points are percentages so they stay worth the same
+-- as weapons and levels grow. Each class has its own: Strength is how a
+-- Warrior hits harder; an Archer or Gunslinger would put Damage under
+-- Dexterity instead.
+local CLASS_ATTRIBUTES: { [ClassName]: { [AttributeName]: { [StatName]: number } } } = {
+	Warrior = {
+		Strength = { Damage = 2 },
+		Vitality = { Health = 2 },
+		Agility = { Speed = 1 },
+		Intelligence = { Intelligence = 3 }, -- the mana bar, and so its refill
+		Dexterity = { CritChance = 0.5, CritDamage = 1 },
+	},
+}
+for _, attributes in CLASS_ATTRIBUTES do
+	for _, stats in attributes do
+		table.freeze(stats)
+	end
+	table.freeze(attributes)
+end
+table.freeze(CLASS_ATTRIBUTES)
+
+-- AP from character levels: +1 for every level up to PER_LEVEL_UNTIL,
 -- plus 1 bonus AP at each BONUS_AT level (55 AP by level 50).
 local CHAR_AP: { PER_LEVEL_UNTIL: number, BONUS_AT: { number } } = {
 	PER_LEVEL_UNTIL = 50,
@@ -131,8 +159,8 @@ local UNLOCK_LEVELS: { [Types.Feature]: number } = {
 table.freeze(UNLOCK_LEVELS)
 
 -- Stamina and mana. The mana bar's size is the Intelligence stat (see
--- CLASS_BASE_STATS), so Artisanry makes it bigger. What each ability costs
--- is its manaCost in Combat/WarriorKit.
+-- CLASS_BASE_STATS), so Artisanry and Intelligence points make it bigger.
+-- What each ability costs is its manaCost in Combat/WarriorKit.
 local VITALS = {
 	MAX_STAMINA = 100,
 	STAMINA_REGEN = 25, -- per second, once STAMINA_REGEN_DELAY has passed
@@ -142,7 +170,9 @@ local VITALS = {
 	SPRINT_RESTART_STAMINA = 20,
 	DODGE_STAMINA_COST = 25,
 	MAX_MANA = 100, -- until the character's stats are worked out
-	MANA_REGEN = 6, -- per second: a new character's empty bar fills in 17 s
+	-- % of the bar per second, so any bar fills in 17 s: 6 mana a second for a
+	-- new character.
+	MANA_REGEN_PERCENT = 6,
 }
 table.freeze(VITALS)
 
@@ -715,6 +745,8 @@ local Config = {
 	STAT_LABELS = STAT_LABELS,
 	POINT_STATS = POINT_STATS,
 	CLASSES = CLASSES,
+	ATTRIBUTES = ATTRIBUTES,
+	CLASS_ATTRIBUTES = CLASS_ATTRIBUTES,
 
 	-- Skills and stats
 	MAX_SKILL_LEVEL = 100,
@@ -747,7 +779,7 @@ local Config = {
 
 	-- Sprint (Left Shift). Multiplies the Speed stat's walk speed, so it
 	-- grows with Foraging. Sprint = 2.5x Roblox's default walk (16), which
-	-- is 2.5 / 1.5 of SEKAI's walk: 24 -> 40 at Foraging 0, 84 -> 140 at
+	-- is 2.5 / 1.5 of SEKAI's walk: 24 -> 40 at Foraging 0, 36 -> 60 at
 	-- Foraging 100. Sprinting costs stamina (see VITALS).
 	SPRINT_SPEED_MULTIPLIER = 2.5 / 1.5,
 	SPRINT_FOV_BOOST = 10, -- the camera widens by this many degrees (70 -> 80)

@@ -12,8 +12,13 @@
 --
 -- XP is only granted by server code, never because a client asked.
 --
+-- Levels also earn ability points (AP). The owner puts them into their
+-- attributes (Strength, Vitality...) with SpendAP; what a point does is in
+-- Config.CLASS_ATTRIBUTES, and StatsService adds it to their stats.
+--
 -- Publishes to clients as Player attributes (read-only for them):
---   CharXp = total XP, CharLevel = level, ClassAP = unspent class AP
+--   CharXp = total XP, CharLevel = level, ClassAP = unspent AP,
+--   AP_<Attribute> = points in that attribute
 -- and fires CharXpGained to the owner for popups.
 --
 -- TODO later: real party sizes once parties exist (callers pass partySize).
@@ -28,11 +33,13 @@ local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 
 type CharacterData = Types.CharacterData
 type SkillName = Types.SkillName
+type AttributeName = Types.AttributeName
 type ActivityName = Activities.ActivityName
 
 export type AwardOptions = {
@@ -52,6 +59,8 @@ local CharacterLevelService = {}
 CharacterLevelService.xpGained = Signal.new() :: Signal.Signal<Player, number, string>
 -- (player, newLevel, oldLevel). Fires on any level change, up or down.
 CharacterLevelService.levelChanged = Signal.new() :: Signal.Signal<Player, number, number>
+-- (player) They put AP into their attributes.
+CharacterLevelService.attributesChanged = Signal.new() :: Signal.Signal<Player>
 
 local xpGainedRemote: RemoteEvent
 
@@ -67,7 +76,10 @@ local function publish(player: Player, character: CharacterData)
 	local level = CharLevel.levelFromXp(character.charXp)
 	player:SetAttribute("CharXp", character.charXp)
 	player:SetAttribute("CharLevel", level)
-	player:SetAttribute("ClassAP", math.max(0, CharLevel.apEarned(level) - character.apSpent))
+	player:SetAttribute("ClassAP", CharLevel.apLeft(level, character.attributes))
+	for _, attribute: AttributeName in Config.ATTRIBUTES do
+		player:SetAttribute(`AP_{attribute}`, character.attributes[attribute])
+	end
 end
 
 -- Adds XP to `character` (the player's active one). Returns XP added.
@@ -163,29 +175,36 @@ function CharacterLevelService.getUnspentAP(player: Player): number
 	if character == nil then
 		return 0
 	end
-	return math.max(
-		0,
-		CharLevel.apEarned(CharLevel.levelFromXp(character.charXp)) - character.apSpent
-	)
+	return CharLevel.apLeft(CharLevel.levelFromXp(character.charXp), character.attributes)
 end
 
--- Spends class AP (for ability levelling, once it exists). Returns false if
--- the player doesn't have that much.
-function CharacterLevelService.spendAP(player: Player, amount: number): boolean
+-- Puts AP into attributes: `points` is how many to add to each. All or
+-- nothing: false if it isn't a sound request or they don't have that many.
+function CharacterLevelService.spendAP(player: Player, points: unknown): boolean
 	local character = activeCharacter(player)
-	if
-		character == nil
-		or not isGoodNumber(amount)
-		or amount < 1
-		or amount ~= math.floor(amount)
-	then
+	if character == nil or typeof(points) ~= "table" then
 		return false
 	end
-	if CharacterLevelService.getUnspentAP(player) < amount then
+	local total = 0
+	for attribute, amount in points :: { [any]: any } do
+		if
+			not table.find(Config.ATTRIBUTES, attribute)
+			or not isGoodNumber(amount)
+			or amount < 1
+			or amount ~= math.floor(amount)
+		then
+			return false
+		end
+		total += amount
+	end
+	if total < 1 or total > CharacterLevelService.getUnspentAP(player) then
 		return false
 	end
-	character.apSpent += amount
+	for attribute: AttributeName, amount in points :: { [AttributeName]: number } do
+		character.attributes[attribute] += amount
+	end
 	publish(player, character)
+	CharacterLevelService.attributesChanged:fire(player)
 	return true
 end
 
@@ -314,6 +333,11 @@ end
 
 function CharacterLevelService.init()
 	xpGainedRemote = Remotes.get("CharXpGained")
+	Remotes.get("SpendAP").OnServerEvent:Connect(function(player: Player, points: unknown)
+		if RateLimiter.allow(player, "SpendAP", 2, 5) then
+			CharacterLevelService.spendAP(player, points)
+		end
+	end)
 
 	PlayerDataService.activeCharacterChanged:connect(function(player, character)
 		if player.Parent == Players then

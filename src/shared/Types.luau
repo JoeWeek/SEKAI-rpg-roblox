@@ -17,6 +17,9 @@ export type StatName =
 	| "CritChance"
 	| "CritDamage"
 
+-- What ability points (AP) are spent on (see Config.CLASS_ATTRIBUTES).
+export type AttributeName = "Strength" | "Vitality" | "Agility" | "Intelligence" | "Dexterity"
+
 export type ClassName = "Warrior"
 
 -- Features that unlock at a character level (Config.UNLOCK_LEVELS).
@@ -86,7 +89,8 @@ export type CharacterData = {
 	skillXp: { [SkillName]: number },
 	-- Character level, saved as total XP like skills.
 	charXp: number,
-	apSpent: number, -- class AP spent (earned AP comes from the level)
+	-- AP put into each attribute (earned AP comes from the level).
+	attributes: { [AttributeName]: number },
 	-- Highest level of each skill that has already paid out character XP.
 	skillLevelsPaid: { [SkillName]: number },
 	-- One-time activity rewards already claimed, as "<Activity>:<key>".

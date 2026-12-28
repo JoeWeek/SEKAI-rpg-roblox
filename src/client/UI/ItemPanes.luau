@@ -48,10 +48,6 @@ local LIST_WIDTH = 236
 local ROW_HEIGHT = 66
 local ICON = 76
 
--- Holding - or + down keeps going.
-local HOLD_DELAY = 0.4
-local HOLD_EVERY = 0.06
-
 local function drawIcon(viewport: ViewportFrame, itemId: string)
 	local def = ItemDefs.get(itemId)
 	if def then
@@ -254,28 +250,11 @@ function ItemPanes.stepper(parent: Instance, mostText: string, onStep: (step: St
 	howMany.LayoutOrder = 1
 
 	local function stepButton(text: string, step: number, order: number)
-		local button = Popup.button(frame, text)
-		button.Size = UDim2.fromOffset(36, 36)
-		button.LayoutOrder = order
-		local held = 0 -- goes up on every press and release
-		button.Activated:Connect(function()
+		local button = Popup.holdButton(frame, text, function()
 			onStep(step)
 		end)
-		button.MouseButton1Down:Connect(function()
-			held += 1
-			local press = held
-			task.delay(HOLD_DELAY, function()
-				while held == press and button:IsDescendantOf(game) do
-					onStep(step)
-					task.wait(HOLD_EVERY)
-				end
-			end)
-		end)
-		local function release()
-			held += 1
-		end
-		button.MouseButton1Up:Connect(release)
-		button.MouseLeave:Connect(release)
+		button.Size = UDim2.fromOffset(36, 36)
+		button.LayoutOrder = order
 	end
 
 	stepButton("-", -1, 2)
