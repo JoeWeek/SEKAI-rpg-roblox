@@ -18,6 +18,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local MenuView = require(ReplicatedStorage.Shared.MenuView)
+script.Parent.Parent:WaitForChild("Settings")
+local Settings = require(script.Parent.Parent.Settings)
 
 local player = Players.LocalPlayer
 
@@ -45,7 +47,6 @@ local rig: Model? = nil
 local ready = false
 local weaponId: string? = nil
 local held: Model? = nil
-local savedFov = 70
 local hidden: { [Model]: true } = {}
 local nextClear = 0
 
@@ -285,10 +286,6 @@ function Stage.show()
 	end
 	shown = true
 	ready = false
-	local camera = Workspace.CurrentCamera
-	if camera then
-		savedFov = camera.FieldOfView
-	end
 	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, onFrame)
 	task.spawn(setUp)
 end
@@ -323,7 +320,7 @@ function Stage.hide()
 	table.clear(hidden)
 	local camera = Workspace.CurrentCamera
 	if camera then
-		camera.FieldOfView = savedFov
+		camera.FieldOfView = Settings.fieldOfView()
 		camera.CameraType = Enum.CameraType.Custom
 		local character = player.Character
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
