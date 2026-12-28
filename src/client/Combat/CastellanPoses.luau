@@ -39,19 +39,19 @@ local poses: { [string]: Motion } = {}
 do
 	local hit1, hit2 = cleave.events.Hit1, cleave.events.Hit2
 	local drawnRight: { [string]: Turn } = {
-		RootJoint = { -4, -48, 0, 0, -0.4, 0.8 },
+		RootJoint = { -8, -48, 0, 0, -1.4, 0.8 },
 		Neck = { -4, 40, 0 },
-		RightShoulder = { 56, -78, 0 },
+		RightShoulder = { 34, -78, 0 },
 		RightElbow = { 22, 0, 0 },
-		WeaponGrip = { -78, 0, -90 },
+		WeaponGrip = { -84, 0, -90 },
 		LeftShoulder = { 40, -20, -20 },
 		LeftElbow = { 40, 0, 0 },
 		Waist = { 8, 14, 0 },
 	}
 	local sweptLeft: { [string]: Turn } = {
-		RootJoint = { -12, 58, 0, 0, -0.9, -1 },
+		RootJoint = { -14, 58, 0, 0, -2, -1 },
 		Neck = { -4, -46, 0 },
-		RightShoulder = { 52, 66, 0 },
+		RightShoulder = { 36, 66, 0 },
 		RightElbow = { 6, 0, 0 },
 		WeaponGrip = { -84, 0, -90 },
 		LeftShoulder = { -30, 0, -45 },
@@ -72,11 +72,12 @@ do
 		keys = {
 			{ at = 0, joints = NONE },
 			{ at = hit1 * 0.45, joints = drawnRight, style = Back, direction = Out },
-			{ at = hit1 - 0.12, joints = drawnRight },
-			{ at = hit1 + 0.1, joints = sweptLeft, style = Quart, direction = Out },
-			{ at = hit2 - 0.12, joints = sweptLeft },
-			{ at = hit2 + 0.1, joints = sweptRight, style = Quart, direction = Out },
-			{ at = hit2 + 0.25, joints = sweptRight },
+			-- (The blade is right in front of him as it hits.)
+			{ at = hit1 - 0.05, joints = drawnRight },
+			{ at = hit1 + 0.2, joints = sweptLeft, style = Quart, direction = Out },
+			{ at = hit2 - 0.05, joints = sweptLeft },
+			{ at = hit2 + 0.2, joints = sweptRight, style = Quart, direction = Out },
+			{ at = hit2 + 0.3, joints = sweptRight },
 			{ at = cleave.length, joints = NONE },
 		},
 	}
@@ -181,12 +182,14 @@ do
 		Tail2Joint = { -22, 0, 0 },
 	}
 	local driven: { [string]: Turn } = {
-		RootJoint = { -38, 0, 0, 0, -3, -0.6 },
-		Neck = { 26, 0, 0 },
-		RightShoulder = { 72, 14, 0 },
-		WeaponGrip = { -62, 0, 0 },
-		LeftShoulder = { 66, -16, 0 },
-		Waist = { 40, 0, 0 },
+		RootJoint = { -40, 0, 0, 0, -3.8, -0.8 },
+		Neck = { 28, 0, 0 },
+		RightShoulder = { 56, 10, 0 },
+		WeaponGrip = { -74, 0, 0 },
+		LeftShoulder = { 60, -16, 0 },
+		Waist = { -10, 0, 0 },
+		Tail2Joint = { -24, 0, 0 },
+		Tail3Joint = { -20, 0, 0 },
 	}
 	poses.GraveSlam = {
 		keys = {
