@@ -512,18 +512,38 @@ local function hasDodgeStamina(): boolean
 	return typeof(stamina) ~= "number" or stamina >= Config.VITALS.DODGE_STAMINA_COST
 end
 
-local function canUse(action: ActionName, now: number): boolean
+local function hasMana(action: ActionName): boolean
+	local mana = player:GetAttribute("Mana")
+	return typeof(mana) ~= "number" or mana >= WarriorKit.moveFor(action, 1).manaCost
+end
+
+-- Off cooldown (and charged, for the ultimate): only stamina or mana could
+-- still be missing.
+local function isReady(action: ActionName, now: number): boolean
 	if now < (readyAt[action] or 0) then
 		return false
-	end
-	if action == "Dodge" then
-		return hasDodgeStamina()
 	end
 	if action == "Ultimate" then
 		local charge = player:GetAttribute("UltCharge")
 		return typeof(charge) == "number" and charge >= WarriorKit.ULT_COST
 	end
 	return true
+end
+
+local function canUse(action: ActionName, now: number): boolean
+	return isReady(action, now) and hasMana(action) and (action ~= "Dodge" or hasDodgeStamina())
+end
+
+-- Flashes the bar that's too low, if that's all that stopped `action`.
+local function showNotEnough(action: ActionName, now: number)
+	if not isReady(action, now) then
+		return
+	end
+	if action == "Dodge" then
+		HudEvents.notEnough:fire("Stamina")
+	elseif not hasMana(action) then
+		HudEvents.notEnough:fire("Mana")
+	end
 end
 
 -- A gathering tool in hand (attribute "HeldItem", set by InventoryService):
@@ -638,9 +658,7 @@ local function tryAction(action: ActionName)
 		return
 	end
 	if not canUse(action, now) then
-		if action == "Dodge" and now >= (readyAt.Dodge or 0) and not hasDodgeStamina() then
-			HudEvents.notEnough:fire("Stamina")
-		end
+		showNotEnough(action, now)
 		return
 	end
 
@@ -764,6 +782,7 @@ local function startAim()
 		return
 	end
 	if not canUse("Throw", now) then
+		showNotEnough("Throw", now)
 		return
 	end
 
@@ -936,10 +955,14 @@ local ROW_HEIGHT = 24
 local ROW_GAP = 4
 local KEY_COLUMN = 44
 local LIST_WIDTH = 230
+-- The mana bar's blue, light enough to read as text.
+local MANA_TEXT = Theme.MANA[1]:Lerp(Color3.new(1, 1, 1), 0.4)
 
 -- The skill keys in the bottom right: just each key and the skill's name,
--- one per line, with no box behind them. A skill on cooldown greys out and
--- counts down; the ultimate shows its charge until it's ready.
+-- one per line, with no box behind them. An ability's mana cost follows its
+-- name in the mana bar's blue. A skill on cooldown, or that you haven't the
+-- mana for, greys out; a cooldown counts down, and the ultimate shows its
+-- charge until it's ready.
 local function buildActionBar()
 	local gui = Widgets.make("ScreenGui", {
 		Name = "SekaiActionBar",
@@ -993,11 +1016,21 @@ local function buildActionBar()
 		name.TextStrokeTransparency = 0.55
 		name.LayoutOrder = 1
 
+		if move.manaCost > 0 then
+			local cost =
+				Widgets.label(text, tostring(move.manaCost), 14, MANA_TEXT, Theme.FONT_BOLD)
+			cost.Name = "ManaCost"
+			cost.AutomaticSize = Enum.AutomaticSize.X
+			cost.Size = UDim2.fromOffset(0, ROW_HEIGHT)
+			cost.TextStrokeTransparency = 0.55
+			cost.LayoutOrder = 2
+		end
+
 		local status = Widgets.label(text, "", 14, Theme.MUTED, Theme.FONT_BOLD)
 		status.AutomaticSize = Enum.AutomaticSize.X
 		status.Size = UDim2.fromOffset(0, ROW_HEIGHT)
 		status.TextStrokeTransparency = 0.55
-		status.LayoutOrder = 2
+		status.LayoutOrder = 3
 
 		slots[info.action] = { name = name, status = status, key = key, keyStroke = keyStroke }
 	end
@@ -1035,6 +1068,7 @@ local function updateActionBar(gui: ScreenGui)
 			ready = ult >= 1
 			statusText = if ready then "" else `{math.floor(ult * 100)}%`
 		end
+		ready = ready and hasMana(action)
 		slot.status.Text = statusText
 		slot.name.TextColor3 = if ready then Theme.TEXT else Theme.DIM
 		slot.key.TextColor3 = if ready then Theme.TEXT else Theme.DIM

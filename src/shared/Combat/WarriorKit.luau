@@ -8,6 +8,8 @@
 --   duration: how long the move locks you out of other actions
 --   cooldown: time from start until this action can be used again (the
 --             Sword Throw counts it from when the sword is back in hand)
+--   manaCost: a new character's 100 mana pays for one of each ability with
+--             20 to spare. It refills at Config.VITALS.MANA_REGEN.
 --
 -- Moves with an `animation` play Joseph's Moon Animator 2 animation, used
 -- exactly as uploaded. Their hit lands on the animation's `hitEvent`
@@ -44,6 +46,7 @@ export type Move = {
 	forwardOffset: number,
 	knockback: number,
 	ultCharge: number, -- ultimate charge gained per enemy hit
+	manaCost: number, -- mana it takes (0 = free); not enough, and it does nothing
 	animation: string?, -- "rbxassetid://..." (nil = code-made motion, see WhirlPose)
 	hitEvent: string?, -- marker in the animation where the hit lands
 	cancelable: boolean?, -- jumping or dodging stops the move
@@ -79,6 +82,7 @@ local MOVES: { [MoveId]: Move } = {
 		forwardOffset = 0,
 		knockback = 0,
 		ultCharge = 5,
+		manaCost = 0,
 		animation = "rbxassetid://99366596484494",
 		hitEvent = "hit",
 		cancelable = true,
@@ -97,6 +101,7 @@ local MOVES: { [MoveId]: Move } = {
 		forwardOffset = 0,
 		knockback = 0,
 		ultCharge = 5,
+		manaCost = 0,
 		animation = "rbxassetid://99264142973670",
 		hitEvent = "hit",
 		cancelable = true,
@@ -115,6 +120,7 @@ local MOVES: { [MoveId]: Move } = {
 		forwardOffset = 0,
 		knockback = 25,
 		ultCharge = 8,
+		manaCost = 0,
 		animation = "rbxassetid://121565753754542",
 		hitEvent = "hit",
 		cancelable = true,
@@ -140,18 +146,21 @@ local MOVES: { [MoveId]: Move } = {
 		forwardOffset = 0,
 		knockback = 0,
 		ultCharge = 10,
+		manaCost = 15,
 		animation = SwordThrow.ANIMATION_ID,
 		multiplierByLevel = THROW_DAMAGE_BY_LEVEL,
 	}),
 	-- Jump up and slam straight down: hits everything within 16 studs of
 	-- where you land, the moment you hit the ground. The animation carries
 	-- you about 9.4 studs forward (see GroundSlam); you can't walk or jump
-	-- until it ends, but from the impact on you can dodge out of it.
+	-- until it ends, but from the impact on you can dodge out of it. (It
+	-- takes so long that below about 500% plain swings would hurt a single
+	-- enemy more.)
 	Skill = move({
 		id = "Skill",
 		action = "Skill",
 		displayName = "Ground Slam",
-		multiplier = 3.5,
+		multiplier = 5,
 		hitTimes = { GroundSlam.IMPACT_TIME },
 		duration = GroundSlam.LENGTH,
 		cooldown = 8,
@@ -161,6 +170,7 @@ local MOVES: { [MoveId]: Move } = {
 		forwardOffset = 0,
 		knockback = 50,
 		ultCharge = 12,
+		manaCost = 25,
 		animation = GroundSlam.ANIMATION_ID,
 		hitEvent = GroundSlam.LAND_EVENT,
 		dodgeAfterHit = true,
@@ -182,6 +192,7 @@ local MOVES: { [MoveId]: Move } = {
 		forwardOffset = 0,
 		knockback = 15,
 		ultCharge = 0,
+		manaCost = 40,
 	}),
 	-- The dash lasts `duration`: Joseph's dodge animations (Shared/Combat/
 	-- Dodge) leap or roll for about 0.4 of their ~0.5 seconds.
@@ -199,6 +210,7 @@ local MOVES: { [MoveId]: Move } = {
 		forwardOffset = 0,
 		knockback = 0,
 		ultCharge = 0,
+		manaCost = 0,
 	}),
 }
 table.freeze(MOVES)

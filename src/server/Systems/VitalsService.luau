@@ -14,8 +14,9 @@
 --   Refills at STAMINA_REGEN per second, starting STAMINA_REGEN_DELAY
 --   seconds after you last spent any.
 -- Mana
---   Refills at MANA_REGEN per second. Nothing spends it yet; trySpend works
---   for it when skills start costing mana.
+--   Refills at MANA_REGEN per second. Abilities spend it (their manaCost in
+--   WarriorKit): CombatService calls trySpend. The bar is as big as the
+--   Intelligence stat: StatsService calls setMaxMana.
 --
 -- Both refill completely when your character (re)spawns.
 
@@ -60,7 +61,9 @@ end
 
 -- Writes the attribute if the rounded value changed.
 local function publish(player: Player, state: VitalState, vital: Vital)
-	local value = math.floor(valueOf(state, vital) * 10 + 0.5) / 10
+	-- Rounded down, so a client never thinks it can pay for something the
+	-- server will refuse.
+	local value = math.floor(valueOf(state, vital) * 10) / 10
 	if state.published[vital] ~= value then
 		state.published[vital] = value
 		player:SetAttribute(vital, value)
@@ -69,7 +72,7 @@ end
 
 local function refill(player: Player, state: VitalState)
 	state.stamina = VITALS.MAX_STAMINA
-	state.mana = VITALS.MAX_MANA
+	state.mana = maxOf(player, "Mana")
 	state.sprinting = false
 	publish(player, state, "Stamina")
 	publish(player, state, "Mana")
@@ -98,7 +101,7 @@ local function tick(dt: number)
 		elseif now - state.lastStaminaSpend >= VITALS.STAMINA_REGEN_DELAY then
 			state.stamina = math.min(VITALS.MAX_STAMINA, state.stamina + VITALS.STAMINA_REGEN * dt)
 		end
-		state.mana = math.min(VITALS.MAX_MANA, state.mana + VITALS.MANA_REGEN * dt)
+		state.mana = math.min(maxOf(player, "Mana"), state.mana + VITALS.MANA_REGEN * dt)
 		publish(player, state, "Stamina")
 		publish(player, state, "Mana")
 	end
@@ -125,20 +128,32 @@ local function onPlayerAdded(player: Player)
 	end
 	local state: VitalState = {
 		stamina = VITALS.MAX_STAMINA,
-		mana = VITALS.MAX_MANA,
+		mana = maxOf(player, "Mana"),
 		lastStaminaSpend = 0,
 		sprinting = false,
 		published = {},
 	}
 	states[player] = state
 	player:SetAttribute("MaxStamina", VITALS.MAX_STAMINA)
-	player:SetAttribute("MaxMana", VITALS.MAX_MANA)
+	player:SetAttribute("MaxMana", maxOf(player, "Mana")) -- (stats can come first)
 	refill(player, state)
 	player.CharacterAdded:Connect(function()
 		if states[player] == state then
 			refill(player, state)
 		end
 	end)
+end
+
+-- Sets how much mana the player can hold. What a bigger bar adds starts
+-- empty, or taking a ring off and on would be free mana.
+function VitalsService.setMaxMana(player: Player, amount: number)
+	local most = math.max(1, math.floor(amount + 0.5))
+	player:SetAttribute("MaxMana", most)
+	local state = states[player]
+	if state then
+		state.mana = math.min(state.mana, most)
+		publish(player, state, "Mana")
+	end
 end
 
 -- True if the player has at least `amount` of `vital` right now.
