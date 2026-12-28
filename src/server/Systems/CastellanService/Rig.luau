@@ -27,6 +27,9 @@ local BURGUNDY = Color3.fromRGB(112, 30, 38)
 local LEATHER = Color3.fromRGB(64, 45, 34)
 local SPECTRAL = Color3.fromRGB(160, 224, 210)
 local GLOW = Color3.fromRGB(120, 232, 200)
+-- What that glow throws on things near it: pale, or his dark armour turns
+-- green.
+local GLOW_LIGHT = Color3.fromRGB(222, 240, 234)
 local BONE = Color3.fromRGB(206, 196, 172)
 local STONE = Color3.fromRGB(92, 94, 100)
 
@@ -182,9 +185,9 @@ function Rig.castellan(groundCFrame: CFrame, displayName: string, maxHealth: num
 	detail("Buckle", torso, Vector3.new(0.55, 0.45, 0.12), at(0, -0.94, -0.83), TRIM)
 	local core = detail("SoulCore", torso, Vector3.new(0.5, 1.5, 0.5), at(0, 0.6, -0.55), LIGHT)
 	local glow = Instance.new("PointLight")
-	glow.Color = GLOW
-	glow.Brightness = 0.8
-	glow.Range = 16
+	glow.Color = GLOW_LIGHT
+	glow.Brightness = 0.35
+	glow.Range = 12
 	glow.Shadows = false
 	glow.Parent = core
 
@@ -441,9 +444,9 @@ function Rig.anchor(groundCFrame: CFrame, displayName: string, maxHealth: number
 		LIGHT
 	)
 	local glow = Instance.new("PointLight")
-	glow.Color = GLOW
-	glow.Brightness = 1.2
-	glow.Range = 14
+	glow.Color = GLOW_LIGHT
+	glow.Brightness = 0.5
+	glow.Range = 10
 	glow.Parent = light
 	return model
 end

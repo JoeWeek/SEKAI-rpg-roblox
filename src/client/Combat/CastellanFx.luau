@@ -32,6 +32,7 @@ export type Show = {
 	stuck: (pillar: Vector3, untilTime: number) -> (),
 	freed: (pillar: Vector3) -> (),
 	whirl: (spin: Castellan.WhirlSpin) -> (),
+	knocked: (player: Player, from: Vector3) -> (),
 	roar: (startedAt: number) -> (),
 	stunned: (untilTime: number) -> (),
 	anchorBroke: (at: Vector3) -> (),
@@ -78,6 +79,14 @@ local LEAP_BREAK: SlamFx.BreakSpec = {
 	spread = 0.06,
 	rubble = 8,
 	rubbleSize = NumberRange.new(0.3, 0.7),
+}
+
+-- The whirl's rings of wind, one for each of VfxPack.WIND_RINGS: how high
+-- they lie, their size as a share of the chain's reach, and degrees a second.
+local FLOOR_WIND = {
+	{ height = 1.2, size = 1.16, spin = 420 },
+	{ height = 2, size = 0.98, spin = 520 },
+	{ height = 2.8, size = 0.8, spin = 640 },
 }
 
 -- Small helpers -----------------------------------------------------------------
@@ -157,8 +166,61 @@ local function sweepWind(
 		radius,
 		span,
 		size,
-		life
+		life,
+		nil,
+		true
 	)
+end
+
+-- Rings of wind lying over the floor and turning, `reach` studs across to
+-- each side (Joseph's Tornado-01 swirls). Switch the emitters off and
+-- destroy it a second later.
+local function floorWind(
+	at: Vector3,
+	reach: number,
+	leftwards: boolean
+): (Part, { ParticleEmitter })
+	local holder = ghostPart(Vector3.one * 0.2, CFrame.new(at))
+	local emitters: { ParticleEmitter } = {}
+	for index, texture in VfxPack.WIND_RINGS do
+		local spot = Instance.new("Attachment")
+		spot.Position = UP * FLOOR_WIND[index].height
+		spot.Parent = holder
+		local size = reach * FLOOR_WIND[index].size
+		local spin = FLOOR_WIND[index].spin
+		local ring = Instance.new("ParticleEmitter")
+		ring.Texture = texture
+		ring.Color = ColorSequence.new(Color3.fromRGB(205, 212, 208))
+		ring.LightEmission = 0.3
+		ring.LightInfluence = 0.3
+		-- Flat: they lie across the way they (barely) fly, which is up.
+		ring.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+		ring.EmissionDirection = Enum.NormalId.Top
+		ring.SpreadAngle = Vector2.zero
+		ring.Speed = NumberRange.new(0.05)
+		ring.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.85),
+			NumberSequenceKeypoint.new(0.3, size),
+			NumberSequenceKeypoint.new(1, size * 1.06),
+		})
+		ring.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.15, 0.35),
+			NumberSequenceKeypoint.new(0.6, 0.5),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		ring.Rotation = NumberRange.new(0, 360)
+		-- (Positive turns anticlockwise seen from above, checked in Studio.)
+		ring.RotSpeed = if leftwards
+			then NumberRange.new(spin * 0.85, spin)
+			else NumberRange.new(-spin, -spin * 0.85)
+		ring.Lifetime = NumberRange.new(0.6, 0.75)
+		ring.Rate = 4
+		ring.Parent = spot
+		table.insert(emitters, ring)
+	end
+	holder.Parent = Fx.folder()
+	return holder, emitters
 end
 
 -- Speed lines rushing along a line (Joseph's "vfx pack" Line2).
@@ -430,8 +492,8 @@ local function show(model: Model): Show
 	local function slamLanding(warning: Warning)
 		local center = warning.at
 		local params = SlamFx.groundParams()
-		-- Three in a row: clear the last one's slabs before the next.
-		local hold = if warning.speed > 1 then 0.9 else 2.4
+		-- The slabs are gone before his next attack marks the floor.
+		local hold = if warning.speed > 1 then 0.7 else 1
 		SlamFx.breakGround(params, center, SLAM_BREAK, hold)
 		SlamFx.throwDirt(
 			center,
@@ -523,6 +585,7 @@ local function show(model: Model): Show
 
 	-- Chain Hook ---------------------------------------------------------------------
 
+	local hauls = 0 -- counts them, so an old one can't free you from a new one
 	local caught: { distance: number, at: number }? = nil
 	local freedAt: number? = nil
 	local lastThrow: Castellan.HookThrow? = nil
@@ -605,8 +668,8 @@ local function show(model: Model): Show
 		end)
 	end
 
-	-- You've been hooked: hauled along the ground to right in front of him.
-	local function dragMe(throw: Castellan.HookThrow)
+	-- Moves your character across the ground to `goal`, whatever you press.
+	local function haulMe(goal: Vector3, seconds: number)
 		local character = player.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root == nil or not root:IsA("BasePart") then
@@ -616,8 +679,6 @@ local function show(model: Model): Show
 		if attachment == nil or not attachment:IsA("Attachment") then
 			return
 		end
-		local seconds = Castellan.HOOK.PULL_TIME
-		local goal = throw.from + throw.facing * Castellan.HOOK.PULL_TO
 		local pull = Instance.new("LinearVelocity")
 		pull.Attachment0 = attachment
 		pull.RelativeTo = Enum.ActuatorRelativeTo.World
@@ -625,11 +686,37 @@ local function show(model: Model): Show
 		pull.MaxAxesForce = Vector3.new(1e5, 0, 1e5)
 		pull.VectorVelocity = Castellan.flat(goal - root.Position) / seconds
 		pull.Parent = root
-		MoveSpeed.set("Hooked", 0)
+		hauls += 1
+		local mine = hauls
+		MoveSpeed.set("Hauled", 0)
 		task.delay(seconds, function()
 			pull:Destroy()
-			MoveSpeed.set("Hooked", nil)
+			if hauls == mine then
+				MoveSpeed.set("Hauled", nil)
+			end
 		end)
+	end
+
+	-- You've been hooked: hauled to right in front of him.
+	local function dragMe(throw: Castellan.HookThrow)
+		haulMe(throw.from + throw.facing * Castellan.HOOK.PULL_TO, Castellan.HOOK.PULL_TIME)
+	end
+
+	-- The slam caught you: thrown back out from under him.
+	local function knockMe(from: Vector3)
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root == nil or not root:IsA("BasePart") then
+			return
+		end
+		local out = Castellan.flat(root.Position - from)
+		if out.Magnitude < Castellan.SLAM.KNOCK_TO then
+			-- Right under him: back the way you were facing.
+			local away = if out.Magnitude > 0.5
+				then out.Unit
+				else -Castellan.flat(root.CFrame.LookVector).Unit
+			haulMe(from + away * Castellan.SLAM.KNOCK_TO, Castellan.SLAM.KNOCK_TIME)
+		end
 	end
 
 	-- Chain Whirl --------------------------------------------------------------------
@@ -640,12 +727,10 @@ local function show(model: Model): Show
 		local reach = Castellan.WHIRL.REACH
 		local windup = 0.45
 		local chain: ChainDrawer.Chain? = nil
+		local wind: Part? = nil
+		local rings: { ParticleEmitter } = {}
 		for index = 1, #turns - 1 do
 			at(turns[index], function()
-				local seconds = turns[index + 1] - turns[index]
-				-- Two crescents half a turn apart, so the wind keeps going round.
-				sweepWind(spin.at + UP * 1.8, spin.facing, true, reach - 3, 330, 2.6, seconds)
-				sweepWind(spin.at + UP * 3, -spin.facing, true, reach - 9, 300, 2, seconds * 0.8)
 				SlamFx.kickDust(spin.at, DUST, 40)
 				Fx.sound("SwingHeavy", spin.at, 1.3, 0.7)
 				shakeFrom(spin.at, 0.3, 40)
@@ -663,6 +748,12 @@ local function show(model: Model): Show
 				current = ChainDrawer.new(reach + 6)
 				chain = current
 				holdHook(false)
+			end
+			if wind == nil and now >= first - 0.15 then
+				wind, rings = floorWind(spin.at, reach, true)
+				for _, ring in rings do
+					ring:Emit(1)
+				end
 			end
 			-- Turns so far (a little behind the start while it winds up), and
 			-- how far out the chain is.
@@ -701,6 +792,16 @@ local function show(model: Model): Show
 		end, function()
 			if chain then
 				chain.destroy()
+			end
+			-- The last of the wind blows itself out.
+			for _, ring in rings do
+				ring.Enabled = false
+			end
+			local left = wind
+			if left then
+				task.delay(1, function()
+					left:Destroy()
+				end)
 			end
 			holdHook(true)
 		end)
@@ -1061,6 +1162,16 @@ local function show(model: Model): Show
 			topple(pillar)
 		end,
 		whirl = whirl,
+		knocked = function(who, from)
+			local character = who.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if root and root:IsA("BasePart") then
+				SlamFx.kickDust(root.Position - UP * 3, DUST, 12)
+			end
+			if who == player then
+				knockMe(from)
+			end
+		end,
 		roar = function(startedAt)
 			at(startedAt + 1.05, function()
 				local center = rootPosition()

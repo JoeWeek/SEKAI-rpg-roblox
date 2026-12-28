@@ -41,6 +41,7 @@ export type Attack = {
 --   "Stuck",   model, pillar Vector3, until      the hook is stuck in a pillar
 --   "Freed",   model, pillar Vector3             he tore it out: the pillar breaks
 --   "Whirl",   model, WhirlSpin                  the chain spins round him
+--   "Knocked", model, player, from Vector3       the slam threw them back from here
 --   "Stunned", model, until                      the ward broke
 --   "AnchorBroke", model, position               one of the ward's anchors is gone
 --   "Blocked", model                             (to one player) your hit did nothing
@@ -140,6 +141,8 @@ Castellan.SLAM = table.freeze({
 	RING_SPEED = 38, -- studs a second
 	RING_REACH = 46, -- how far out the ring runs
 	RING_HEIGHT = 1.4, -- feet higher than this and it passes under you
+	KNOCK_TO = 13, -- whoever it hits is thrown this far from the middle
+	KNOCK_TIME = 0.3,
 	IN_A_ROW = 3, -- in the last phase
 })
 

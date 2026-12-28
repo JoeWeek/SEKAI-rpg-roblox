@@ -8,6 +8,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Castellan = require(ReplicatedStorage.Shared.Combat.Castellan)
@@ -28,6 +29,12 @@ type Boss = {
 local NAMES = Castellan.ATTRIBUTES
 local BLOCKED_COLOR = Color3.fromRGB(170, 235, 220)
 local BLOCKED_EVERY = 0.4 -- seconds between "IMMUNE" texts
+
+-- You can't stand inside him: closer to his middle than this (studs, across
+-- the ground) and you're eased out, unless he's in the air over you.
+local BODY_RADIUS = 3.4
+local EASE_OUT_SPEED = 26 -- studs a second
+local OVERHEAD = 9 -- his middle this far above yours
 
 local BossController = {}
 
@@ -150,6 +157,8 @@ local function onBossEvent(kind: string, model: Model?, ...: any)
 		show.freed(a)
 	elseif kind == "Whirl" then
 		show.whirl(a)
+	elseif kind == "Knocked" then
+		show.knocked(a, b)
 	elseif kind == "Stunned" then
 		show.stunned(a)
 	elseif kind == "AnchorBroke" then
@@ -169,8 +178,36 @@ local function onBossEvent(kind: string, model: Model?, ...: any)
 	end
 end
 
+-- Keeps your character out of his body, so he never fills the camera.
+local function easeOut(dt: number)
+	if next(bosses) == nil then
+		return
+	end
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return
+	end
+	for model in bosses do
+		local body = model.PrimaryPart
+		if body == nil or model:GetAttribute(NAMES.FIGHTING) ~= true then
+			continue
+		end
+		local offset = root.Position - body.Position
+		local across = Castellan.flat(offset)
+		if across.Magnitude >= BODY_RADIUS or -offset.Y > OVERHEAD then
+			continue
+		end
+		local away = if across.Magnitude > 0.05
+			then across.Unit
+			else Castellan.flat(body.CFrame.LookVector).Unit
+		root.CFrame += away * math.min(BODY_RADIUS - across.Magnitude, EASE_OUT_SPEED * dt)
+	end
+end
+
 function BossController.start()
 	assert(Players.LocalPlayer, "client only")
+	RunService.PreSimulation:Connect(easeOut)
 	bar = BossBar.new()
 	Remotes.get("BossEvent").OnClientEvent:Connect(onBossEvent)
 
