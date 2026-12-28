@@ -4,7 +4,8 @@
 --
 --   QuestTracker.start()   builds it and keeps it up to date (QuestState)
 --
--- Hidden while a window is open or you're talking to someone.
+-- Hidden while a window is open or you're talking to someone. The dungeon's
+-- own place doesn't have it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 
 local NpcDefs = require(ReplicatedStorage.Shared.Npc.NpcDefs)
 local DailyJobs = require(ReplicatedStorage.Shared.Quests.DailyJobs)
+local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local QuestDefs = require(ReplicatedStorage.Shared.Quests.QuestDefs)
 local QuestLogic = require(ReplicatedStorage.Shared.Quests.QuestLogic)
 local HudEvents = require(script.Parent.HudEvents)
@@ -204,6 +206,9 @@ local function showOrHide()
 end
 
 function QuestTracker.start()
+	if Places.isDungeon() then
+		return
+	end
 	gui = Widgets.make("ScreenGui", {
 		Name = "SekaiQuestTracker",
 		ResetOnSpawn = false,

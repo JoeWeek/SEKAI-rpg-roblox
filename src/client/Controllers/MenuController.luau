@@ -15,6 +15,9 @@
 -- Tab used to show Roblox's player list; that list is turned off so Tab
 -- only opens the Menu.
 --
+-- The dungeon's own place leaves out Quests and Map: they're about the world
+-- outside.
+--
 -- One window at a time. Its key (or its close button) closes it again;
 -- another window's key swaps to that one. While a window is open the
 -- world blurs and dims, the HUD and skill bar hide (HudEvents), and mouse
@@ -30,6 +33,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -56,6 +60,7 @@ for _, name in
 do
 	windowsFolder:WaitForChild(name)
 end
+local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -85,6 +90,9 @@ type Window = {
 
 -- The window ids, which are also their Keybinds actions.
 local KEY_ACTIONS: { WindowName } = { "Inventory", "Profile", "Skills", "Quests", "Map", "Menu" }
+
+-- Windows the dungeon's own place doesn't have.
+local WORLD_ONLY: { [WindowName]: true } = { Quests = true, Map = true }
 
 -- The bottom-left buttons, left to right.
 local BUTTONS: { { id: WindowName, label: string } } = {
@@ -294,6 +302,11 @@ local function fitScale(root: Frame): number
 	return math.clamp(math.min(viewport.X / width, viewport.Y / height), MIN_WINDOW_SCALE, 1)
 end
 
+-- Whether this place has the window at all.
+local function isHere(name: WindowName): boolean
+	return not (WORLD_ONLY[name] and Places.isDungeon())
+end
+
 local close: () -> ()
 
 local function getWindow(name: WindowName): Window
@@ -415,6 +428,9 @@ local function open(name: WindowName, anywhere: boolean?)
 end
 
 local function activate(id: WindowName)
+	if not isHere(id) then
+		return
+	end
 	if HudEvents.openWindow ~= nil and HudEvents.openWindow ~= current then
 		return -- something else has the screen (talking to an NPC)
 	end
@@ -526,7 +542,13 @@ local function buildNav()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Enabled = false,
 	})
-	local count = #BUTTONS
+	local buttons = {}
+	for _, info in BUTTONS do
+		if isHere(info.id) then
+			table.insert(buttons, info)
+		end
+	end
+	local count = #buttons
 	local nav = Widgets.make("Frame", {
 		Name = "Buttons",
 		AnchorPoint = Vector2.new(0, 1),
@@ -538,7 +560,7 @@ local function buildNav()
 	Widgets.autoScale(nav, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
 	Widgets.list(nav, Enum.FillDirection.Horizontal, BUTTON_GAP)
 
-	for index, info in BUTTONS do
+	for index, info in buttons do
 		local button = Widgets.make("TextButton", {
 			Name = info.id,
 			Size = UDim2.fromOffset(BUTTON_SIZE, BUTTON_SIZE),

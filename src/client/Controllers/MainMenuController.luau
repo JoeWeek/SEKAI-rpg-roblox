@@ -2,12 +2,14 @@
 -- MainMenuController: when the main menu (UI/MainMenu) shows, and getting
 -- from it into the world and back (server: CharacterSelectService).
 --
---   Joining      black with SEKAI on it, then the menu. Coming from another
---                place (the dungeon), or in Studio with the attribute
+--   Joining      black with SEKAI on it, then the menu. Coming back from
+--                the dungeon's place, or in Studio with the attribute
 --                SkipMenu on Workspace, there's no menu: you carry on as
 --                the character you played last.
 --   Play/Create  black, your character appears, the world.
 --   Main menu    (in the Menu window) black, the menu again.
+--
+-- The dungeon's own place has no main menu at all.
 --
 -- While it's up it is HudEvents.openWindow, so the HUD, prompts, menu keys
 -- and sword all wait, like for any other window.
@@ -189,9 +191,6 @@ end
 -- Whether this join goes straight into the world (the server decides the
 -- same way; see CharacterSelectService).
 local function skipsMenu(): boolean
-	if Places.isDungeon() then
-		return true
-	end
 	local data = TeleportService:GetLocalPlayerTeleportData()
 	if
 		typeof(data) == "table"
@@ -218,6 +217,9 @@ local function firstLook()
 end
 
 function MainMenuController.start()
+	if Places.isDungeon() then
+		return
+	end
 	request = Remotes.get("MenuRequest")
 	menu = MainMenu.new({
 		play = play,

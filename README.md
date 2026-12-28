@@ -165,6 +165,8 @@ To make it, once:
 
 5. Press Play there: you should start at the foot of the dungeon's stair. Stop, then **File › Publish**.
 
+The main menu, the Quests and Map windows and the quest list at the top right belong to the world, so the dungeon's place doesn't have them (`Places.isDungeon`). Whoever comes through the gate carries on as the character they were playing. Pressing Play there in Studio without a saved character makes one up.
+
 After a change to the code, publish both places: open each one with Rojo connected, then **File › Publish**. The dungeon's place keeps its own copy of ServerStorage › Mobs (the ghosts) and ReplicatedStorage › PlaceAssets (the item models), so copy those over too when they change.
 
 In Studio the gate always leads to the dungeon in the same server, so test the trip itself in the Roblox app after publishing both places.
