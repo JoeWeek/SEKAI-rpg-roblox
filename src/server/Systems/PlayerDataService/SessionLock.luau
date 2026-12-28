@@ -77,6 +77,9 @@ function SessionLock.claim(stored: unknown, lock: Lock, staleAfter: number): (Cl
 		end
 		return "corrupt", nil
 	end
+	if not Schema.canHold(migrated) then
+		return "newerVersion", nil
+	end
 
 	return "claimed", { profile = Schema.reconcile(migrated, now), lock = lock, savedAt = now }
 end

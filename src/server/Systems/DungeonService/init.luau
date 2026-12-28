@@ -47,6 +47,7 @@ local Arena = require(script.Parent.CastellanService.Arena)
 local CombatService = require(script.Parent.CombatService)
 local MobService = require(script.Parent.MobService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local SpawnService = require(script.Parent.SpawnService)
 local Chest = require(script.Chest)
 local Court = require(script.Court)
 local Fittings = require(script.Fittings)
@@ -678,7 +679,7 @@ function DungeonService.init()
 	event = Remotes.get("DungeonEvent")
 	ownPlace = Places.isDungeon()
 	if ownPlace then
-		Players.CharacterAutoLoads = false -- until there's something to stand on
+		SpawnService.holdBack() -- until there's something to stand on
 	end
 	Party.init()
 	Rewards.init()
@@ -729,18 +730,15 @@ local function startOwnPlace()
 			onCharacter(player, character)
 		end)
 	end
-	Players.CharacterAutoLoads = true
 	Players.PlayerAdded:Connect(came)
 	for _, player in Players:GetPlayers() do
 		came(player)
-		if not public then
-			task.spawn(player.LoadCharacterAsync, player)
-		end
 	end
+	SpawnService.open()
 end
 
 -- In the dungeon, or on the way in or out.
-local function isBusy(player: Player): boolean
+function DungeonService.isBusy(player: Player): boolean
 	if visitors[player] or going[player] then
 		return true
 	end
@@ -785,7 +783,7 @@ local function startWorld()
 		Party.start(door, {
 			enter = goIn,
 			follow = follow,
-			busy = isBusy,
+			busy = DungeonService.isBusy,
 		})
 	end
 end

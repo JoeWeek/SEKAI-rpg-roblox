@@ -107,7 +107,7 @@ local Landmarks = {
 	-- The map picture's edges in world studs (north, -Z, is up).
 	MIN = -800,
 	MAX = 800,
-	IMAGE = "",
+	IMAGE = "rbxassetid://110174014908827",
 	-- The RegionExplored activity's key once every place in LIST is found.
 	REGION = "Region1",
 	LIST = LIST,
