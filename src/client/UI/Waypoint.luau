@@ -5,6 +5,8 @@
 -- open, and inside the dungeon.
 --
 --   Waypoint.start()
+--   Waypoint.onScreen()   where on the screen it is, or nil while it's hidden
+--                         or waiting at the edge
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +38,7 @@ local arrow: Frame
 local pointArrow: (number) -> ()
 local target: Vector3? = nil
 local arrived = 0
+local shownAt: Vector2? = nil
 
 local function refreshTarget()
 	local quests = QuestState.data()
@@ -53,6 +56,7 @@ local function onMap(position: Vector3): boolean
 end
 
 local function update()
+	shownAt = nil
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -111,11 +115,16 @@ local function update()
 		arrow.Position = UDim2.new(0.5, direction.X * ARROW_OUT, 0.5, direction.Y * ARROW_OUT)
 		pointArrow(math.deg(math.atan2(direction.X, -direction.Y)))
 	end
+	shownAt = if inside then spot else nil
 	arrow.Visible = not inside
 	distance.Visible = inside
 	distance.Text = `{math.floor(offset.Magnitude + 0.5)} m`
 	marker.Position = UDim2.fromOffset(spot.X, spot.Y)
 	marker.Visible = true
+end
+
+function Waypoint.onScreen(): Vector2?
+	return shownAt
 end
 
 function Waypoint.start()

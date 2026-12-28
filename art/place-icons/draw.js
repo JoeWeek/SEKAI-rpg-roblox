@@ -1,0 +1,11 @@
+const {chromium}=require('playwright');const icons=require('./icons.js');const fs=require('fs');
+const cell=([n,s],i,size=128)=>`<svg x="${(i%4)*128}" y="${Math.floor(i/4)*128}" width="128" height="128" viewBox="-14 -14 156 156"><mask id="m${n}" maskUnits="userSpaceOnUse" x="-14" y="-14" width="156" height="156">${s}</mask><rect x="-14" y="-14" width="156" height="156" fill="#fff" mask="url(#m${n})"/></svg>`;
+const atlas=`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">${icons.map((x,i)=>cell(x,i)).join('')}</svg>`;
+fs.writeFileSync('atlas.svg',atlas);
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:512,height:512}});
+await p.setContent(`<style>body{margin:0}</style>${atlas}`);await p.screenshot({path:'atlas.png',omitBackground:true});
+const uri='data:image/png;base64,'+fs.readFileSync('atlas.png').toString('base64');
+const badge=(i,px,k)=>`<div style="position:relative;display:inline-block;margin:${k}px;width:${px}px;height:${px}px;border-radius:50%;background:linear-gradient(#2a231dee,#14110eee);border:1.5px solid #c9bfae"><div style="position:absolute;inset:${px*0.14}px;background:url(${uri}) -${(i%4)*px*0.72}px -${Math.floor(i/4)*px*0.72}px/${px*0.72*4}px"></div></div>`;
+await p.setViewportSize({width:1000,height:520});
+await p.setContent(`<body style="margin:0;background:linear-gradient(#7d8fa8,#5c7048)">${icons.map((_,i)=>badge(i,100,12)).join('')}<br>${icons.map((_,i)=>badge(i,36,8)).join('')}<br>${icons.map((_,i)=>badge(i,24,8)).join('')}</body>`);
+await p.screenshot({path:'preview.png'});await b.close()})();
