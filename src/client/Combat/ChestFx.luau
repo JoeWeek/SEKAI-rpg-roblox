@@ -392,7 +392,7 @@ local function pourLight(chest: Chest, began: number, seconds: number)
 			burst = true
 			flare:Emit(3)
 			sparks:Emit(EffectLevel.count(60))
-			drift.Rate = 22
+			drift.Rate = 22 * EffectLevel.share()
 			SlamFx.shockwave(chest.all.home.Position, Vector3.yAxis, {
 				from = 5,
 				to = 22,

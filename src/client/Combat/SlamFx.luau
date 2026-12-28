@@ -878,6 +878,7 @@ local function followWind(wind: Wind, body: Vector3, dt: number)
 	wind.follow.CFrame = along
 	wind.streakBox.CFrame = along
 	local rate = math.clamp(speed * WIND_RATE_PER_SPEED, WIND_RATE.Min, WIND_RATE.Max)
+		* EffectLevel.share()
 	for _, ring in wind.followRings do
 		ring.Rate = rate
 	end
@@ -906,7 +907,7 @@ local function startSwirl(wind: Wind, landing: Vector3, up: Vector3)
 	wind.streaks.Enabled = false
 	wind.swirl.CFrame = frameAlong(landing + up * 0.3, up)
 	for _, emitter in wind.swirlEmitters do
-		emitter.Rate = SWIRL_RATE
+		emitter.Rate = SWIRL_RATE * EffectLevel.share()
 		emitter.Enabled = true
 	end
 	wind.gust:Emit(4)
@@ -914,7 +915,7 @@ end
 
 -- The whirlwind thins out as it ends (`progress` 0 to 1).
 local function swirlWind(wind: Wind, progress: number)
-	local rate = SWIRL_RATE * (1 - progress) ^ 1.5
+	local rate = SWIRL_RATE * EffectLevel.share() * (1 - progress) ^ 1.5
 	for _, emitter in wind.swirlEmitters do
 		emitter.Rate = rate
 	end
