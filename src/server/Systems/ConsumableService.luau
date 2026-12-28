@@ -16,7 +16,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
@@ -66,7 +65,7 @@ local function isFull(player: Player, humanoid: Humanoid, vital: Vital): boolean
 	if vital == "Health" then
 		return humanoid.Health >= humanoid.MaxHealth
 	end
-	return VitalsService.has(player, "Mana", Config.VITALS.MAX_MANA)
+	return VitalsService.isFull(player, "Mana")
 end
 
 local function onUse(player: Player, itemId: unknown)

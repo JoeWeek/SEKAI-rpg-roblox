@@ -49,6 +49,15 @@ local function valueOf(state: VitalState, vital: Vital): number
 	return if vital == "Stamina" then state.stamina else state.mana
 end
 
+-- The most this player can have (the published MaxStamina or MaxMana).
+local function maxOf(player: Player, vital: Vital): number
+	local most = player:GetAttribute("Max" .. vital)
+	if typeof(most) == "number" then
+		return most
+	end
+	return if vital == "Stamina" then VITALS.MAX_STAMINA else VITALS.MAX_MANA
+end
+
 -- Writes the attribute if the rounded value changed.
 local function publish(player: Player, state: VitalState, vital: Vital)
 	local value = math.floor(valueOf(state, vital) * 10 + 0.5) / 10
@@ -138,6 +147,11 @@ function VitalsService.has(player: Player, vital: Vital, amount: number): boolea
 	return state ~= nil and valueOf(state, vital) >= amount
 end
 
+-- True if the player's `vital` can't go any higher.
+function VitalsService.isFull(player: Player, vital: Vital): boolean
+	return VitalsService.has(player, vital, maxOf(player, vital))
+end
+
 -- Spends `amount` of `vital` if the player has that much; false (and
 -- nothing spent) if not.
 function VitalsService.trySpend(player: Player, vital: Vital, amount: number): boolean
@@ -161,10 +175,11 @@ function VitalsService.restore(player: Player, vital: Vital, amount: number)
 	if state == nil or amount ~= amount or amount <= 0 then
 		return
 	end
+	local most = maxOf(player, vital)
 	if vital == "Stamina" then
-		state.stamina = math.min(VITALS.MAX_STAMINA, state.stamina + amount)
+		state.stamina = math.min(most, state.stamina + amount)
 	else
-		state.mana = math.min(VITALS.MAX_MANA, state.mana + amount)
+		state.mana = math.min(most, state.mana + amount)
 	end
 	publish(player, state, vital)
 end
