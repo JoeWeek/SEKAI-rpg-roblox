@@ -473,6 +473,332 @@ function IconShapes.boots(color: Color3, trim: Color3, material: Enum.Material?)
 	return look
 end
 
+-- The leather set: boiled leather panels sewn with pale thread, straps in a
+-- darker hide and copper buckles.
+local THREAD = Color3.fromRGB(196, 164, 116)
+local BUCKLE = Color3.fromRGB(196, 112, 68)
+
+-- A row of stitches from `from` to `to`, on a panel facing the front.
+local function stitches(look: Look, from: Vector3, to: Vector3, count: number)
+	local along = to - from
+	local tilt = math.deg(math.atan2(along.Y, along.X))
+	for index = 1, count do
+		table.insert(
+			look,
+			part(
+				Vector3.new(along.Magnitude / count * 0.55, 0.035, 0.03),
+				from + along * ((index - 0.5) / count),
+				THREAD,
+				Enum.Material.Fabric,
+				nil,
+				Vector3.new(0, 0, tilt)
+			)
+		)
+	end
+end
+
+-- A strap's square buckle, facing the front.
+local function buckle(look: Look, at: Vector3, size: number)
+	for _, x in { -1, 1 } do
+		table.insert(
+			look,
+			part(
+				Vector3.new(size * 0.22, size, 0.05),
+				at + Vector3.new(x * size * 0.45, 0, 0),
+				BUCKLE,
+				Enum.Material.Metal
+			)
+		)
+	end
+	for _, y in { -1, 1 } do
+		table.insert(
+			look,
+			part(
+				Vector3.new(size * 0.9, size * 0.22, 0.05),
+				at + Vector3.new(0, y * size * 0.4, 0),
+				BUCKLE,
+				Enum.Material.Metal
+			)
+		)
+	end
+end
+
+-- A cap: a domed crown with a ridge over it, a thick brow band and flaps
+-- over the ears.
+function IconShapes.leatherCap(color: Color3, trim: Color3): Look
+	local leather = Enum.Material.Leather
+	local look: Look = {
+		part(Vector3.one * 1.12, Vector3.new(0, 0.08, 0), color, leather, "Ball"),
+		-- The ridge from brow to nape.
+		part(Vector3.new(0.17, 1.2, 1.2), Vector3.new(0, 0.08, 0), trim, leather, "Cylinder"),
+		-- The brow band, and the lining under it.
+		upright(0.24, 1.2, Vector3.new(0, -0.12, 0), trim, leather),
+		upright(0.3, 1.04, Vector3.new(0, -0.36, 0), color:Lerp(Color3.new(0, 0, 0), 0.4), leather),
+	}
+	for _, side in { -1, 1 } do
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.12, 0.62, 0.5),
+				Vector3.new(side * 0.55, -0.46, 0.02),
+				color,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * 5)
+			)
+		)
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.14, 0.12, 0.54),
+				Vector3.new(side * 0.525, -0.76, 0.02),
+				trim,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * 5)
+			)
+		)
+		stitches(
+			look,
+			Vector3.new(side * 0.12, -0.04, 0.6),
+			Vector3.new(side * 0.42, -0.04, 0.45),
+			3
+		)
+	end
+	buckle(look, Vector3.new(0, -0.12, 0.61), 0.2)
+	return look
+end
+
+-- A tunic: two chest panels laced together, shoulder pads in layers, a belt
+-- and a split skirt.
+function IconShapes.leatherTunic(color: Color3, trim: Color3): Look
+	local leather = Enum.Material.Leather
+	local shade = color:Lerp(Color3.new(0, 0, 0), 0.18)
+	local look: Look = {
+		part(Vector3.new(1.02, 0.98, 0.46), Vector3.new(0, 0.12, 0), shade, leather),
+	}
+	for _, side in { -1, 1 } do
+		-- Chest panel, and the skirt below the belt.
+		table.insert(
+			look,
+			part(Vector3.new(0.45, 0.9, 0.1), Vector3.new(side * 0.265, 0.14, 0.23), color, leather)
+		)
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.5, 0.42, 0.5),
+				Vector3.new(side * 0.28, -0.56, 0.01),
+				color,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * 6)
+			)
+		)
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.52, 0.09, 0.53),
+				Vector3.new(side * 0.302, -0.76, 0.01),
+				trim,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * 6)
+			)
+		)
+		-- Shoulder pads, one over the other.
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.4, 0.16, 0.6),
+				Vector3.new(side * 0.64, 0.36, 0),
+				color,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * -38)
+			)
+		)
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.46, 0.16, 0.66),
+				Vector3.new(side * 0.55, 0.54, 0),
+				trim,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * -24)
+			)
+		)
+		-- Collar.
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.3, 0.14, 0.4),
+				Vector3.new(side * 0.2, 0.66, 0.05),
+				trim,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * 14)
+			)
+		)
+		stitches(
+			look,
+			Vector3.new(side * 0.42, -0.2, 0.29),
+			Vector3.new(side * 0.42, 0.48, 0.29),
+			6
+		)
+	end
+	-- The lacing, crossed.
+	for row = 0, 2 do
+		for _, turn in { -32, 32 } do
+			table.insert(
+				look,
+				part(
+					Vector3.new(0.27, 0.045, 0.04),
+					Vector3.new(0, 0.02 + row * 0.18, 0.3),
+					THREAD,
+					Enum.Material.Fabric,
+					nil,
+					Vector3.new(0, 0, turn)
+				)
+			)
+		end
+	end
+	table.insert(look, part(Vector3.new(1.1, 0.17, 0.58), Vector3.new(0, -0.31, 0), trim, leather))
+	buckle(look, Vector3.new(0, -0.31, 0.31), 0.26)
+	return look
+end
+
+-- Leggings: a belted waist, two legs a little apart, and a patch sewn on
+-- each knee.
+function IconShapes.leatherLeggings(color: Color3, trim: Color3): Look
+	local leather = Enum.Material.Leather
+	local look: Look = {
+		part(Vector3.new(1.0, 0.34, 0.5), Vector3.new(0, 0.56, 0), color, leather),
+		part(Vector3.new(1.06, 0.16, 0.56), Vector3.new(0, 0.7, 0), trim, leather),
+	}
+	for _, side in { -1, 1 } do
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.45, 0.72, 0.46),
+				Vector3.new(side * 0.27, 0.1, 0),
+				color,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * 3)
+			)
+		)
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.38, 0.6, 0.4),
+				Vector3.new(side * 0.305, -0.5, 0),
+				color,
+				leather,
+				nil,
+				Vector3.new(0, 0, side * 3)
+			)
+		)
+		table.insert(
+			look,
+			part(Vector3.new(0.44, 0.12, 0.46), Vector3.new(side * 0.32, -0.78, 0), trim, leather)
+		)
+		-- The knee patch, with its stitches.
+		local knee = Vector3.new(side * 0.29, -0.16, 0.24)
+		table.insert(look, part(Vector3.new(0.34, 0.34, 0.08), knee, trim, leather))
+		for _, y in { -0.12, 0.12 } do
+			stitches(look, knee + Vector3.new(-0.14, y, 0.05), knee + Vector3.new(0.14, y, 0.05), 3)
+		end
+	end
+	buckle(look, Vector3.new(0, 0.7, 0.3), 0.24)
+	return look
+end
+
+-- A pair of boots: a sole, a rounded toe, a turned-down cuff and a strap
+-- over the ankle.
+function IconShapes.leatherBoots(color: Color3, trim: Color3): Look
+	local leather = Enum.Material.Leather
+	local look: Look = {}
+	for _, x in { -0.34, 0.34 } do
+		local function at(y: number, z: number): Vector3
+			return Vector3.new(x, y, z)
+		end
+		table.insert(look, part(Vector3.new(0.4, 0.74, 0.44), at(0.12, -0.14), color, leather))
+		table.insert(look, part(Vector3.new(0.4, 0.28, 0.6), at(-0.3, 0.02), color, leather))
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.4, 0.4, 0.4),
+				at(-0.3, 0.32),
+				color,
+				leather,
+				"Cylinder" -- the toe
+			)
+		)
+		table.insert(look, part(Vector3.new(0.46, 0.1, 0.96), at(-0.48, 0.09), trim, leather))
+		table.insert(look, part(Vector3.new(0.5, 0.24, 0.54), at(0.46, -0.14), trim, leather))
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.44, 0.12, 0.5),
+				at(-0.04, -0.1),
+				trim,
+				leather,
+				nil,
+				Vector3.new(14, 0, 0)
+			)
+		)
+		buckle(look, at(-0.08, 0.17), 0.18)
+		stitches(
+			look,
+			at(0.38, 0.14) - Vector3.new(0.2, 0, 0),
+			at(0.38, 0.14) + Vector3.new(0.2, 0, 0),
+			4
+		)
+	end
+	return look
+end
+
+-- A hide rolled up and tied with a strap, its loose end hanging out.
+function IconShapes.leatherRoll(color: Color3, trim: Color3): Look
+	local leather = Enum.Material.Leather
+	local inside = color:Lerp(Color3.fromRGB(214, 176, 128), 0.55)
+	local look: Look = {
+		part(Vector3.new(1.35, 0.78, 0.78), Vector3.new(0, 0.06, 0), color, leather, "Cylinder"),
+		-- The end of the hide, coming off the roll and lying flat.
+		part(
+			Vector3.new(1.3, 0.1, 0.8),
+			Vector3.new(0, -0.32, 0.42),
+			color,
+			leather,
+			nil,
+			Vector3.new(8, 0, 0)
+		),
+	}
+	-- The rings of the roll, seen at both ends.
+	for _, side in { -1, 1 } do
+		for index, width in { 0.64, 0.46, 0.28 } do
+			table.insert(
+				look,
+				part(
+					Vector3.new(0.03, width, width),
+					Vector3.new(side * (0.67 + index * 0.012), 0.06, 0),
+					if index % 2 == 1 then inside else color,
+					leather,
+					"Cylinder"
+				)
+			)
+		end
+	end
+	for _, x in { -0.34, 0.34 } do
+		table.insert(
+			look,
+			part(Vector3.new(0.13, 0.84, 0.84), Vector3.new(x, 0.06, 0), trim, leather, "Cylinder")
+		)
+	end
+	return look
+end
+
 -- A round shield facing the front, with a metal boss.
 function IconShapes.shield(color: Color3, trim: Color3, material: Enum.Material?): Look
 	return {

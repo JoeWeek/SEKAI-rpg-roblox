@@ -21,7 +21,7 @@ local rows: { ItemTypes.ItemRow } = {
 		slot = "Helmet",
 		stats = { Defense = 2 },
 		note = "Stitched from boiled leather.",
-		icon = IconShapes.helm(LEATHER, LEATHER_TRIM, Enum.Material.Leather),
+		icon = IconShapes.leatherCap(LEATHER, LEATHER_TRIM),
 	},
 	{
 		id = "IronHelm",
@@ -42,7 +42,7 @@ local rows: { ItemTypes.ItemRow } = {
 		slot = "Chest",
 		stats = { Defense = 3, Health = 10 },
 		note = "Warm, and better than nothing.",
-		icon = IconShapes.chest(LEATHER, LEATHER_TRIM, Enum.Material.Leather),
+		icon = IconShapes.leatherTunic(LEATHER, LEATHER_TRIM),
 	},
 	{
 		id = "ChainmailHauberk",
@@ -63,7 +63,7 @@ local rows: { ItemTypes.ItemRow } = {
 		slot = "Legs",
 		stats = { Defense = 2 },
 		note = "Patched at both knees.",
-		icon = IconShapes.legs(LEATHER, LEATHER_TRIM, Enum.Material.Leather),
+		icon = IconShapes.leatherLeggings(LEATHER, LEATHER_TRIM),
 	},
 	{
 		id = "LeatherBoots",
@@ -73,7 +73,7 @@ local rows: { ItemTypes.ItemRow } = {
 		slot = "Boots",
 		stats = { Defense = 1, Speed = 1 },
 		note = "Broken in on the village roads.",
-		icon = IconShapes.boots(LEATHER, LEATHER_TRIM, Enum.Material.Leather),
+		icon = IconShapes.leatherBoots(LEATHER, LEATHER_TRIM),
 	},
 	{
 		id = "WayfarerBoots",
