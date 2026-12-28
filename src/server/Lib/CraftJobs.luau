@@ -227,8 +227,8 @@ function CraftJobs.new(options: Options): Jobs
 	Players.PlayerRemoving:Connect(function(player)
 		stop(player, "stopped")
 	end)
-	-- Another character's bag is a different bag.
-	PlayerDataService.activeCharacterChanged:connect(function(player)
+	-- Back at the main menu, or on to another character (and another bag).
+	PlayerDataService.characterLeaving:connect(function(player)
 		stop(player, "stopped")
 	end)
 
