@@ -4,12 +4,13 @@
 --   Settings    sound volumes, XP popups and damage numbers
 --   Graphics    presets, shadows, effects, brightness... (GraphicsPage)
 --   Controls    every key; click one to change it (ControlsPage)
---   Characters  switching characters (coming)
+--   Main menu   leaves the world, to switch characters (MainMenuController)
 --   Map         the world map (coming)
 --
 -- Everything on the first three is saved with the account
 -- (SettingsController).
 
+local HudEvents = require(script.Parent.Parent.HudEvents)
 local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Parent.Widgets)
 local ControlsPage = require(script.Parent.ControlsPage)
@@ -32,10 +33,10 @@ local SECTIONS = {
 	{ id = "Settings", label = "Settings" },
 	{ id = "Graphics", label = "Graphics" },
 	{ id = "Controls", label = "Controls" },
-	{ id = "Characters", label = "Characters" },
+	{ id = "MainMenu", label = "Main menu" },
 	{ id = "Map", label = "Map" },
 }
-local COMING_SOON = { Characters = true, Map = true }
+local COMING_SOON = { Map = true }
 
 local GameMenu = {}
 
@@ -105,6 +106,11 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	local nav: WindowParts.Tabs
 	local function show(id: string)
 		if COMING_SOON[id] then
+			return
+		end
+		if id == "MainMenu" then
+			close()
+			HudEvents.toMainMenu:fire()
 			return
 		end
 		stopListening()

@@ -26,6 +26,8 @@
 --   PartyEvent     server -> owner   (kind, ...)     your party, the gate's window, invitations
 --   SettingsRequest client -> server (kind, ...)     load or save your settings; see SettingsService
 --   SettingsEvent  server -> owner   (saved)         your saved settings and keys
+--   MenuRequest    client -> server  (kind, ...)     the main menu; see CharacterSelectService
+--   MenuEvent      server -> owner   (kind, ...)     your characters, what was refused
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -54,6 +56,8 @@ export type RemoteName =
 	| "PartyEvent"
 	| "SettingsRequest"
 	| "SettingsEvent"
+	| "MenuRequest"
+	| "MenuEvent"
 
 local FOLDER_NAME = "Remotes"
 

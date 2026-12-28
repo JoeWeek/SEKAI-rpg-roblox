@@ -7,13 +7,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TeleportService = game:GetService("TeleportService")
-local Workspace = game:GetService("Workspace")
 
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 uiFolder:WaitForChild("Curtain")
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Curtain = require(script.Parent.Parent.UI.Curtain)
 local Fx = require(script.Parent.Parent.Combat.Fx)
+local FaceForward = require(script.Parent.Parent.Movement.FaceForward)
 
 local STUCK_TIME = 75 -- seconds of black at most, whatever happens
 local ARRIVE_TIME = 12 -- seconds to wait for your character and save on arrival
@@ -23,18 +23,6 @@ local player = Players.LocalPlayer
 local DungeonTripController = {}
 
 local trip = 0
-
--- The camera behind you, looking the way you face.
-local function faceForward()
-	local camera = Workspace.CurrentCamera
-	local character = player.Character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if camera and root and root:IsA("BasePart") then
-		local look = root.CFrame.LookVector
-		local from = root.Position - look * 14 + Vector3.new(0, 6, 0)
-		camera.CFrame = CFrame.lookAt(from, root.Position + Vector3.new(0, 2, 0))
-	end
-end
 
 local function depart(title: string?)
 	trip += 1
@@ -55,7 +43,7 @@ end
 
 local function arrived()
 	trip += 1
-	faceForward()
+	FaceForward()
 	Curtain.open()
 end
 

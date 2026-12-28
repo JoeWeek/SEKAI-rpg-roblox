@@ -7,11 +7,17 @@
 --   * on join: claim the session lock and load (kick if it can't load safely)
 --   * every Config.AUTOSAVE_INTERVAL seconds, staggered per player
 --   * whenever saveNow is called (before a teleport to another place)
---   * on leave and on server shutdown (BindToClose): final save + release
+--   * on leave and on server shutdown (BindToClose): final save + release,
+--     tried again for a few minutes if DataStores are down
 --
 -- One account (one DataStore key) holds every character slot. Each character
 -- has its own class, skills, coins, inventory and bank. See Schema.luau for
 -- the saved shape and SessionLock.luau for the locking rules.
+--
+-- Loading an account doesn't start a character: that's selectCharacter's job
+-- (CharacterSelectService calls it once the player has picked one in the main
+-- menu). Until then isLoaded() is false and there's no active character, so
+-- gameplay systems leave the player alone.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -53,6 +59,10 @@ local LOCK_STALE_SECONDS = Config.AUTOSAVE_INTERVAL * 2.5
 local LOCK_WAITS = { 1, 1, 2, 3, 4, 6, 8 }
 -- Roblox gives BindToClose about 30 seconds.
 local SHUTDOWN_TIMEOUT = if IS_STUDIO then 5 else 25
+-- A final save that fails is tried again this often, this many times. By the
+-- end the lock has gone stale, so another server may have the save by then.
+local FINAL_SAVE_WAIT = 10
+local FINAL_SAVE_TRIES = 10
 local SIZE_WARNING_BYTES = 3_000_000 -- DataStore values max out around 4 MB
 
 local KICK_MESSAGES: { [string]: string } = {
@@ -67,8 +77,13 @@ local PlayerDataService = {}
 
 -- Fires once a player's account has loaded (before a character is picked).
 PlayerDataService.profileLoaded = Signal.new() :: Signal.Signal<Player, AccountProfile>
--- Fires when a player starts playing as a character (on join, or on switch).
+-- Fires when a player starts playing as a character (picked in the menu, or
+-- a switch).
 PlayerDataService.activeCharacterChanged = Signal.new() :: Signal.Signal<Player, CharacterData>
+-- Fires right before a player stops playing as a character, back to the menu
+-- or for another one. It's still the active one, so listeners can settle
+-- what it's owed. (Leaving the game fires profileReleasing instead.)
+PlayerDataService.characterLeaving = Signal.new() :: Signal.Signal<Player, CharacterData>
 -- Fires right before the final save on leave/shutdown. Listeners can write
 -- last-moment state into the profile; anything written after this is lost.
 PlayerDataService.profileReleasing = Signal.new() :: Signal.Signal<Player, AccountProfile>
@@ -150,7 +165,11 @@ local function writeSession(session: Session, release: boolean): boolean
 		return false
 	end
 
-	local snapshot = Schema.deepCopy(session.profile)
+	local snapshot, dropped = Schema.savableCopy(session.profile)
+	if #dropped > 0 then
+		-- One bad number would make every save of this account fail.
+		warn(`[PlayerData] {session.key}: can't save {table.concat(dropped, ", ")}; left out`)
+	end
 	local outcome: string? = nil
 	local ok = withRetry(`save {session.key}`, function()
 		outcome = nil
@@ -239,7 +258,13 @@ local function releaseSession(session: Session)
 		task.wait()
 	end
 	session.saving = true
-	writeSession(session, true)
+	local tries = 1
+	while not writeSession(session, true) and not session.lockLost and tries < FINAL_SAVE_TRIES do
+		-- DataStores are down. This copy is the newest, so hold on to it:
+		-- the lock keeps other servers from loading the older one meanwhile.
+		tries += 1
+		task.wait(FINAL_SAVE_WAIT)
+	end
 	session.saving = false
 
 	if sessions[session.player] == session then
@@ -247,6 +272,20 @@ local function releaseSession(session: Session)
 	end
 	releasingUserIds[session.userId] = nil
 	activeReleases -= 1
+end
+
+-- Stops playing the active character, if there is one.
+local function clearActiveCharacter(session: Session)
+	local character = session.activeCharacter
+	if character == nil then
+		return
+	end
+	PlayerDataService.characterLeaving:fire(session.player, character)
+	character.lastPlayedAt = os.time()
+	session.activeCharacter = nil
+	session.player:SetAttribute("DataLoaded", nil)
+	session.player:SetAttribute("CharacterName", nil)
+	session.player:SetAttribute("CharacterClass", nil)
 end
 
 local function setActiveCharacter(session: Session, character: CharacterData)
@@ -258,6 +297,7 @@ local function setActiveCharacter(session: Session, character: CharacterData)
 	player:SetAttribute("CharacterName", character.name)
 	player:SetAttribute("CharacterClass", character.class)
 	PlayerDataService.activeCharacterChanged:fire(player, character)
+	player:SetAttribute("DataLoaded", true)
 end
 
 local function findCharacter(profile: AccountProfile, characterId: string?): CharacterData?
@@ -267,13 +307,6 @@ local function findCharacter(profile: AccountProfile, characterId: string?): Cha
 		end
 	end
 	return nil
-end
-
-local function newCharacter(session: Session, class: Types.ClassName): CharacterData
-	local name = session.player.DisplayName
-	local character = Schema.newCharacter(HttpService:GenerateGUID(false), name, class, os.time())
-	table.insert(session.profile.characters, character)
-	return character
 end
 
 local function loadPlayer(player: Player)
@@ -287,6 +320,12 @@ local function loadPlayer(player: Player)
 	local waitUntil = os.clock() + SHUTDOWN_TIMEOUT
 	while releasingUserIds[userId] and os.clock() < waitUntil do
 		task.wait(0.25)
+	end
+	if releasingUserIds[userId] then
+		-- Still not saved: loading now would bring back an older copy.
+		loading[player] = nil
+		player:Kick(KICK_MESSAGES.locked)
+		return
 	end
 
 	local key = `account_{userId}`
@@ -344,32 +383,27 @@ local function loadPlayer(player: Player)
 	end
 	sessions[player] = session
 
-	-- Until the character select screen exists: resume the last character,
-	-- or make a Warrior in the first slot for a new account.
-	local character = findCharacter(profile, profile.lastCharacterId) or profile.characters[1]
-	if character == nil then
-		character = newCharacter(session, Config.CLASSES[1])
-	end
-
 	PlayerDataService.profileLoaded:fire(player, profile)
-	setActiveCharacter(session, character)
-	player:SetAttribute("DataLoaded", true)
 end
 
 -- Public API ---------------------------------------------------------------
 
+-- Whether the player is playing a character right now (false while their
+-- account loads and in the main menu).
 function PlayerDataService.isLoaded(player: Player): boolean
 	local session = sessions[player]
-	return session ~= nil and not session.releasing
+	return session ~= nil and not session.releasing and session.activeCharacter ~= nil
 end
 
--- The loaded account, or nil if it hasn't finished loading.
+-- The loaded account, or nil if it hasn't finished loading. (It loads before
+-- a character is picked.)
 function PlayerDataService.getProfile(player: Player): AccountProfile?
 	local session = sessions[player]
 	return if session then session.profile else nil
 end
 
--- The character the player is currently playing, or nil while loading.
+-- The character the player is currently playing, or nil while loading and in
+-- the main menu.
 function PlayerDataService.getActiveCharacter(player: Player): CharacterData?
 	local session = sessions[player]
 	return if session then session.activeCharacter else nil
@@ -380,11 +414,13 @@ function PlayerDataService.getCharacterSlots(player: Player): number
 	return if session then Schema.characterSlots(session.profile) else 0
 end
 
--- Makes a new character in a free slot. Returns the character, or nil and
--- a reason ("notLoaded", "invalidClass", "noFreeSlot").
+-- Makes a new character in a free slot, starting from zero. `name` must have
+-- been checked and filtered (CharacterSelectService does). Returns the
+-- character, or nil and a reason ("notLoaded", "invalidClass", "noFreeSlot").
 function PlayerDataService.createCharacter(
 	player: Player,
-	class: Types.ClassName
+	class: Types.ClassName,
+	name: string
 ): (CharacterData?, string?)
 	local session = sessions[player]
 	if session == nil or session.releasing then
@@ -393,13 +429,36 @@ function PlayerDataService.createCharacter(
 	if not table.find(Config.CLASSES, class) then
 		return nil, "invalidClass"
 	end
-	if #session.profile.characters >= Schema.characterSlots(session.profile) then
+	local characters = session.profile.characters
+	if #characters >= Schema.characterSlots(session.profile) then
 		return nil, "noFreeSlot"
 	end
-	return newCharacter(session, class), nil
+	local character = Schema.newCharacter(HttpService:GenerateGUID(false), name, class, os.time())
+	table.insert(characters, character)
+	return character, nil
 end
 
--- Switches the player to one of their characters and respawns them.
+-- Deletes a character for good, with everything it has. Not the one being
+-- played. (Roblox keeps older versions of the whole save for 30 days.)
+function PlayerDataService.deleteCharacter(player: Player, characterId: string): boolean
+	local session = sessions[player]
+	if session == nil or session.releasing then
+		return false
+	end
+	local profile = session.profile
+	local character = findCharacter(profile, characterId)
+	if character == nil or character == session.activeCharacter then
+		return false
+	end
+	table.remove(profile.characters, table.find(profile.characters, character) :: number)
+	if profile.lastCharacterId == characterId then
+		profile.lastCharacterId = nil
+	end
+	return true
+end
+
+-- Starts playing one of the player's characters. Doesn't touch their body:
+-- CharacterSelectService.play does both.
 function PlayerDataService.selectCharacter(player: Player, characterId: string): boolean
 	local session = sessions[player]
 	if session == nil or session.releasing then
@@ -409,10 +468,18 @@ function PlayerDataService.selectCharacter(player: Player, characterId: string):
 	if character == nil or character == session.activeCharacter then
 		return false
 	end
+	clearActiveCharacter(session)
 	setActiveCharacter(session, character)
-	if player.Character then
-		player:LoadCharacterAsync()
+	return true
+end
+
+-- Stops playing the active character (back to the main menu).
+function PlayerDataService.leaveCharacter(player: Player): boolean
+	local session = sessions[player]
+	if session == nil or session.releasing or session.activeCharacter == nil then
+		return false
 	end
+	clearActiveCharacter(session)
 	return true
 end
 

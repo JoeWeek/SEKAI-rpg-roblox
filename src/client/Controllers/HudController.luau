@@ -622,9 +622,8 @@ local function refresh()
 	if lastCharXp ~= nil and charXp ~= lastCharXp then
 		showXpBar()
 	end
-	if player:GetAttribute("DataLoaded") == true then
-		lastCharXp = charXp
-	end
+	-- (Forgotten in the main menu: the next character has its own XP.)
+	lastCharXp = if player:GetAttribute("DataLoaded") == true then charXp else nil
 	local charLevel, charInto, charNeeded = CharLevel.progress(charXp)
 	levelLabel.Text = `LV {charLevel}`
 	xpLabel.Text = if charNeeded > 0
