@@ -320,6 +320,16 @@ function CharacterSelectService.init()
 end
 
 function CharacterSelectService.start()
+	-- The menu's view can stream in while the account loads.
+	local function look(player: Player)
+		if player.Character == nil and not Places.isDungeon() then
+			player.ReplicationFocus = focus
+		end
+	end
+	Players.PlayerAdded:Connect(look)
+	for _, player in Players:GetPlayers() do
+		look(player)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		busy[player] = nil
 		shownNames[player] = nil

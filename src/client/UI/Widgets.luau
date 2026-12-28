@@ -854,7 +854,6 @@ end
 Widgets.HUD_DESIGN_HEIGHT = 900
 Widgets.HUD_MIN_SCALE = 0.6
 
--- Short "pop" on press.
 -- Grows `gui` a little with a springy bounce while the mouse is over it,
 -- and eases it back after.
 function Widgets.hoverBounce(gui: GuiObject, grow: number?)
@@ -868,8 +867,10 @@ function Widgets.hoverBounce(gui: GuiObject, grow: number?)
 	end)
 end
 
+-- Short "pop" on press.
 function Widgets.pop(gui: GuiObject)
-	local scale = gui:FindFirstChild("PopScale")
+	-- (Only one UIScale counts, so it shares hoverBounce's.)
+	local scale = gui:FindFirstChild("HoverScale") or gui:FindFirstChild("PopScale")
 	if scale == nil then
 		scale = make("UIScale", { Name = "PopScale", Parent = gui })
 	end

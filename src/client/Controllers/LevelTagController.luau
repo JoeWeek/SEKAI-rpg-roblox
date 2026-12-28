@@ -1,5 +1,5 @@
 --!strict
--- LevelTagController: draws "Lv 57" and the display name above every
+-- LevelTagController: draws "Lv 57" and the character's name above every
 -- player, in place of Roblox's default name. The tag's color and style come
 -- from the player's character level (Shared/Progression/LevelTags): plain
 -- white below 50, then a new color every 10 levels. Display only: levels
@@ -41,6 +41,12 @@ local function levelOf(player: Player): number?
 	return if typeof(value) == "number" then value else nil
 end
 
+-- The character's name, or their Roblox one until it's there.
+local function nameOf(player: Player): string
+	local value = player:GetAttribute("CharacterName")
+	return if typeof(value) == "string" then value else player.DisplayName
+end
+
 local function sequence(colors: { Color3 }): ColorSequence
 	if #colors < 2 then
 		return ColorSequence.new(colors[1] or WHITE)
@@ -54,7 +60,8 @@ end
 
 local function applyLevel(player: Player, tag: Tag)
 	local level = levelOf(player)
-	tag.gui.Enabled = level ~= nil
+	-- (Nobody's name floats through the main menu's view.)
+	tag.gui.Enabled = level ~= nil and localPlayer:GetAttribute("InMenu") ~= true
 	if level == nil then
 		return
 	end
@@ -145,7 +152,7 @@ local function attach(player: Player, model: Model)
 	name.Name = "PlayerName"
 	name.Position = UDim2.fromOffset(0, 26)
 	name.Size = UDim2.new(1, 0, 0, 18)
-	name.Text = player.DisplayName
+	name.Text = nameOf(player)
 
 	local tag: Tag = {
 		gui = gui,
@@ -183,10 +190,10 @@ local function onPlayerAdded(player: Player)
 				applyLevel(player, tag)
 			end
 		end),
-		player:GetPropertyChangedSignal("DisplayName"):Connect(function()
+		player:GetAttributeChangedSignal("CharacterName"):Connect(function()
 			local tag = tags[player]
 			if tag then
-				tag.name.Text = player.DisplayName
+				tag.name.Text = nameOf(player)
 			end
 		end),
 	}
@@ -212,6 +219,12 @@ function LevelTagController.start()
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
+
+	localPlayer:GetAttributeChangedSignal("InMenu"):Connect(function()
+		for player, tag in tags do
+			applyLevel(player, tag)
+		end
+	end)
 
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
