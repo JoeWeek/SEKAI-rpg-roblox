@@ -120,7 +120,7 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Ectoplasm",
 		kind = "Material",
 		rarity = "Common",
-		note = "Cold to the touch, and it won't hold still. Ghosts leave it behind.",
+		note = "Ghosts leave it behind. It seeps into gear and makes it stronger.",
 		icon = IconShapes.ectoplasm(),
 	},
 	-- The castle dungeon's chest (DungeonService/Rewards).

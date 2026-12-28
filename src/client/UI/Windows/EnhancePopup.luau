@@ -2,10 +2,11 @@
 -- EnhancePopup: the box over the Inventory where a weapon, armour piece or
 -- accessory is enhanced (Shared/Items/Enhance has the rules and prices).
 --
---   Left    the item, big, with its name and level, and a diamond for each
---           level it can have
---   Right   on top, its stats now and, in green, what they'd become; below,
---           what it costs and the Enhance button
+--   Middle        the item, big
+--   Top left      its name and kind
+--   Bottom left   its level: a diamond for each one it can have
+--   Top right     its stats now and, in green, what they'd become
+--   Bottom right  what it costs and the Enhance button
 --
 --   local popup = EnhancePopup.build(root)   root: the Inventory's own frame
 --   popup.open("CopperSword", 3, true)       the +3 sword you're wearing
@@ -46,18 +47,22 @@ type Shown = { def: ItemDefs.ItemDef, plus: number, worn: boolean }
 
 local EnhancePopup = {}
 
-local WIDTH = 860
+local WIDTH = 1060
 local BODY_HEIGHT = 520
 local BODY_TOP = WindowParts.HEADER_HEIGHT + 10
 local PAD = 24
-local DETAIL_WIDTH = 300
+local SIDE_WIDTH = 300 -- the column on each side of the item
+local PICTURE = 420
+local GLOW = 330
+local GLOW_CLEAR = 0.9 -- how see-through its light is
 local ROW = 40
 local ROW_GAP = 6
 -- The item swings this far to each side, once every SWAY_TIME seconds.
 local SWAY = math.rad(28)
 local SWAY_TIME = 6
 local PIP = 14
-local PIP_GAP = 18
+local PIP_GAP = 13
+local PIP_ROW = 46 -- as tall as the Enhance button beside it
 local SPARKS = 14
 -- Seconds to wait for the server's answer before the button works again.
 local ANSWER_WAIT = 3
@@ -109,26 +114,27 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 	local isWaiting = false
 	local refresh: () -> ()
 
-	-- Left: the item -----------------------------------------------------------
+	-- Middle: the item ---------------------------------------------------------
 
 	local stage = make("Frame", {
 		Name = "Item",
-		Position = UDim2.fromOffset(PAD, PAD),
-		Size = UDim2.new(1, -(DETAIL_WIDTH + 4 * PAD), 1, -2 * PAD),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(PICTURE, PICTURE),
 		BackgroundTransparency = 1,
 		Parent = body,
 	})
-	-- Its colour behind it, fading out to the sides and the bottom.
+	-- A round light in its colour behind it.
 	local glow = make("Frame", {
 		Name = "Glow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
-		Size = UDim2.fromOffset(300, 300),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(GLOW, GLOW),
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.9,
+		BackgroundTransparency = GLOW_CLEAR,
 		Parent = stage,
 	})
-	Widgets.corner(glow, 150)
+	Widgets.corner(glow, GLOW / 2)
 	local ring = make("Frame", {
 		Name = "Ring",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -137,23 +143,13 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		BackgroundTransparency = 1,
 		Parent = glow,
 	})
-	Widgets.corner(ring, 170)
+	Widgets.corner(ring, GLOW / 2 + 12)
 	local ringLine = Widgets.stroke(ring, Theme.SILVER, 1, 0.8)
-
-	local name = Widgets.label(stage, "", 24, Theme.TITLE, Theme.FONT_TITLE)
-	name.Size = UDim2.new(1, 0, 0, 30)
-	name.TextXAlignment = Enum.TextXAlignment.Center
-	name.TextTruncate = Enum.TextTruncate.AtEnd
-	local kind = Widgets.label(stage, "", 14, Theme.MUTED)
-	kind.Position = UDim2.fromOffset(0, 31)
-	kind.Size = UDim2.new(1, 0, 0, 18)
-	kind.TextXAlignment = Enum.TextXAlignment.Center
-
 	local picture = make("ViewportFrame", {
 		Name = "Picture",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
-		Size = UDim2.fromOffset(340, 340),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(170, 160, 150),
 		LightColor = Color3.fromRGB(255, 244, 228),
@@ -162,13 +158,56 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		Parent = stage,
 	})
 
+	-- Left: name, level ----------------------------------------------------------
+
+	local about = make("Frame", {
+		Name = "About",
+		Position = UDim2.fromOffset(PAD, PAD),
+		Size = UDim2.new(0, SIDE_WIDTH, 1, -2 * PAD),
+		BackgroundTransparency = 1,
+		Parent = body,
+	})
+	local names = make("Frame", {
+		Name = "Names",
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Parent = about,
+	})
+	Widgets.list(names, Enum.FillDirection.Vertical, 4)
+	local name = Widgets.label(names, "", 26, Theme.TITLE, Theme.FONT_TITLE)
+	name.AutomaticSize = Enum.AutomaticSize.Y
+	name.Size = UDim2.new(1, 0, 0, 30)
+	name.TextWrapped = true
+	name.LayoutOrder = 1
+	local kind = Widgets.label(names, "", 14, Theme.MUTED)
+	kind.Size = UDim2.new(1, 0, 0, 18)
+	kind.LayoutOrder = 2
+
+	local levelBox = make("Frame", {
+		Name = "Level",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Parent = about,
+	})
+	Widgets.list(levelBox, Enum.FillDirection.Vertical, ROW_GAP)
+	local levelTitle = Widgets.titleRule(levelBox, "Level", 0)
+	local levels = Widgets.label(levelTitle, "", 16, Theme.TEXT, Theme.FONT_HEAVY)
+	levels.AutomaticSize = Enum.AutomaticSize.X
+	levels.Size = UDim2.fromOffset(0, 20)
+	levels.RichText = true
+	levels.LayoutOrder = 4
+	local pipStrip = WindowParts.row(levelBox, PIP_ROW, 1)
 	local pipRow = make("Frame", {
-		Name = "Levels",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -4),
+		Name = "Diamonds",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(Enhance.MAX * PIP + (Enhance.MAX - 1) * PIP_GAP, PIP),
 		BackgroundTransparency = 1,
-		Parent = stage,
+		Parent = pipStrip,
 	})
 	local pips: { { frame: Frame, edge: UIStroke } } = {}
 	for level = 1, Enhance.MAX do
@@ -177,23 +216,13 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		pips[level] = { frame = pip, edge = Widgets.stroke(pip, Theme.SILVER, 1, 0.5) }
 	end
 
-	make("Frame", {
-		Name = "Divider",
-		Position = UDim2.new(1, -(DETAIL_WIDTH + 2 * PAD), 0, PAD),
-		Size = UDim2.new(0, 1, 1, -2 * PAD),
-		BackgroundColor3 = Theme.SILVER,
-		BackgroundTransparency = 0.8,
-		BorderSizePixel = 0,
-		Parent = body,
-	})
-
 	-- Right: stats, cost, button -----------------------------------------------
 
 	local detail = make("Frame", {
 		Name = "Detail",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -PAD, 0, PAD),
-		Size = UDim2.new(0, DETAIL_WIDTH, 1, -2 * PAD),
+		Size = UDim2.new(0, SIDE_WIDTH, 1, -2 * PAD),
 		BackgroundTransparency = 1,
 		Parent = body,
 	})
@@ -205,12 +234,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		Parent = detail,
 	})
 	Widgets.list(stats, Enum.FillDirection.Vertical, ROW_GAP)
-	local statTitle = Widgets.titleRule(stats, "Stats", 0)
-	local levels = Widgets.label(statTitle, "", 16, Theme.TEXT, Theme.FONT_HEAVY)
-	levels.AutomaticSize = Enum.AutomaticSize.X
-	levels.Size = UDim2.fromOffset(0, 20)
-	levels.RichText = true
-	levels.LayoutOrder = 4
+	Widgets.titleRule(stats, "Stats", 0)
 	local rows: { GuiObject } = {}
 
 	local priceBox = make("Frame", {
@@ -386,7 +410,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		TweenService:Create(
 			glow,
 			TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ BackgroundTransparency = 0.9 }
+			{ BackgroundTransparency = GLOW_CLEAR }
 		):Play()
 
 		local info = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -394,7 +418,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 			Name = "Burst",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = glow.Position,
-			Size = UDim2.fromOffset(220, 220),
+			Size = UDim2.fromOffset(GLOW * 0.7, GLOW * 0.7),
 			BackgroundTransparency = 1,
 			ZIndex = 3,
 			Parent = stage,
@@ -402,7 +426,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		local round = Widgets.corner(burst, 0)
 		round.CornerRadius = UDim.new(0.5, 0)
 		local line = Widgets.stroke(burst, color, 5, 0)
-		TweenService:Create(burst, info, { Size = UDim2.fromOffset(430, 430) }):Play()
+		TweenService:Create(burst, info, { Size = UDim2.fromOffset(GLOW * 1.4, GLOW * 1.4) }):Play()
 		TweenService:Create(line, info, { Transparency = 1, Thickness = 1 }):Play()
 		for index = 1, SPARKS do
 			local angle = (index + math.random() * 0.6) / SPARKS * 2 * math.pi
