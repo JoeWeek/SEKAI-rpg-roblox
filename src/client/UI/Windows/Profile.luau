@@ -104,6 +104,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	apLabel.AutomaticSize = Enum.AutomaticSize.X
 	apLabel.Size = UDim2.fromOffset(0, 20)
 	apLabel.LayoutOrder = 1
+	Widgets.make("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = apLabel })
 	local closeButton = WindowParts.closeButton(header.right, "Profile", close)
 	closeButton.LayoutOrder = 2
 

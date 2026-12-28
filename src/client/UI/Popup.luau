@@ -256,9 +256,16 @@ function Popup.button(parent: Instance, text: string, accent: boolean?): TextBut
 end
 
 -- A plain button for - and +: `onStep` runs on a press, and again and again
--- while it's held down.
-function Popup.holdButton(parent: Instance, text: string, onStep: () -> ()): TextButton
+-- while it's held down, every `every` seconds.
+function Popup.holdButton(
+	parent: Instance,
+	text: string,
+	onStep: () -> (),
+	every: number?
+): TextButton
 	local button = Popup.button(parent, text)
+	button.TextSize = 24
+	button.FontFace = Theme.FONT_HEAVY
 	local held = 0 -- goes up on every press and release
 	local repeated = false
 	button.Activated:Connect(function()
@@ -274,7 +281,7 @@ function Popup.holdButton(parent: Instance, text: string, onStep: () -> ()): Tex
 			while held == press and button:IsDescendantOf(game) do
 				repeated = true
 				onStep()
-				task.wait(HOLD_EVERY)
+				task.wait(every or HOLD_EVERY)
 			end
 		end)
 	end)

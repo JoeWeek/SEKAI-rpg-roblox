@@ -44,6 +44,8 @@ local STAT_LEFT = 400
 local STAT_WIDTH = 230
 -- Stats one attribute can raise, side by side.
 local STAT_COLUMNS = 2
+-- Seconds between points while + or - is held down.
+local HOLD_EVERY = 0.12
 -- Seconds to wait for the server's answer before Confirm works again.
 local ANSWER_WAIT = 3
 
@@ -206,7 +208,7 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 		})
 		local less = Popup.holdButton(controls, "-", function()
 			try(attribute, -1)
-		end)
+		end, HOLD_EVERY)
 		less.Name = "Less"
 		less.Size = UDim2.fromOffset(42, 42)
 		local count = Widgets.label(controls, "0", 22, Theme.TEXT, Theme.FONT_HEAVY)
@@ -216,7 +218,7 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 		count.TextXAlignment = Enum.TextXAlignment.Center
 		local more = Popup.holdButton(controls, "+", function()
 			try(attribute, 1)
-		end)
+		end, HOLD_EVERY)
 		more.Name = "More"
 		more.AnchorPoint = Vector2.new(1, 0)
 		more.Position = UDim2.fromScale(1, 0)
