@@ -17,7 +17,7 @@
 --     what it gave flies to the player who broke it, "+2 Copper Ore" pops up
 --     over them. Everyone on the server sees it all.
 --   * A node's Depleted attribute (set by the server) hides its resource
---     parts here (the whole rock for `vanish` nodes like coal); when it
+--     parts here (the whole rock for `vanish` nodes, the ore rocks); when it
 --     turns false they grow back in. Crops with `youngAt` show a young,
 --     unripe plant while their "Young" attribute is set (its template is
 --     ReplicatedStorage.PlaceAssets.Crops.<NodeType>Young), and the ripe
