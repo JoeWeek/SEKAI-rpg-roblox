@@ -20,6 +20,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local InventoryService = require(script.Parent.InventoryService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
 local VitalsService = require(script.Parent.VitalsService)
 
 type Vital = "Health" | "Mana"
@@ -150,6 +151,12 @@ function ConsumableService.start()
 	Players.PlayerRemoving:Connect(function(player)
 		readyAt[player] = nil
 		effects[player] = nil
+	end)
+	-- Back at the main menu. (Cooldowns keep running, here and on screen.)
+	PlayerDataService.characterLeaving:connect(function(player)
+		if effects[player] then
+			table.clear(effects[player])
+		end
 	end)
 
 	local elapsed = 0

@@ -8,6 +8,9 @@
 -- Client/Controllers/InventoryController). After that anyone can, and it
 -- disappears after Config.ITEMS.DROP_LIFETIME seconds.
 --
+-- A character's drops are never for the same player's other characters
+-- (nothing is shared between them).
+--
 -- Drops aren't saved: they're gone when the server closes.
 --
 -- Workspace
@@ -23,6 +26,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local PlayerDataService = require(script.Parent.Parent.PlayerDataService)
 
 type Stack = Types.ItemStack
 
@@ -35,6 +40,7 @@ type Drop = {
 	prompt: ProximityPrompt,
 	stack: Stack,
 	ownerId: number,
+	characterId: string?, -- the owner's character it came from
 	publicAt: number,
 	gone: boolean,
 }
@@ -114,11 +120,20 @@ local function groundBelow(origin: Vector3, ignore: { Instance }): Vector3
 	return if hit then hit.Position else origin - Vector3.new(0, 3, 0)
 end
 
+local function characterIdOf(player: Player): string?
+	local character = PlayerDataService.getActiveCharacter(player)
+	return if character then character.id else nil
+end
+
 local function onTriggered(drop: Drop, player: Player)
 	if drop.gone or pickUp == nil then
 		return
 	end
 	if player.UserId ~= drop.ownerId and Workspace:GetServerTimeNow() < drop.publicAt then
+		return
+	end
+	if player.UserId == drop.ownerId and characterIdOf(player) ~= drop.characterId then
+		Remotes.get("Notice"):FireClient(player, "That belongs to another of your characters.")
 		return
 	end
 	-- The prompt's own range is checked on the client only.
@@ -213,6 +228,7 @@ local function place(owner: Player, stack: Stack, near: Vector3, ignore: { Insta
 		prompt = prompt,
 		stack = { id = stack.id, n = stack.n },
 		ownerId = owner.UserId,
+		characterId = characterIdOf(owner),
 		publicAt = now + Config.ITEMS.DROP_PRIVATE_TIME,
 		gone = false,
 	}

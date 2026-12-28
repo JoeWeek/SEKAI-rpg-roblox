@@ -1,0 +1,2414 @@
+{
+  "className": "Model",
+  "properties": {
+    "WorldPivotData": {
+      "OptionalCFrame": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "orientation": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ]
+      }
+    }
+  },
+  "children": [
+    {
+      "name": "Ash",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.3,
+          5.2,
+          5.2
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.0,
+              0.05,
+              0.0
+            ],
+            "orientation": [
+              [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.2039,
+          0.1843,
+          0.1765
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth",
+        "Shape": "Cylinder"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.1237,
+          0.9704,
+          1.5323
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              2.7499,
+              0.3065,
+              -0.021
+            ],
+            "orientation": [
+              [
+                0.9829,
+                -0.0402,
+                0.1794
+              ],
+              [
+                0.0384,
+                0.9992,
+                0.0137
+              ],
+              [
+                -0.1798,
+                -0.0066,
+                0.9837
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.4392,
+          0.4196,
+          0.4
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.0904,
+          0.9417,
+          1.4869
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              2.1436,
+              0.2974,
+              1.7226
+            ],
+            "orientation": [
+              [
+                0.7731,
+                0.1977,
+                -0.6027
+              ],
+              [
+                -0.1531,
+                0.9803,
+                0.1252
+              ],
+              [
+                0.6156,
+                -0.0045,
+                0.7881
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.4941,
+          0.4667,
+          0.4392
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.1766,
+          1.0162,
+          1.6045
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.7192,
+              0.3209,
+              2.6543
+            ],
+            "orientation": [
+              [
+                0.2472,
+                -0.2083,
+                -0.9463
+              ],
+              [
+                0.1018,
+                0.9768,
+                -0.1884
+              ],
+              [
+                0.9636,
+                -0.0497,
+                0.2626
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.4941,
+          0.4667,
+          0.4392
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.1488,
+          0.9921,
+          1.5665
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.9123,
+              0.3133,
+              2.5942
+            ],
+            "orientation": [
+              [
+                -0.345,
+                0.2308,
+                -0.9098
+              ],
+              [
+                0.1954,
+                0.9657,
+                0.1709
+              ],
+              [
+                0.918,
+                -0.1188,
+                -0.3783
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.4941,
+          0.4667,
+          0.4392
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.0857,
+          0.9377,
+          1.4805
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -2.0971,
+              0.2961,
+              1.779
+            ],
+            "orientation": [
+              [
+                -0.7768,
+                -0.038,
+                -0.6286
+              ],
+              [
+                0.0622,
+                0.9887,
+                -0.1365
+              ],
+              [
+                0.6267,
+                -0.1451,
+                -0.7656
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3765,
+          0.3608,
+          0.3529
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.9357,
+          0.8081,
+          1.2759
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -2.7414,
+              0.2552,
+              0.2178
+            ],
+            "orientation": [
+              [
+                -0.9682,
+                0.1915,
+                -0.1609
+              ],
+              [
+                0.1879,
+                0.9815,
+                0.0373
+              ],
+              [
+                0.165,
+                0.0059,
+                -0.9863
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.4392,
+          0.4196,
+          0.4
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.0268,
+          0.8868,
+          1.4002
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -2.1698,
+              0.28,
+              -1.6895
+            ],
+            "orientation": [
+              [
+                -0.5917,
+                0.0106,
+                0.8061
+              ],
+              [
+                0.1308,
+                0.9879,
+                0.083
+              ],
+              [
+                -0.7955,
+                0.1546,
+                -0.586
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3765,
+          0.3608,
+          0.3529
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.0172,
+          0.8785,
+          1.3871
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -1.0121,
+              0.2774,
+              -2.557
+            ],
+            "orientation": [
+              [
+                -0.2469,
+                -0.2209,
+                0.9435
+              ],
+              [
+                -0.1375,
+                0.9718,
+                0.1915
+              ],
+              [
+                -0.9592,
+                -0.0824,
+                -0.2703
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.4392,
+          0.4196,
+          0.4
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.2902,
+          1.1143,
+          1.7594
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.8372,
+              0.3519,
+              -2.6195
+            ],
+            "orientation": [
+              [
+                0.2732,
+                -0.1945,
+                0.9421
+              ],
+              [
+                0.1117,
+                0.9791,
+                0.1697
+              ],
+              [
+                -0.9555,
+                0.0589,
+                0.2892
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3765,
+          0.3608,
+          0.3529
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Stone",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          1.0252,
+          0.8854,
+          1.3981
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              2.1819,
+              0.2796,
+              -1.6739
+            ],
+            "orientation": [
+              [
+                0.8004,
+                0.1136,
+                0.5885
+              ],
+              [
+                -0.166,
+                0.9855,
+                0.0355
+              ],
+              [
+                -0.576,
+                -0.1261,
+                0.8077
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.4941,
+          0.4667,
+          0.4392
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": true,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Log",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          2.6,
+          0.5614,
+          0.5614
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              1.2403,
+              0.72,
+              0.3895
+            ],
+            "orientation": [
+              [
+                0.8647,
+                0.3649,
+                -0.3453
+              ],
+              [
+                -0.4226,
+                0.8999,
+                -0.1074
+              ],
+              [
+                0.2715,
+                0.2388,
+                0.9323
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3216,
+          0.2235,
+          0.1608
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "LogEnd",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.08,
+          0.4491,
+          0.4491
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              2.3817,
+              0.1621,
+              0.7478
+            ],
+            "orientation": [
+              [
+                0.8647,
+                0.3649,
+                -0.3453
+              ],
+              [
+                -0.4226,
+                0.8999,
+                -0.1074
+              ],
+              [
+                0.2715,
+                0.2388,
+                0.9323
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.6392,
+          0.4784,
+          0.3216
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Char",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.95,
+          0.5951,
+          0.5951
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.4188,
+              1.1215,
+              0.1315
+            ],
+            "orientation": [
+              [
+                0.8647,
+                0.3649,
+                -0.3453
+              ],
+              [
+                -0.4226,
+                0.8999,
+                -0.1074
+              ],
+              [
+                0.2715,
+                0.2388,
+                0.9323
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.149,
+          0.1255,
+          0.1216
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Log",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          2.6,
+          0.6563,
+          0.6563
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.011,
+              0.72,
+              1.3
+            ],
+            "orientation": [
+              [
+                -0.0077,
+                -0.6946,
+                -0.7193
+              ],
+              [
+                -0.4226,
+                0.6542,
+                -0.6272
+              ],
+              [
+                0.9063,
+                0.2992,
+                -0.2986
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3216,
+          0.2235,
+          0.1608
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "LogEnd",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.08,
+          0.525,
+          0.525
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.0212,
+              0.1621,
+              2.4962
+            ],
+            "orientation": [
+              [
+                -0.0077,
+                -0.6946,
+                -0.7193
+              ],
+              [
+                -0.4226,
+                0.6542,
+                -0.6272
+              ],
+              [
+                0.9063,
+                0.2992,
+                -0.2986
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.6392,
+          0.4784,
+          0.3216
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Char",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.95,
+          0.6956,
+          0.6956
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.0037,
+              1.1215,
+              0.439
+            ],
+            "orientation": [
+              [
+                -0.0077,
+                -0.6946,
+                -0.7193
+              ],
+              [
+                -0.4226,
+                0.6542,
+                -0.6272
+              ],
+              [
+                0.9063,
+                0.2992,
+                -0.2986
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.149,
+          0.1255,
+          0.1216
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Log",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          2.6,
+          0.6891,
+          0.6891
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -1.241,
+              0.72,
+              0.3873
+            ],
+            "orientation": [
+              [
+                -0.8651,
+                -0.3541,
+                0.3552
+              ],
+              [
+                -0.4226,
+                0.1333,
+                -0.8965
+              ],
+              [
+                0.27,
+                -0.9257,
+                -0.265
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3216,
+          0.2235,
+          0.1608
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "LogEnd",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.08,
+          0.5512,
+          0.5512
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -2.3829,
+              0.1621,
+              0.7438
+            ],
+            "orientation": [
+              [
+                -0.8651,
+                -0.3541,
+                0.3552
+              ],
+              [
+                -0.4226,
+                0.1333,
+                -0.8965
+              ],
+              [
+                0.27,
+                -0.9257,
+                -0.265
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.6392,
+          0.4784,
+          0.3216
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Char",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.95,
+          0.7304,
+          0.7304
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.4191,
+              1.1215,
+              0.1308
+            ],
+            "orientation": [
+              [
+                -0.8651,
+                -0.3541,
+                0.3552
+              ],
+              [
+                -0.4226,
+                0.1333,
+                -0.8965
+              ],
+              [
+                0.27,
+                -0.9257,
+                -0.265
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.149,
+          0.1255,
+          0.1216
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Log",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          2.6,
+          0.5721,
+          0.5721
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.6323,
+              0.72,
+              -1.1358
+            ],
+            "orientation": [
+              [
+                -0.4408,
+                0.7778,
+                -0.448
+              ],
+              [
+                -0.4226,
+                -0.6202,
+                -0.6608
+              ],
+              [
+                -0.7919,
+                -0.102,
+                0.6021
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3216,
+          0.2235,
+          0.1608
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "LogEnd",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.08,
+          0.4577,
+          0.4577
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -1.2143,
+              0.1621,
+              -2.1811
+            ],
+            "orientation": [
+              [
+                -0.4408,
+                0.7778,
+                -0.448
+              ],
+              [
+                -0.4226,
+                -0.6202,
+                -0.6608
+              ],
+              [
+                -0.7919,
+                -0.102,
+                0.6021
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.6392,
+          0.4784,
+          0.3216
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Char",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.95,
+          0.6065,
+          0.6065
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.2135,
+              1.1215,
+              -0.3836
+            ],
+            "orientation": [
+              [
+                -0.4408,
+                0.7778,
+                -0.448
+              ],
+              [
+                -0.4226,
+                -0.6202,
+                -0.6608
+              ],
+              [
+                -0.7919,
+                -0.102,
+                0.6021
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.149,
+          0.1255,
+          0.1216
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Log",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          2.6,
+          0.6013,
+          0.6013
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.7818,
+              0.72,
+              -1.0386
+            ],
+            "orientation": [
+              [
+                0.545,
+                -0.3993,
+                -0.7372
+              ],
+              [
+                -0.4226,
+                -0.8903,
+                0.1697
+              ],
+              [
+                -0.7241,
+                0.2191,
+                -0.654
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.3216,
+          0.2235,
+          0.1608
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "LogEnd",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.08,
+          0.481,
+          0.481
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              1.5013,
+              0.1621,
+              -1.9944
+            ],
+            "orientation": [
+              [
+                0.545,
+                -0.3993,
+                -0.7372
+              ],
+              [
+                -0.4226,
+                -0.8903,
+                0.1697
+              ],
+              [
+                -0.7241,
+                0.2191,
+                -0.654
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.6392,
+          0.4784,
+          0.3216
+        ],
+        "Material": "Wood",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Char",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.95,
+          0.6373,
+          0.6373
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.264,
+              1.1215,
+              -0.3507
+            ],
+            "orientation": [
+              [
+                0.545,
+                -0.3993,
+                -0.7372
+              ],
+              [
+                -0.4226,
+                -0.8903,
+                0.1697
+              ],
+              [
+                -0.7241,
+                0.2191,
+                -0.654
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.149,
+          0.1255,
+          0.1216
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": true,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "HotCoal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.5889,
+          0.4711,
+          0.6478
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.2047,
+              0.28,
+              -0.5868
+            ],
+            "orientation": [
+              [
+                0.8068,
+                0.547,
+                0.2235
+              ],
+              [
+                0.0,
+                0.3783,
+                -0.9257
+              ],
+              [
+                -0.5909,
+                0.7468,
+                0.3052
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.8,
+          0.3294,
+          0.1176
+        ],
+        "Material": "Neon",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Coal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.3771,
+          0.3017,
+          0.4148
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.6981,
+              0.28,
+              -0.9073
+            ],
+            "orientation": [
+              [
+                -0.985,
+                0.1032,
+                0.1386
+              ],
+              [
+                0.0,
+                0.8023,
+                -0.597
+              ],
+              [
+                -0.1728,
+                -0.588,
+                -0.7902
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1725,
+          0.149,
+          0.1412
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "HotCoal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.4388,
+          0.3511,
+          0.4827
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.0701,
+              0.28,
+              1.3458
+            ],
+            "orientation": [
+              [
+                0.6302,
+                0.1696,
+                0.7577
+              ],
+              [
+                0.0,
+                0.9759,
+                -0.2184
+              ],
+              [
+                -0.7764,
+                0.1377,
+                0.615
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.8,
+          0.3294,
+          0.1176
+        ],
+        "Material": "Neon",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Coal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.4156,
+          0.3325,
+          0.4572
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.8889,
+              0.28,
+              0.565
+            ],
+            "orientation": [
+              [
+                -0.231,
+                0.8737,
+                0.4282
+              ],
+              [
+                0.0,
+                0.4401,
+                -0.898
+              ],
+              [
+                -0.973,
+                -0.2074,
+                -0.1016
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1725,
+          0.149,
+          0.1412
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "HotCoal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.4806,
+          0.3845,
+          0.5287
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -1.5664,
+              0.28,
+              0.4743
+            ],
+            "orientation": [
+              [
+                -0.1523,
+                0.5098,
+                -0.8467
+              ],
+              [
+                0.0,
+                -0.8567,
+                -0.5159
+              ],
+              [
+                -0.9883,
+                -0.0786,
+                0.1305
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.8,
+          0.3294,
+          0.1176
+        ],
+        "Material": "Neon",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Coal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.5953,
+          0.4762,
+          0.6548
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1593,
+              0.28,
+              0.3548
+            ],
+            "orientation": [
+              [
+                -0.7724,
+                0.4322,
+                0.4654
+              ],
+              [
+                0.0,
+                0.7327,
+                -0.6805
+              ],
+              [
+                -0.6351,
+                -0.5256,
+                -0.5659
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1725,
+          0.149,
+          0.1412
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "HotCoal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.6039,
+          0.4831,
+          0.6643
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.4786,
+              0.28,
+              1.2045
+            ],
+            "orientation": [
+              [
+                0.8311,
+                0.1597,
+                -0.5328
+              ],
+              [
+                0.0,
+                -0.9579,
+                -0.2871
+              ],
+              [
+                -0.5562,
+                0.2386,
+                -0.7961
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.8,
+          0.3294,
+          0.1176
+        ],
+        "Material": "Neon",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Coal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.4638,
+          0.371,
+          0.5102
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.8014,
+              0.28,
+              -0.7321
+            ],
+            "orientation": [
+              [
+                0.9519,
+                0.0355,
+                0.3044
+              ],
+              [
+                0.0,
+                0.9933,
+                -0.1158
+              ],
+              [
+                -0.3065,
+                0.1103,
+                0.9455
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1725,
+          0.149,
+          0.1412
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "HotCoal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.5402,
+          0.4322,
+          0.5943
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.5053,
+              0.28,
+              -0.1207
+            ],
+            "orientation": [
+              [
+                0.7173,
+                0.433,
+                -0.546
+              ],
+              [
+                0.0,
+                -0.7835,
+                -0.6213
+              ],
+              [
+                -0.6968,
+                0.4457,
+                -0.562
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.8,
+          0.3294,
+          0.1176
+        ],
+        "Material": "Neon",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Coal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.3974,
+          0.3179,
+          0.4371
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              -0.4971,
+              0.28,
+              -0.3446
+            ],
+            "orientation": [
+              [
+                -0.5566,
+                0.1702,
+                0.8132
+              ],
+              [
+                0.0,
+                0.9788,
+                -0.2049
+              ],
+              [
+                -0.8308,
+                -0.114,
+                -0.5448
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1725,
+          0.149,
+          0.1412
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "HotCoal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.5801,
+          0.4641,
+          0.6382
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.1376,
+              0.28,
+              1.0077
+            ],
+            "orientation": [
+              [
+                -0.2688,
+                0.7177,
+                0.6424
+              ],
+              [
+                0.0,
+                0.667,
+                -0.7451
+              ],
+              [
+                -0.9632,
+                -0.2003,
+                -0.1793
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.8,
+          0.3294,
+          0.1176
+        ],
+        "Material": "Neon",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Coal",
+      "className": "Part",
+      "properties": {
+        "Size": [
+          0.3545,
+          0.2836,
+          0.3899
+        ],
+        "CFrame": {
+          "CFrame": {
+            "position": [
+              0.4047,
+              0.28,
+              -0.2313
+            ],
+            "orientation": [
+              [
+                0.6912,
+                0.703,
+                0.1673
+              ],
+              [
+                0.0,
+                0.2316,
+                -0.9728
+              ],
+              [
+                -0.7226,
+                0.6725,
+                0.1601
+              ]
+            ]
+          }
+        },
+        "Color": [
+          0.1725,
+          0.149,
+          0.1412
+        ],
+        "Material": "Slate",
+        "Anchored": true,
+        "CanCollide": false,
+        "CanTouch": false,
+        "CastShadow": false,
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+      }
+    },
+    {
+      "name": "Fire",
+      "className": "Model",
+      "properties": {
+        "WorldPivotData": {
+          "OptionalCFrame": {
+            "position": [
+              0,
+              0.5,
+              0
+            ],
+            "orientation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      "children": [
+        {
+          "name": "Foot",
+          "className": "Part",
+          "properties": {
+            "Size": [
+              2.6,
+              0.2,
+              2.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  0.5,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Transparency": 1,
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Massless": true,
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Middle",
+              "className": "Attachment",
+              "properties": {
+                "Position": [
+                  0,
+                  3.25,
+                  0
+                ]
+              },
+              "children": [
+                {
+                  "name": "Flames",
+                  "className": "ParticleEmitter",
+                  "properties": {
+                    "Texture": "rbxassetid://111123744480143",
+                    "LightEmission": 0,
+                    "LightInfluence": 0,
+                    "Speed": {
+                      "NumberRange": [
+                        0,
+                        0
+                      ]
+                    },
+                    "FlipbookLayout": "Custom",
+                    "FlipbookSizeX": 8,
+                    "FlipbookSizeY": 4,
+                    "FlipbookMode": "Loop",
+                    "FlipbookFramerate": {
+                      "NumberRange": [
+                        17,
+                        21
+                      ]
+                    },
+                    "FlipbookStartRandom": true,
+                    "Lifetime": {
+                      "NumberRange": [
+                        2.4,
+                        2.4
+                      ]
+                    },
+                    "Rate": 0.9,
+                    "Size": {
+                      "NumberSequence": {
+                        "keypoints": [
+                          {
+                            "time": 0,
+                            "value": 2.4,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 0.5,
+                            "value": 2.6,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 1,
+                            "value": 2.4,
+                            "envelope": 0
+                          }
+                        ]
+                      }
+                    },
+                    "Squash": {
+                      "NumberSequence": {
+                        "keypoints": [
+                          {
+                            "time": 0,
+                            "value": 0.38,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 1,
+                            "value": 0.38,
+                            "envelope": 0
+                          }
+                        ]
+                      }
+                    },
+                    "Orientation": "FacingCameraWorldUp",
+                    "Transparency": {
+                      "NumberSequence": {
+                        "keypoints": [
+                          {
+                            "time": 0,
+                            "value": 1,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 0.14,
+                            "value": 0,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 0.82,
+                            "value": 0,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 1,
+                            "value": 1,
+                            "envelope": 0
+                          }
+                        ]
+                      }
+                    },
+                    "LockedToPart": true,
+                    "ZOffset": 0.5,
+                    "Brightness": 1.03
+                  }
+                },
+                {
+                  "name": "Glow",
+                  "className": "ParticleEmitter",
+                  "properties": {
+                    "Texture": "rbxassetid://4509687978",
+                    "LightEmission": 1,
+                    "LightInfluence": 0,
+                    "Speed": {
+                      "NumberRange": [
+                        0,
+                        0
+                      ]
+                    },
+                    "Color": {
+                      "ColorSequence": {
+                        "keypoints": [
+                          {
+                            "time": 0,
+                            "color": [
+                              1.0,
+                              0.4706,
+                              0.1961
+                            ]
+                          },
+                          {
+                            "time": 1,
+                            "color": [
+                              1.0,
+                              0.4706,
+                              0.1961
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    "Lifetime": {
+                      "NumberRange": [
+                        1.6,
+                        1.6
+                      ]
+                    },
+                    "Rate": 2,
+                    "Size": {
+                      "NumberSequence": {
+                        "keypoints": [
+                          {
+                            "time": 0,
+                            "value": 4.8,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 0.5,
+                            "value": 5.4,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 1,
+                            "value": 4.8,
+                            "envelope": 0
+                          }
+                        ]
+                      }
+                    },
+                    "Transparency": {
+                      "NumberSequence": {
+                        "keypoints": [
+                          {
+                            "time": 0,
+                            "value": 1,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 0.5,
+                            "value": 0.92,
+                            "envelope": 0
+                          },
+                          {
+                            "time": 1,
+                            "value": 1,
+                            "envelope": 0
+                          }
+                        ]
+                      }
+                    },
+                    "ZOffset": -1,
+                    "LockedToPart": true
+                  }
+                },
+                {
+                  "name": "Light",
+                  "className": "PointLight",
+                  "properties": {
+                    "Color": [
+                      1.0,
+                      0.6667,
+                      0.4
+                    ],
+                    "Brightness": 0.8,
+                    "Range": 26,
+                    "Shadows": false,
+                    "Tags": [
+                      "FireLight"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Embers",
+              "className": "ParticleEmitter",
+              "properties": {
+                "Texture": "rbxassetid://140726412112590",
+                "LightEmission": 0.4,
+                "LightInfluence": 0,
+                "Speed": {
+                  "NumberRange": [
+                    3,
+                    6
+                  ]
+                },
+                "FlipbookLayout": "Grid4x4",
+                "FlipbookMode": "Loop",
+                "FlipbookFramerate": {
+                  "NumberRange": [
+                    8,
+                    16
+                  ]
+                },
+                "FlipbookStartRandom": true,
+                "Lifetime": {
+                  "NumberRange": [
+                    1.4,
+                    3
+                  ]
+                },
+                "Rate": 6,
+                "Size": {
+                  "NumberSequence": {
+                    "keypoints": [
+                      {
+                        "time": 0,
+                        "value": 0.11,
+                        "envelope": 0.04
+                      },
+                      {
+                        "time": 0.7,
+                        "value": 0.08,
+                        "envelope": 0.03
+                      },
+                      {
+                        "time": 1,
+                        "value": 0,
+                        "envelope": 0
+                      }
+                    ]
+                  }
+                },
+                "Transparency": {
+                  "NumberSequence": {
+                    "keypoints": [
+                      {
+                        "time": 0,
+                        "value": 0,
+                        "envelope": 0
+                      },
+                      {
+                        "time": 1,
+                        "value": 0,
+                        "envelope": 0
+                      }
+                    ]
+                  }
+                },
+                "SpreadAngle": [
+                  18,
+                  18
+                ],
+                "Acceleration": [
+                  0.6,
+                  1.5,
+                  0.3
+                ],
+                "Drag": 0.6,
+                "RotSpeed": {
+                  "NumberRange": [
+                    -90,
+                    90
+                  ]
+                },
+                "EmissionDirection": "Top",
+                "Shape": "Disc",
+                "Brightness": 2,
+                "ZOffset": 1
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ring",
+          "className": "Part",
+          "properties": {
+            "Size": [
+              2.2,
+              0.2,
+              2.2
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  0,
+                  2.1,
+                  0
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Transparency": 1,
+            "Anchored": true,
+            "CanCollide": false,
+            "CanTouch": false,
+            "CanQuery": false,
+            "CastShadow": false,
+            "Massless": true,
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Licks",
+              "className": "ParticleEmitter",
+              "properties": {
+                "Texture": "rbxassetid://81667395212233",
+                "LightEmission": 0,
+                "LightInfluence": 0,
+                "Speed": {
+                  "NumberRange": [
+                    1,
+                    2.2
+                  ]
+                },
+                "FlipbookLayout": "Grid4x4",
+                "FlipbookMode": "OneShot",
+                "Lifetime": {
+                  "NumberRange": [
+                    0.7,
+                    1.2
+                  ]
+                },
+                "Rate": 5,
+                "Size": {
+                  "NumberSequence": {
+                    "keypoints": [
+                      {
+                        "time": 0,
+                        "value": 1.3,
+                        "envelope": 0.35
+                      },
+                      {
+                        "time": 1,
+                        "value": 1.3,
+                        "envelope": 0.35
+                      }
+                    ]
+                  }
+                },
+                "Squash": {
+                  "NumberSequence": {
+                    "keypoints": [
+                      {
+                        "time": 0,
+                        "value": 0.25,
+                        "envelope": 0
+                      },
+                      {
+                        "time": 1,
+                        "value": 0.25,
+                        "envelope": 0
+                      }
+                    ]
+                  }
+                },
+                "Orientation": "FacingCameraWorldUp",
+                "Transparency": {
+                  "NumberSequence": {
+                    "keypoints": [
+                      {
+                        "time": 0,
+                        "value": 0,
+                        "envelope": 0
+                      },
+                      {
+                        "time": 1,
+                        "value": 0,
+                        "envelope": 0
+                      }
+                    ]
+                  }
+                },
+                "EmissionDirection": "Top",
+                "SpreadAngle": [
+                  0,
+                  0
+                ],
+                "Shape": "Disc",
+                "ZOffset": 0.9,
+                "LockedToPart": true,
+                "Brightness": 1.03
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

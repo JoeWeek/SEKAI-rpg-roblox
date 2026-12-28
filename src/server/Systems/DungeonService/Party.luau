@@ -44,7 +44,7 @@ local MISSED_REST = 6 -- seconds before someone who didn't answer can be asked a
 local DECLINED_REST = 60 -- and someone who said no
 local COMING_TIME = 90 -- seconds a seat is kept for someone changing servers
 local ASKS_AT_ONCE = 3 -- invitations one player can have open
-local ARRIVE_TIME = 60 -- seconds to wait for a new player's save
+local ARRIVE_TIME = 60 -- seconds to wait for the body of someone who's starting to play
 
 type Invite = {
 	state: PartyRules.InviteState,
@@ -704,6 +704,9 @@ function Party.arrived(player: Player)
 	if host == nil then
 		return
 	end
+	while player.Parent == Players and not PlayerDataService.isLoaded(player) do
+		task.wait(0.5) -- their save is loading, or they're picking a character
+	end
 	local waitUntil = os.clock() + ARRIVE_TIME
 	while
 		player.Parent == Players
@@ -775,6 +778,10 @@ function Party.start(at: BasePart, does: Trip)
 		leave(player)
 		asks[player] = nil
 		looking[player] = nil
+	end)
+	-- Back to the main menu, or another character.
+	PlayerDataService.characterLeaving:connect(function(player)
+		leave(player)
 	end)
 	FarInvite.start(askedFromAfar, answeredFromAfar)
 	Remotes.get("PartyRequest").OnServerEvent

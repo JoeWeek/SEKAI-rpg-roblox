@@ -63,6 +63,7 @@ local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local CastellanService = require(script.Parent.CastellanService)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
+local CharacterSelectService = require(script.Parent.CharacterSelectService)
 local CoinService = require(script.Parent.CoinService)
 local DungeonService = require(script.Parent.DungeonService)
 local EquipmentService = require(script.Parent.EquipmentService)
@@ -136,12 +137,13 @@ commands.resetskills = function(player)
 end
 
 commands.newchar = function(player)
-	local character, reason = PlayerDataService.createCharacter(player, "Warrior")
+	local character, reason =
+		PlayerDataService.createCharacter(player, "Warrior", player.DisplayName)
 	if character == nil then
 		say(player, `can't make a character: {reason}`)
 		return
 	end
-	PlayerDataService.selectCharacter(player, character.id)
+	CharacterSelectService.play(player, character.id)
 	say(
 		player,
 		`made and switched to a new Warrior ({PlayerDataService.getCharacterSlots(player)} slots)`
@@ -156,7 +158,7 @@ commands.char = function(player, args)
 		say(player, "usage: /char <slot>, with a slot that has a character")
 		return
 	end
-	if PlayerDataService.selectCharacter(player, character.id) then
+	if CharacterSelectService.play(player, character.id) then
 		say(player, `switched to slot {slot}`)
 	else
 		say(player, `already playing slot {slot}`)
