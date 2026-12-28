@@ -93,7 +93,7 @@ local function buildTitle(parent: Instance)
 	local line = make("Frame", {
 		Name = "Line",
 		Position = UDim2.fromOffset(18, 111),
-		Size = UDim2.new(1, -18, 0, 1),
+		Size = UDim2.new(1, -18, 0, 2), -- (thinner, a small screen drops it)
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 		Parent = holder,

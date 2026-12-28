@@ -31,6 +31,8 @@ local BIND = "SekaiMenuCamera"
 local TURN = math.rad(-14) -- the avatar's turn away from the camera
 local GROUND_REACH = 24 -- studs below MenuView.STAND to look for the ground
 local BREATHE_ID = "rbxassetid://507766388" -- Roblox's own idle
+local PLAIN_SKIN = Color3.fromHex("#c99a78")
+local PLAIN_CLOTHES = Color3.fromHex("#4a3f36")
 
 local LIGHT_AT = Vector3.new(-2.5, 3.5, -6) -- up and to the side, in front of the avatar
 
@@ -53,17 +55,26 @@ local nextClear = 0
 -- The avatar -----------------------------------------------------------------
 
 local function newRig(): Model?
+	-- (Studio's test players look like whoever is signed in, so it isn't
+	-- always their own id.)
+	local lookId = if player.CharacterAppearanceId > 0
+		then player.CharacterAppearanceId
+		else player.UserId
 	local ok, result = pcall(function(): Model
-		local look = Players:GetHumanoidDescriptionFromUserIdAsync(player.UserId)
+		local look = Players:GetHumanoidDescriptionFromUserIdAsync(lookId)
 		return Players:CreateHumanoidModelFromDescriptionAsync(look, Enum.HumanoidRigType.R15)
 	end)
 	if not ok then
-		-- Studio's test players have no avatar.
+		-- Roblox couldn't say what they look like: someone plain.
 		ok, result = pcall(function(): Model
-			return Players:CreateHumanoidModelFromDescriptionAsync(
-				Instance.new("HumanoidDescription"),
-				Enum.HumanoidRigType.R15
-			)
+			local plain = Instance.new("HumanoidDescription")
+			for _, part in { "Head", "LeftArm", "RightArm" } do
+				(plain :: any)[`{part}Color`] = PLAIN_SKIN
+			end
+			for _, part in { "Torso", "LeftLeg", "RightLeg" } do
+				(plain :: any)[`{part}Color`] = PLAIN_CLOTHES
+			end
+			return Players:CreateHumanoidModelFromDescriptionAsync(plain, Enum.HumanoidRigType.R15)
 		end)
 	end
 	return if ok then result else nil
@@ -183,7 +194,7 @@ local function prepare(model: Model)
 		at.Parent = root
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 214, 170)
-		light.Brightness = 1.6
+		light.Brightness = 0.55
 		light.Range = 13
 		light.Shadows = false
 		light.Parent = at
