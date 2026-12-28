@@ -353,6 +353,17 @@ commands.gate = function(player)
 	end
 end
 
+commands.party = function(player, args)
+	local invite = (args[2] or ""):lower() == "invite"
+	if not DungeonService.sampleParty(player, invite) then
+		say(player, "there's no gate in this place")
+	elseif invite then
+		say(player, "an invitation from someone who isn't there")
+	else
+		say(player, "the party window, its seats filled (/party invite: an invitation)")
+	end
+end
+
 commands.chest = function(player, args)
 	DungeonService.sampleChest(player, (args[2] or ""):lower() == "clear")
 	say(player, "a dungeon chest in front of you (/chest clear: with what one clear pays)")
@@ -493,7 +504,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /chest, /give, /items, /clearbag, /cleardrops"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /party, /chest, /give, /items, /clearbag, /cleardrops"
 	)
 end
 

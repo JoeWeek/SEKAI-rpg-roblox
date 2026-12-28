@@ -34,7 +34,7 @@ local WindowParts = {}
 WindowParts.HEADER_HEIGHT = 60
 
 -- An X drawn from two bars, `size` across.
-local function cross(parent: Instance, size: number, color: Color3): Frame
+function WindowParts.cross(parent: Instance, size: number, color: Color3): Frame
 	local holder = Widgets.make("Frame", {
 		Name = "Cross",
 		Size = UDim2.fromOffset(size, size),
@@ -86,7 +86,7 @@ function WindowParts.closeButton(
 	local cap = Widgets.keycap(button, "")
 	Keybinds.label(cap, action)
 	cap.LayoutOrder = 1
-	local x = cross(button, 13, Theme.TEXT)
+	local x = WindowParts.cross(button, 13, Theme.TEXT)
 	x.LayoutOrder = 2
 	button.MouseEnter:Connect(function()
 		stroke.Transparency = 0.2
@@ -295,8 +295,13 @@ function WindowParts.tabs(
 	}
 end
 
--- An on/off switch with a diamond knob.
-function WindowParts.toggle(parent: Instance, on: boolean, onChange: (boolean) -> ()): TextButton
+-- An on/off switch with a diamond knob. Also returns a function that sets it
+-- without calling onChange.
+function WindowParts.toggle(
+	parent: Instance,
+	on: boolean,
+	onChange: (boolean) -> ()
+): (TextButton, (boolean) -> ())
 	local button = Widgets.make("TextButton", {
 		Name = "Toggle",
 		Size = UDim2.fromOffset(52, 28),
@@ -320,7 +325,10 @@ function WindowParts.toggle(parent: Instance, on: boolean, onChange: (boolean) -
 		paint()
 		onChange(state)
 	end)
-	return button
+	return button, function(now: boolean)
+		state = now
+		paint()
+	end
 end
 
 -- A 0..1 slider: framed track, accent fill and a diamond knob.

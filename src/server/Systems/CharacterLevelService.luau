@@ -199,6 +199,64 @@ function CharacterLevelService.grantXp(player: Player, amount: number, reason: s
 	return addXp(player, character, amount, reason)
 end
 
+-- What finishing `activity` pays `character` now. Returns the XP (0 if it was
+-- a one-time reward they have), its id in their save, and how many times
+-- they've done it today (daily ones).
+local function worthTo(
+	character: CharacterData,
+	activity: ActivityName,
+	def: Activities.Activity,
+	opts: AwardOptions
+): (number, string, number)
+	local playerLevel = CharLevel.levelFromXp(character.charXp)
+	local contentLevel = if isGoodNumber(opts.contentLevel)
+		then math.clamp(math.floor(opts.contentLevel :: number), 0, CharLevel.MAX_LEVEL)
+		else playerLevel
+	local level = if def.scale == "Player" then playerLevel else contentLevel
+
+	local multiplier = 1
+	local count = 0
+	local id = `{activity}:{if def.limit == "Daily" and not def.perKey then "" else opts.key or ""}`
+	if def.limit == "Once" then
+		if character.activityDone[id] then
+			return 0, id, 0
+		end
+	else
+		if character.activityDay == today() then
+			count = character.activityCounts[id] or 0
+		end
+		if count >= def.fullPerDay then
+			multiplier = def.afterCap
+		end
+	end
+
+	if def.scale == "Content" then
+		multiplier *= CharLevel.outlevelMultiplier(playerLevel, contentLevel)
+	end
+	if def.party then
+		local partySize = if isGoodNumber(opts.partySize) then opts.partySize :: number else 1
+		multiplier *= CharLevel.partyMultiplier(partySize)
+	end
+	local base = Activities.baseFor(activity, opts.rarity)
+	return CharLevel.rewardXp(base, level) * multiplier, id, count
+end
+
+-- What `activity` would pay the player right now, and for a daily one how
+-- many times it still pays in full today. Changes nothing.
+function CharacterLevelService.preview(
+	player: Player,
+	activity: ActivityName,
+	options: AwardOptions?
+): (number, number)
+	local def = Activities.get(activity)
+	local character = activeCharacter(player)
+	if def == nil or character == nil then
+		return 0, 0
+	end
+	local xp, _, count = worthTo(character, activity, def, options or {})
+	return math.floor(xp), math.max(0, def.fullPerDay - count)
+end
+
 -- Awards the XP for finishing `activity` (see Shared/Progression/Activities),
 -- applying its limit, the outlevel penalty and the party bonus. Returns the
 -- XP actually added (0 if already claimed, capped for today, or max level).
@@ -217,45 +275,17 @@ function CharacterLevelService.awardActivity(
 		warn(`[CharacterLevel] {activity} needs a key (which one was finished)`)
 		return 0
 	end
-
-	local playerLevel = CharLevel.levelFromXp(character.charXp)
-	local contentLevel = if isGoodNumber(opts.contentLevel)
-		then math.clamp(math.floor(opts.contentLevel :: number), 0, CharLevel.MAX_LEVEL)
-		else playerLevel
-	local level = if def.scale == "Player" then playerLevel else contentLevel
-
-	local multiplier = 1
-	local id = `{activity}:{if def.limit == "Daily" and not def.perKey then "" else opts.key or ""}`
+	local xp, id = worthTo(character, activity, def, opts)
 	if def.limit == "Once" then
-		if character.activityDone[id] then
-			return 0
-		end
 		character.activityDone[id] = true
 	else
 		if character.activityDay ~= today() then
 			character.activityDay = today()
 			table.clear(character.activityCounts)
 		end
-		local count = character.activityCounts[id] or 0
-		character.activityCounts[id] = count + 1
-		if count >= def.fullPerDay then
-			multiplier = def.afterCap
-		end
+		character.activityCounts[id] = (character.activityCounts[id] or 0) + 1
 	end
-	if multiplier <= 0 then
-		return 0
-	end
-
-	if def.scale == "Content" then
-		multiplier *= CharLevel.outlevelMultiplier(playerLevel, contentLevel)
-	end
-	if def.party then
-		local partySize = if isGoodNumber(opts.partySize) then opts.partySize :: number else 1
-		multiplier *= CharLevel.partyMultiplier(partySize)
-	end
-
-	local base = Activities.baseFor(activity, opts.rarity)
-	return addXp(player, character, CharLevel.rewardXp(base, level) * multiplier, activity)
+	return addXp(player, character, xp, activity)
 end
 
 -- Sets character XP directly (testing tools, admin fixes). Server only.

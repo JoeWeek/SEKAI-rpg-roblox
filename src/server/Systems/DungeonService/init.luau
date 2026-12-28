@@ -19,17 +19,17 @@
 -- It's built in code (one file per room, with Lib/Masonry), so it can stand
 -- in either of two places:
 --   * its own place (Shared/Dungeon/Places), which is nothing but the
---     dungeon. The summit gate (Gate) saves everyone in the group and
---     teleports them to a private server of it (Travel); leaving saves and
---     teleports back.
+--     dungeon. Going in through the summit gate (Gate, Party) saves
+--     everyone in the party and teleports them to a private server of it
+--     (Travel); leaving saves and teleports back.
 --   * a copy in the world's own server, far from the map, built when someone
 --     goes in and gone once it's empty. That's what the gate leads to while
 --     there's no such place and always in Studio, and what /dungeon uses.
 --     Everyone inside shares one run.
 --
 -- What the client draws is in Client/Controllers (DungeonController,
--- DungeonTripController, ChestController); the numbers both follow are in
--- Shared/Dungeon/Keep.
+-- PartyController, DungeonTripController, ChestController); the numbers both
+-- follow are in Shared/Dungeon.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -51,6 +51,7 @@ local Chest = require(script.Chest)
 local Court = require(script.Court)
 local Fittings = require(script.Fittings)
 local Gate = require(script.Gate)
+local Party = require(script.Party)
 local Rewards = require(script.Rewards)
 local Shackles = require(script.Shackles)
 local Span = require(script.Span)
@@ -498,12 +499,13 @@ local function tell(player: Player, text: string)
 end
 
 -- Saves everyone in `players` and sends those whose save worked to another
--- place. The others, and anyone Roblox can't move, stay here. Yields.
+-- place (and `server`, see Travel.send). The others, and anyone Roblox can't
+-- move, stay here. Yields.
 local function travel(
 	players: { Player },
 	placeId: number,
 	data: { [string]: string },
-	private: boolean
+	server: string?
 )
 	local saved: { Player } = {}
 	local left = #players
@@ -522,7 +524,7 @@ local function travel(
 		return left == 0
 	end)
 	if #saved > 0 then
-		Travel.send(saved, placeId, data, private, function(player)
+		Travel.send(saved, placeId, data, server, function(player)
 			letGo(player)
 			tell(player, "Couldn't travel right now. Try again in a moment.")
 		end)
@@ -575,16 +577,17 @@ function DungeonService.enter(player: Player, room: number?, back: CFrame?)
 	end
 end
 
--- A group goes in by the summit gate. Yields.
-local function goIn(members: { Player })
+-- A party goes in by the summit gate. True if that's to the dungeon's own
+-- place, so they're leaving this server. Yields.
+local function goIn(members: { Player }): boolean
 	for _, member in members do
 		hold(member, Keep.NAME)
 	end
 	task.wait(BLACK_TIME)
 	local place = Travel.castlePlace()
 	if place then
-		travel(members, place, {}, true)
-		return
+		travel(members, place, {}, Travel.NEW)
+		return true
 	end
 	for _, member in members do
 		task.spawn(function()
@@ -592,6 +595,15 @@ local function goIn(members: { Player })
 			letGo(member)
 		end)
 	end
+	return false
+end
+
+-- Moves `player` to another server of the world, where `host` invited them.
+-- Yields.
+local function follow(player: Player, server: string, host: number)
+	hold(player)
+	task.wait(BLACK_TIME)
+	travel({ player }, Places.WORLD, { [Places.JOINS_PARTY] = tostring(host) }, server)
 end
 
 -- Takes `player` out again, with whatever their chest still held.
@@ -604,7 +616,7 @@ function DungeonService.leave(player: Player)
 	hold(player)
 	if ownPlace then
 		task.wait(BLACK_TIME)
-		travel({ player }, Places.WORLD, { [Places.CAME_FROM] = Places.CASTLE_DUNGEON }, false)
+		travel({ player }, Places.WORLD, { [Places.CAME_FROM] = Places.CASTLE_DUNGEON })
 		return
 	end
 	visitors[player] = nil
@@ -623,6 +635,20 @@ function DungeonService.toGate(player: Player): boolean
 		placeAt(player, outside)
 	end
 	return outside ~= nil
+end
+
+-- Testing: the party window with the other seats filled, or (`invite`) an
+-- invitation. False if there's no gate here.
+function DungeonService.sampleParty(player: Player, invite: boolean): boolean
+	if not Gate.outside() then
+		return false
+	end
+	if invite then
+		Party.sampleInvite(player)
+	else
+		Party.sample(player)
+	end
+	return true
 end
 
 -- Testing: a chest in front of `player`, with one of everything or (with
@@ -654,6 +680,7 @@ function DungeonService.init()
 	if ownPlace then
 		Players.CharacterAutoLoads = false -- until there's something to stand on
 	end
+	Party.init()
 	Rewards.init()
 	CastellanService.beaten:connect(won)
 end
@@ -692,7 +719,7 @@ local function startOwnPlace()
 
 	local function came(player: Player)
 		if public then
-			task.spawn(Travel.send, { player }, Places.WORLD, {}, false, function(stuck: Player)
+			task.spawn(Travel.send, { player }, Places.WORLD, {}, nil, function(stuck: Player)
 				stuck:Kick("This dungeon is entered through the gate on the castle's summit.")
 			end)
 			return
@@ -710,6 +737,14 @@ local function startOwnPlace()
 			task.spawn(player.LoadCharacterAsync, player)
 		end
 	end
+end
+
+-- In the dungeon, or on the way in or out.
+local function isBusy(player: Player): boolean
+	if visitors[player] or going[player] then
+		return true
+	end
+	return false
 end
 
 -- The world: the summit gate, and whoever comes back through it.
@@ -737,11 +772,22 @@ local function startWorld()
 			end
 		end)
 	end
-	Players.PlayerAdded:Connect(watch)
-	for _, player in Players:GetPlayers() do
+	local function came(player: Player)
 		watch(player)
+		task.spawn(Party.arrived, player)
 	end
-	Gate.start(event, goIn)
+	Players.PlayerAdded:Connect(came)
+	for _, player in Players:GetPlayers() do
+		came(player)
+	end
+	local door = Gate.start(Party.atDoor)
+	if door then
+		Party.start(door, {
+			enter = goIn,
+			follow = follow,
+			busy = isBusy,
+		})
+	end
 end
 
 function DungeonService.start()

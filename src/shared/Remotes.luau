@@ -22,6 +22,8 @@
 --   QuestBoardEvent server -> owner  (board)         open the quest board up close
 --   BossEvent      server -> clients (kind, model, ...)  see Shared/Combat/Castellan
 --   DungeonEvent   server -> clients (kind, ...)     the gate, trips, the fire, chests; see DungeonService
+--   PartyRequest   client -> server  (kind, ...)     dungeon parties; see DungeonService/Party
+--   PartyEvent     server -> owner   (kind, ...)     your party, the gate's window, invitations
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -46,6 +48,8 @@ export type RemoteName =
 	| "QuestBoardEvent"
 	| "BossEvent"
 	| "DungeonEvent"
+	| "PartyRequest"
+	| "PartyEvent"
 
 local FOLDER_NAME = "Remotes"
 
