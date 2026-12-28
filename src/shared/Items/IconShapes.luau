@@ -68,6 +68,31 @@ local function upright(
 	)
 end
 
+-- Ectoplasm: a slumped, see-through blob of ghost with a bright core and a
+-- wisp curling off the top.
+function IconShapes.ectoplasm(): Look
+	local pale = Color3.fromRGB(160, 224, 210)
+	local glow = Color3.fromRGB(120, 232, 200)
+	local look: Look = {
+		part(Vector3.one * 0.5, Vector3.new(0, -0.2, 0), glow, Enum.Material.Neon, "Ball"),
+	}
+	local blobs: { { size: number, at: Vector3 } } = {
+		{ size = 1.05, at = Vector3.new(0, -0.2, 0) },
+		{ size = 0.62, at = Vector3.new(-0.46, -0.42, 0.12) },
+		{ size = 0.54, at = Vector3.new(0.5, -0.44, 0.06) },
+		{ size = 0.46, at = Vector3.new(0.1, -0.48, 0.42) },
+		{ size = 0.44, at = Vector3.new(0.12, 0.36, 0) },
+		{ size = 0.28, at = Vector3.new(0.3, 0.62, 0) },
+		{ size = 0.16, at = Vector3.new(0.24, 0.84, 0) },
+	}
+	for _, blob in blobs do
+		local piece = part(Vector3.one * blob.size, blob.at, pale, nil, "Ball")
+		piece.transparency = 0.35
+		table.insert(look, piece)
+	end
+	return look
+end
+
 -- Potion bottle: round glass belly, liquid inside, neck and cork.
 function IconShapes.flask(liquid: Color3): Look
 	local glass =

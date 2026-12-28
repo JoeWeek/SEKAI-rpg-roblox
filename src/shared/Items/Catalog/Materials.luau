@@ -1,7 +1,7 @@
 --!strict
 -- Gathered and crafted materials: ores, coal, bars, logs, crops and forest
--- forage. Gathering (the
--- skill NPCs' system) gives these with InventoryService.give.
+-- forage (gathering gives these with InventoryService.give), and what mobs
+-- drop.
 
 local IconShapes = require(script.Parent.Parent.IconShapes)
 local ItemTypes = require(script.Parent.Parent.ItemTypes)
@@ -113,6 +113,15 @@ local rows: { ItemTypes.ItemRow } = {
 		rarity = "Common",
 		note = "Sweet and dusty purple, from the plum trees in the forest.",
 		icon = IconShapes.apple(Color3.fromRGB(96, 42, 92)),
+	},
+	-- Mob drops (MobService/MobTypes).
+	{
+		id = "Ectoplasm",
+		name = "Ectoplasm",
+		kind = "Material",
+		rarity = "Common",
+		note = "Cold to the touch, and it won't hold still. Ghosts leave it behind.",
+		icon = IconShapes.ectoplasm(),
 	},
 }
 

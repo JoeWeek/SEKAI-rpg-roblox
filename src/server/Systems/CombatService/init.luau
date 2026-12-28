@@ -35,7 +35,10 @@
 --   "Hit",       target Model, amount, attacker Player?, big boolean,
 --                crit boolean (a critical hit: Crit Chance / Crit Damage)
 --   "Dodged",    target Model                attack missed thanks to i-frames
+--   "Missed",    target Model                a mob's swing went wide by luck
 --   "Telegraph", center Vector3, radius, windup   (sent by MobService)
+--   "MobStrike", mob Model, ground Vector3, facing Vector3, startedAt
+--                (server time) a ghost's swing, for GhostController
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

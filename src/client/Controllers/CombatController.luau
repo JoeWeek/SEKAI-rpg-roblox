@@ -293,6 +293,12 @@ local HARD_MOBS: { [string]: boolean } = {
 	StoneBrute = true,
 	ShackleAnchor = true,
 	CastellanMorvane = true,
+	EliteGhost = true, -- (its plate; the ghost inside goes quietly)
+}
+-- Mobs whose own effects make a sound when they die (GhostFx).
+local OWN_DEATH: { [string]: boolean } = {
+	Ghost = true,
+	EliteGhost = true,
 }
 
 -- A hit landing on `target`: your own hurt, or the blade meeting what the
@@ -310,6 +316,7 @@ local function hitSound(target: Model, big: boolean)
 	local name = if HARD_MOBS[mobType :: any]
 		then "HitStone"
 		elseif mobType == "TrainingDummy" then "HitDummy"
+		elseif mobType == "Ghost" then "GhostHit"
 		else "HitFlesh"
 	Fx.sound(name, at, if big then 1.2 else 1, if big then 0.92 else 1)
 end
@@ -319,7 +326,7 @@ end
 local function deathSound(target: Model)
 	local at = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
 	local mobType = target:GetAttribute("MobType")
-	if at and mobType ~= nil then
+	if at and mobType ~= nil and not OWN_DEATH[mobType :: any] then
 		task.delay(0.05, function()
 			local humanoid = target:FindFirstChildOfClass("Humanoid")
 			if humanoid == nil or target.Parent == nil then
@@ -1164,6 +1171,11 @@ local function onCombatEvent(
 	elseif kind == "Dodged" then
 		if typeof(a) == "Instance" and a:IsA("Model") then
 			Fx.floatText(a, "DODGE", DODGE_COLOR, false)
+		end
+	elseif kind == "Missed" then
+		-- A mob's swing went wide.
+		if typeof(a) == "Instance" and a:IsA("Model") then
+			Fx.floatText(a, "MISS", DODGE_COLOR, false)
 		end
 	elseif kind == "Telegraph" then
 		if typeof(a) == "Vector3" and typeof(b) == "number" and typeof(c) == "number" then

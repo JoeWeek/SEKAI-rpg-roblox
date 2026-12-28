@@ -1,6 +1,7 @@
 --!strict
 -- MobService: spawns enemies, tracks their health, decides kills and hands
--- out Combat XP, respawns them, and runs simple attack AI.
+-- out Combat XP and drops, respawns them, and runs their attacks. Mobs that
+-- move (MobTypes `walk`) are steered by Walker.
 --
 -- Enemies live in Workspace.Mobs (combat hitboxes only look there).
 -- Health changes only through MobService.damage, which only server code
@@ -12,18 +13,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Ghosts = require(ReplicatedStorage.Shared.Combat.Ghosts)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local SkillsService = require(script.Parent.SkillsService)
+local InventoryService = require(script.Parent.InventoryService)
 local MobBuilder = require(script.MobBuilder)
+local MobModels = require(script.MobModels)
 local MobTypes = require(script.MobTypes)
+local Walker = require(script.Walker)
 
 -- Extras for one spawned mob. They stick to it: a mob that respawns comes
 -- back with the same options.
 export type SpawnOptions = {
 	respawn: boolean?, -- false: gone for good once it dies (default true)
 	healthScale: number?, -- times the type's maxHealth (default 1)
+	leash: number?, -- how far it may go from where it spawned (mobs that walk)
 }
 
 type MobState = {
@@ -42,10 +48,16 @@ type MobState = {
 	lastHitAt: number,
 	nextAttackAt: number,
 	attacking: boolean,
+	walker: Walker.Walker?,
 }
 
 local AI_INTERVAL = 0.2
 local TURN_DOT = math.cos(math.rad(6))
+local FADE = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+-- A swing reaches this far above and below the mob's middle.
+local STRIKE_HEIGHT = 9
+-- Share of a mob's health you must have dealt for a roll at its drops.
+local DROP_SHARE = 0.05
 
 local MobService = {}
 
@@ -63,6 +75,7 @@ MobService.damagePlayer = nil :: ((player: Player, rawDamage: number, source: Mo
 
 local mobs: { [Model]: MobState } = {}
 local combatEvent: RemoteEvent
+local random = Random.new()
 
 local function getFolder(): Folder
 	local folder = MobService.folder
@@ -70,16 +83,19 @@ local function getFolder(): Folder
 	return folder
 end
 
--- Clears the body away after respawnTime and, unless it was spawned with
--- respawn = false, puts a new one in its place.
+-- Clears the body away after respawnTime and puts a new one in its place. One
+-- spawned with respawn = false is only cleared away (after bodyTime).
 local function respawnLater(state: MobState)
-	task.delay(state.def.respawnTime, function()
+	local comesBack = state.options.respawn ~= false
+	local def = state.def
+	local wait = if comesBack then def.respawnTime else def.bodyTime or def.respawnTime
+	task.delay(wait, function()
 		if mobs[state.model] ~= state then
 			return -- despawned while dead
 		end
 		mobs[state.model] = nil
 		state.model:Destroy()
-		if state.options.respawn ~= false then
+		if comesBack then
 			MobService.spawn(state.typeName, state.groundCFrame, state.group, state.options)
 		end
 	end)
@@ -88,11 +104,10 @@ end
 -- The body sinks into the ground and fades. Only for models whose parts
 -- are all anchored: jointed ones bring their own `died` (see MobTypes).
 local function sinkAndFade(state: MobState)
-	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	for _, descendant in state.model:GetDescendants() do
 		if descendant:IsA("BasePart") and descendant ~= state.root then
 			descendant.CanCollide = false
-			TweenService:Create(descendant, info, {
+			TweenService:Create(descendant, FADE, {
 				Transparency = 1,
 				CFrame = descendant.CFrame * CFrame.new(0, -1.5, 0),
 			}):Play()
@@ -100,8 +115,46 @@ local function sinkAndFade(state: MobState)
 	end
 end
 
+-- The same for a jointed model: its root takes the rest of it down.
+local function sinkJointed(state: MobState)
+	for _, descendant in state.model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CanCollide = false
+			TweenService:Create(descendant, FADE, { Transparency = 1 }):Play()
+		end
+	end
+	state.root.Anchored = true
+	TweenService:Create(state.root, FADE, {
+		CFrame = state.root.CFrame - Vector3.new(0, 1.5, 0),
+	}):Play()
+end
+
+-- Rolls the mob's drops for each player who did at least DROP_SHARE of the
+-- damage. They land where it died, and for the first minute only their
+-- owner sees them.
+local function dropItems(state: MobState)
+	local drops = state.def.drops
+	if drops == nil then
+		return
+	end
+	local ground = state.root.Position - Vector3.new(0, state.rootOffset.Y, 0)
+	for player, amount in state.damageBy do
+		if player.Parent == Players and amount >= state.humanoid.MaxHealth * DROP_SHARE then
+			for _, drop in drops do
+				if random:NextNumber() < drop.chance then
+					local count = random:NextInteger(drop.min, drop.max)
+					InventoryService.dropAt(player, drop.item, count, ground)
+				end
+			end
+		end
+	end
+end
+
 local function kill(state: MobState)
 	state.alive = false
+	if state.walker then
+		state.walker.freeze()
+	end
 	state.humanoid.Health = 0
 	state.humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 
@@ -131,9 +184,15 @@ local function kill(state: MobState)
 		end
 	end
 
+	dropItems(state)
+
 	local died = state.def.died
 	if died then
 		task.spawn(died, state.model)
+	elseif state.walker then
+		state.model:SetAttribute("Dead", true) -- comes apart on each client (GhostController)
+	elseif state.model:FindFirstChildWhichIsA("Motor6D", true) then
+		sinkJointed(state)
 	else
 		sinkAndFade(state)
 	end
@@ -156,6 +215,76 @@ function MobService.hasType(typeName: string): boolean
 	return MobTypes[typeName] ~= nil
 end
 
+-- Every type that can be spawned, in alphabetical order.
+function MobService.typeNames(): { string }
+	local names: { string } = {}
+	for name in MobTypes do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	return names
+end
+
+-- Seconds before a `typeName` that died should be back (its respawnTime),
+-- for a spawner that brings mobs back itself.
+function MobService.respawnTime(typeName: string): number
+	local def = MobTypes[typeName]
+	return if def then def.respawnTime else 0
+end
+
+-- A mob that walks swings at whoever is in front of it: it turns to
+-- `facing`, winds up (clients show it from "MobStrike"), and the swing lands
+-- on everyone still in reach. Returns how long that takes and how long it
+-- rests after.
+local function swing(state: MobState, strike: MobTypes.MobStrike, facing: Vector3): (number, number)
+	local move = strike.move
+	local ground = state.root.Position - Vector3.new(0, state.rootOffset.Y, 0)
+	combatEvent:FireAllClients(
+		"MobStrike",
+		state.model,
+		ground,
+		facing,
+		Workspace:GetServerTimeNow()
+	)
+	task.delay(move.windup, function()
+		local damagePlayer = MobService.damagePlayer
+		if not state.alive or damagePlayer == nil then
+			return
+		end
+		local from = state.root.Position
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { getFolder() }
+		params.RespectCanCollide = true
+		local widest = math.cos(math.rad(move.halfAngle))
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if character == nil or root == nil or not root:IsA("BasePart") then
+				continue
+			end
+			local offset = root.Position - from
+			local across = Vector3.new(offset.X, 0, offset.Z)
+			if
+				across.Magnitude > move.reach
+				or math.abs(offset.Y) > STRIKE_HEIGHT
+				or (across.Magnitude > 1 and across.Unit:Dot(facing) < widest)
+			then
+				continue
+			end
+			local wall = Workspace:Raycast(from, offset, params)
+			if wall and not wall.Instance:IsDescendantOf(character) then
+				continue
+			end
+			if random:NextNumber() < strike.missChance then
+				combatEvent:FireAllClients("Missed", character)
+			else
+				damagePlayer(player, strike.damage, state.model)
+			end
+		end
+	end)
+	return move.length, strike.cooldown
+end
+
 -- Spawns a mob of `typeName` standing on `groundCFrame`. `group` tags it
 -- (and its respawns) so MobService.despawnGroup can remove them together.
 function MobService.spawn(
@@ -172,23 +301,24 @@ function MobService.spawn(
 	local opts: SpawnOptions = options or {}
 	local maxHealth = math.max(1, math.floor(def.maxHealth * (opts.healthScale or 1) + 0.5))
 	local build = def.build
-	local model = if build
+	local real = if build
 		then build(groundCFrame, def.displayName, maxHealth)
-		elseif def.model == "Brute" then MobBuilder.brute(
-			groundCFrame,
-			def.displayName,
-			maxHealth
-		)
-		else MobBuilder.dummy(groundCFrame, def.displayName, maxHealth)
+		else MobModels.build(def, groundCFrame, def.displayName, maxHealth)
+	local model = real
+		or if def.model == "Brute"
+			then MobBuilder.brute(groundCFrame, def.displayName, maxHealth)
+			else MobBuilder.dummy(groundCFrame, def.displayName, maxHealth)
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
 	local root = model.PrimaryPart
 	assert(humanoid and root, "mob model needs a Humanoid and PrimaryPart")
 
 	model:SetAttribute("MobType", typeName)
+	model:SetAttribute("MobCategory", def.category)
+	model:SetAttribute(Ghosts.SPAWNED_AT, Workspace:GetServerTimeNow())
 	CollectionService:AddTag(model, "Mob")
 	model.Parent = getFolder()
 
-	mobs[model] = {
+	local state: MobState = {
 		model = model,
 		humanoid = humanoid,
 		root = root,
@@ -204,7 +334,36 @@ function MobService.spawn(
 		lastHitAt = 0,
 		nextAttackAt = os.clock() + 2,
 		attacking = false,
+		walker = nil,
 	}
+	mobs[model] = state
+
+	-- (A stand-in made of anchored parts can't walk.)
+	local walk = def.walk
+	if walk and real then
+		root:SetNetworkOwner(nil)
+		local strike = def.strike
+		state.walker = Walker.new({
+			model = model,
+			humanoid = humanoid,
+			root = root,
+			walk = walk,
+			home = groundCFrame,
+			leash = opts.leash or walk.leash,
+			wakesAt = os.clock() + Ghosts.FORM_TIME,
+			strike = if strike
+				then function(facing: Vector3): (number, number)
+					return swing(state, strike, facing)
+				end
+				else nil,
+			cameHome = function()
+				if state.alive then
+					humanoid.Health = humanoid.MaxHealth
+					table.clear(state.damageBy)
+				end
+			end,
+		})
+	end
 	return model
 end
 
@@ -263,6 +422,8 @@ function MobService.damage(model: Model, amount: number, attacker: Player?): num
 	end
 	if state.humanoid.Health <= 0 then
 		kill(state)
+	elseif state.walker and attacker then
+		state.walker.hurtBy(attacker)
 	end
 	return dealt
 end
@@ -318,6 +479,11 @@ local function updateMob(state: MobState, now: number)
 		return
 	end
 	local def = state.def
+	local walker = state.walker
+	if walker then
+		walker.step(now)
+		return
+	end
 
 	-- Heal to full after a while without being hit, so dummies reset.
 	local regenDelay = def.regenDelay

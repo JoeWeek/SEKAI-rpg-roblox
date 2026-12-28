@@ -18,6 +18,8 @@
 --   getHeld(player) -> ItemDef?               the tool in hand, if any
 --   hold(player, itemId?) -> boolean          put a tool in hand (nil puts
 --                                             it away)
+--   dropAt(player, itemId, count, at)         leave items on the ground for
+--                                             a player (what a mob drops)
 --   changed, equippedChanged, heldChanged     Signal<Player>
 --
 -- Clients ask through the InventoryRequest remote: (seq, action, ...).
@@ -193,6 +195,16 @@ function InventoryService.give(player: Player, itemId: string, count: number?): 
 	end
 	afterChange(player, data)
 	return true
+end
+
+-- Leaves items on the ground at `at` for `player` to pick up. They're theirs
+-- alone at first, like anything they drop themselves (see WorldDrops).
+function InventoryService.dropAt(player: Player, itemId: string, count: number, at: Vector3)
+	if ItemDefs.get(itemId) == nil or count < 1 then
+		warn(`[Inventory] can't drop {count} {itemId}`)
+		return
+	end
+	WorldDrops.spawnAt(player, { id = itemId, n = math.floor(count) }, at)
 end
 
 function InventoryService.take(player: Player, itemId: string, count: number?): boolean

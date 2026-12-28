@@ -489,6 +489,75 @@ local SOUNDS: { [string]: Def } = {
 		range = { 16, 150 },
 	},
 
+	-- The castle ghosts (Combat/GhostFx). They form out of a long breath of
+	-- wind,
+	GhostForm = {
+		bus = "Combat",
+		clips = { c(9125645897, 0.3, nil, 1.72), c(9125645888, 0.25, nil, 1.97) },
+		volume = 0.4,
+		pitch = { 0.74, 0.84 },
+		range = { 12, 90 },
+		limit = 3,
+		gap = 0.15,
+	},
+	-- breathe out as they notice you,
+	GhostNotice = {
+		bus = "Combat",
+		clips = { c(9114572768, 0.2, nil, 10) },
+		volume = 0.55,
+		pitch = { 0.88, 1.02 },
+		range = { 10, 70 },
+		limit = 3,
+		gap = 0.3,
+	},
+	-- swipe with the lantern,
+	GhostSwipe = {
+		bus = "Combat",
+		clips = {
+			c(9125646252, 0.16, nil, 2.3),
+			c(9125646242, 0.16, nil, 2.4),
+			c(9125645963, 0.3, nil, 2.1),
+		},
+		volume = 0.5,
+		pitch = { 1.02, 1.16 },
+		range = { 12, 90 },
+	},
+	-- drag the chain and sweep the greatsword (with SwingHeavy, the elite),
+	GhostChain = {
+		bus = "Combat",
+		clips = { c(9113763364, 0.08, nil, 0.71), c(9113763407, 0.06, nil, 1.6) },
+		volume = 0.32,
+		pitch = { 0.72, 0.82 },
+		range = { 12, 90 },
+	},
+	GhostBlade = {
+		bus = "Combat",
+		clips = { c(9125989548, 0.5, nil, 1.34) },
+		volume = 0.6,
+		pitch = { 0.92, 1.02 },
+		range = { 14, 120 },
+	},
+	-- give like smoke when they're hit,
+	GhostHit = {
+		bus = "Combat",
+		clips = {
+			c(9125645963, 0.37, nil, 2.1),
+			c(9125646252, 0.24, nil, 2.3),
+			c(9125646242, 0.24, nil, 2.4),
+		},
+		volume = 0.6,
+		pitch = { 1.28, 1.45 },
+		range = { 12, 90 },
+	},
+	-- and let go with a wail of wind.
+	GhostDeath = {
+		bus = "Combat",
+		clips = { c(9113802218, 1.85, nil, 2.14), c(9113802218, 0, 1.7, 3.6) },
+		volume = 0.7,
+		pitch = { 0.96, 1.08 },
+		range = { 14, 120 },
+	},
+
 	------------------------------------------------------------- Gathering
 	PickHit = {
 		bus = "World",

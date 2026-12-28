@@ -19,6 +19,9 @@
 --   /resetchar             character level 0, AP refunded, activities forgotten
 --   /arena [off]           spawn the practice mobs in front of you; off
 --                          removes them
+--   /mobs off | on         take the castle's ghosts away, or bring them back
+--   /mob <type>            spawn one mob in front of you, e.g. /mob elite ghost
+--                          (it doesn't come back once it dies)
 --   /boss [off]            go to the Castellan's arena (it's built far from the
 --                          map); off brings you back and removes it
 --   /boss <percent>        set his health, e.g. /boss 31 to see the last phase
@@ -40,6 +43,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
@@ -57,6 +61,8 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 local TestArena = require(script.Parent.TestArena)
 local GatheringService = require(script.Parent.GatheringService)
+local MobService = require(script.Parent.MobService)
+local MobSpawner = require(script.Parent.MobSpawner)
 local NpcService = require(script.Parent.NpcService)
 
 type Handler = (player: Player, args: { string }) -> ()
@@ -259,6 +265,46 @@ commands.arena = function(player, args)
 	say(player, `spawned {count} practice mobs in front of you (/arena off removes them)`)
 end
 
+commands.mobs = function(player, args)
+	if (args[2] or ""):lower() == "off" then
+		say(player, `took {MobSpawner.clear()} mobs away (/mobs on brings them back)`)
+	else
+		say(player, `mobs are out in {MobSpawner.fill()} areas`)
+	end
+end
+
+commands.mob = function(player, args)
+	-- "/mob elite ghost" and "/mob EliteGhost" both work.
+	local wanted = table.concat(args, "", 2):lower()
+	local typeName: string? = nil
+	for _, name in MobService.typeNames() do
+		if name:lower() == wanted then
+			typeName = name
+		end
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if typeName == nil then
+		say(player, `usage: /mob <type>. types: {table.concat(MobService.typeNames(), ", ")}`)
+	elseif character == nil or root == nil or not root:IsA("BasePart") then
+		say(player, "spawn your character first")
+	else
+		local ahead = root.CFrame * CFrame.new(0, 0, -16)
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { character :: Instance }
+		local hit = Workspace:Raycast(ahead.Position, Vector3.new(0, -40, 0), params)
+		local at = if hit then hit.Position else ahead.Position - Vector3.new(0, 3, 0)
+		local back = root.Position - at
+		MobService.spawn(
+			typeName,
+			CFrame.lookAlong(at, Vector3.new(back.X, 0, back.Z)),
+			"DevCommand",
+			{ respawn = false }
+		)
+		say(player, `spawned {typeName}`)
+	end
+end
+
 commands.boss = function(player, args)
 	local option = (args[2] or ""):lower()
 	if option == "" then
@@ -416,7 +462,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /boss, /give, /items, /clearbag, /cleardrops"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /boss, /give, /items, /clearbag, /cleardrops"
 	)
 end
 
