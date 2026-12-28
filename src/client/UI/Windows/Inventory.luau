@@ -41,6 +41,7 @@ local ItemText = require(script.Parent.Parent.ItemText)
 local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
+local WeaponPower = require(script.Parent.Parent.WeaponPower)
 local Widgets = require(script.Parent.Parent.Widgets)
 local WindowParts = require(script.Parent.WindowParts)
 
@@ -155,13 +156,14 @@ local function equipProblem(def: ItemDef): string?
 	return nil
 end
 
--- Every stat an item adds when worn: flat points and %.
+-- Every stat an item adds when worn: flat points and %. A weapon counts what
+-- it does with your ability points, so two with other ratings compare right.
 local function gearStats(def: ItemDef): ({ [string]: number }, { [string]: number })
 	local flat: { [string]: number } = {}
 	local percent: { [string]: number } = {}
-	local damage = ItemDefs.damage(def)
-	if damage then
-		flat.Damage = damage
+	local weapon = ItemDefs.weapon(def)
+	if weapon then
+		flat.Damage = WeaponPower.damage(weapon)
 	end
 	if def.stats then
 		for stat, value in def.stats do
@@ -564,11 +566,10 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		for _, text in ItemText.effects(def) do
 			table.insert(lines, { text = text, color = Theme.TEXT, size = 14 })
 		end
-		local damage = ItemDefs.damage(def)
-		local pct = getNumber("StatPct_Damage")
-		if damage and pct > 0 then
+		local weapon = ItemDefs.weapon(def)
+		if weapon then
 			table.insert(lines, {
-				text = `Hits for {formatStat(damage * pct / 100)} with your Combat bonus`,
+				text = `Hits for {formatStat(WeaponPower.damage(weapon))} with your bonuses`,
 				color = Theme.MUTED,
 				size = 12,
 			})

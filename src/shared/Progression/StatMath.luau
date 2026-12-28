@@ -6,12 +6,19 @@
 -- stat% starts at 100 and every % bonus is added to it (never multiplied):
 -- each level of the linked skill adds Config.STAT_PERCENT_PER_SKILL_LEVEL,
 -- each ability point its Config.CLASS_ATTRIBUTES, and gear or buffs add
--- theirs the same way. Example: a 50-damage weapon with Combat 50 and 10
--- Strength (ATK% = 100 + 125 + 20 = 245) deals 50 * 245 / 100.
+-- theirs the same way.
 --
 -- Flat values: the class's base stats, the held weapon's damage (instead
 -- of the class's base Damage), Config.CHAR_HP_PER_LEVEL Health per
 -- character level, and worn gear's flat stats (armour's Defense...).
+--
+-- The weapon's damage is raised by the holder's ability points first:
+--
+--   base damage * (100 + points in each attribute * its rating) / 100
+--
+-- (ratings: `scaling` in Items/Weapons, worth Config.SCALING). Example: a
+-- 50-damage sword rated A (2% a point) with Strength, 10 Strength and
+-- Combat 50 (stat% = 100 + 125) deals 50 * 120 / 100 * 225 / 100 = 135.
 --
 -- Config.POINT_STATS (Crit Chance, Crit Damage) are percentages already:
 -- their bonuses add straight onto the flat value (5% + 2% = 7%), and
@@ -20,6 +27,7 @@
 local Config = require(script.Parent.Parent.Config)
 local SkillMath = require(script.Parent.Parent.SkillMath)
 local Types = require(script.Parent.Parent.Types)
+local Weapons = require(script.Parent.Parent.Items.Weapons)
 local CharLevel = require(script.Parent.CharLevel)
 
 type Stats = Types.Stats
@@ -32,7 +40,7 @@ export type StatInput = {
 	skillXp: { [SkillName]: number },
 	attributes: { [AttributeName]: number }, -- ability points in each
 	charLevel: number,
-	weaponDamage: number?, -- nil = no weapon
+	weapon: Weapons.Weapon?, -- nil = no weapon
 	-- Flat points per stat from worn gear (added to the flat value).
 	gearFlat: { [StatName]: number }?,
 	-- Extra % per stat from gear, buffs, ... (added to stat%).
@@ -40,6 +48,19 @@ export type StatInput = {
 }
 
 local StatMath = {}
+
+-- How much of its base damage `weapon` has with these ability points, in %
+-- (100 with none).
+function StatMath.weaponPercent(
+	weapon: Weapons.Weapon,
+	attributes: { [AttributeName]: number }
+): number
+	local percent = 100
+	for attribute: AttributeName, rating: Types.ScalingRating in weapon.scaling do
+		percent += (attributes[attribute] or 0) * Config.SCALING[rating]
+	end
+	return percent
+end
 
 -- Returns the final stats, the flat values and each stat%.
 function StatMath.compute(input: StatInput): (Stats, Stats, Stats)
@@ -51,8 +72,9 @@ function StatMath.compute(input: StatInput): (Stats, Stats, Stats)
 	end
 	local damage: StatName = "Damage"
 	local health: StatName = "Health"
-	if input.weaponDamage then
-		flat[damage] = input.weaponDamage
+	local weapon = input.weapon
+	if weapon then
+		flat[damage] = weapon.damage * StatMath.weaponPercent(weapon, input.attributes) / 100
 	end
 	flat[health] += CharLevel.flatHp(input.charLevel)
 	if input.gearFlat then

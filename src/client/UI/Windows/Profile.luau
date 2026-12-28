@@ -18,6 +18,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 local Theme = require(script.Parent.Parent.Theme)
+local WeaponPower = require(script.Parent.Parent.WeaponPower)
 local Widgets = require(script.Parent.Parent.Widgets)
 local Attributes = require(script.Parent.Attributes)
 local CollectionLog = require(script.Parent.CollectionLog)
@@ -328,6 +329,10 @@ function Profile.build(parent: Instance, close: () -> ()): View
 			else
 				statValues[stat].Text = formatStat(value)
 				local pct = getNumber(`StatPct_{stat}`)
+				local weapon = if stat == "Damage" then WeaponPower.held() else nil
+				if weapon then
+					pct *= WeaponPower.percent(weapon) / 100
+				end
 				statPcts[stat].Text = if pct > 0 then percent(pct) else ""
 			end
 		end

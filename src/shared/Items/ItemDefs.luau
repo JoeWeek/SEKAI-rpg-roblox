@@ -208,10 +208,9 @@ function ItemDefs.canHotbar(def: ItemDef): boolean
 	return def.kind == "Consumable" or def.kind == "Tool"
 end
 
--- The weapon's damage, for weapons.
-function ItemDefs.damage(def: ItemDef): number?
-	local weapon = if def.weapon then Weapons.get(def.weapon) else nil
-	return if weapon then weapon.damage else nil
+-- The weapon it is, for weapons: its damage, ratings and look.
+function ItemDefs.weapon(def: ItemDef): Weapons.Weapon?
+	return if def.weapon then Weapons.get(def.weapon) else nil
 end
 
 table.freeze(ItemDefs)

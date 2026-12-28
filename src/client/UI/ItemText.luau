@@ -10,6 +10,7 @@ local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 
 type ItemDef = ItemDefs.ItemDef
 type StatName = Types.StatName
+type AttributeName = Types.AttributeName
 
 local ItemText = {}
 
@@ -37,13 +38,19 @@ function ItemText.stat(stat: StatName): string
 	return Config.STAT_LABELS[stat] or stat
 end
 
--- What it gives, a line each: "22 Damage", "+5 Defense", "+5% Damage",
--- "Restores 50 health".
+-- What it gives, a line each: "22 Damage", "Strength scaling A",
+-- "+5 Defense", "+5% Damage", "Restores 50 health".
 function ItemText.effects(def: ItemDef): { string }
 	local lines: { string } = {}
-	local damage = ItemDefs.damage(def)
-	if damage then
-		table.insert(lines, `{ItemText.number(damage)} Damage`)
+	local weapon = ItemDefs.weapon(def)
+	if weapon then
+		table.insert(lines, `{ItemText.number(weapon.damage)} Damage`)
+		for _, attribute: AttributeName in Config.ATTRIBUTES do
+			local rating = weapon.scaling[attribute]
+			if rating then
+				table.insert(lines, `{attribute} scaling {rating}`)
+			end
+		end
 	end
 	for _, stat: StatName in Config.STATS do
 		local flat = if def.stats then def.stats[stat] else nil

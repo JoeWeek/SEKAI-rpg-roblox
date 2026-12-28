@@ -4,7 +4,8 @@
 -- One row per attribute with its points, what they add and the stats they
 -- raise. - and + try points out: every number shows what it would become.
 -- Confirm spends them (the SpendAP remote; CharacterLevelService checks).
--- What a point does is in Config.CLASS_ATTRIBUTES.
+-- What a point does is in Config.CLASS_ATTRIBUTES, and in the held weapon's
+-- ratings for Damage (Config.SCALING).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Popup = require(script.Parent.Parent.Popup)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
+local WeaponPower = require(script.Parent.Parent.WeaponPower)
 local Widgets = require(script.Parent.Parent.Widgets)
 local WindowParts = require(script.Parent.WindowParts)
 
@@ -40,10 +42,10 @@ type Row = {
 type Effect = { stat: StatName, each: number }
 
 local ROW_HEIGHT = 80
-local STAT_LEFT = 400
-local STAT_WIDTH = 230
+local STAT_LEFT = 410
+local STAT_WIDTH = 170
 -- Stats one attribute can raise, side by side.
-local STAT_COLUMNS = 2
+local STAT_COLUMNS = 3
 -- Seconds between points while + or - is held down.
 local HOLD_EVERY = 0.12
 -- Seconds to wait for the server's answer before Confirm works again.
@@ -80,17 +82,21 @@ local function format(value: number): string
 		else string.format("%.1f", value)
 end
 
-local function points(attribute: AttributeName): number
-	return getNumber(`AP_{attribute}`)
-end
+local points = WeaponPower.points
 
--- What a point in it adds for the player's class, in the stats' order.
+-- What a point in it adds for the player's class and weapon, in the stats'
+-- order.
 local function effectsOf(attribute: AttributeName): { Effect }
 	local class = player:GetAttribute("CharacterClass")
 	local byAttribute = (Config.CLASS_ATTRIBUTES :: any)[class or "Warrior"]
+	local weapon = WeaponPower.held()
+	local rating: Types.ScalingRating? = if weapon then weapon.scaling[attribute] else nil
 	local effects: { Effect } = {}
 	for _, stat: StatName in Config.STATS do
 		local each: number? = byAttribute[attribute][stat]
+		if stat == "Damage" and rating then
+			each = Config.SCALING[rating]
+		end
 		if each then
 			table.insert(effects, { stat = stat, each = each })
 		end
@@ -104,7 +110,10 @@ local function statValues(stat: StatName, percent: number): (string, string)
 	if Config.POINT_STATS[stat] then
 		return `{format(now)}%`, `{format(now + percent)}%`
 	end
-	local current = math.max(1, getNumber(`StatPct_{stat}`))
+	local weapon = if stat == "Damage" then WeaponPower.held() else nil
+	local current = if weapon
+		then WeaponPower.percent(weapon)
+		else math.max(1, getNumber(`StatPct_{stat}`))
 	return format(now), format(now * (current + percent) / current)
 end
 
@@ -278,6 +287,15 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 			drop() -- they were spent or taken some other way
 		end
 
+		-- What everything tried out adds to each stat: two attributes can
+		-- raise the same one.
+		local adding: { [StatName]: number } = {}
+		for _, attribute: AttributeName in Config.ATTRIBUTES do
+			for _, effect in effectsOf(attribute) do
+				adding[effect.stat] = (adding[effect.stat] or 0) + trying[attribute] * effect.each
+			end
+		end
+
 		local rest = left()
 		for _, attribute: AttributeName in Config.ATTRIBUTES do
 			local row = rows[attribute]
@@ -296,7 +314,7 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 				if effect then
 					local label = Config.STAT_LABELS[effect.stat] or effect.stat
 					table.insert(bonuses, `+{format(total * effect.each)}% {label}`)
-					local now, after = statValues(effect.stat, extra * effect.each)
+					local now, after = statValues(effect.stat, adding[effect.stat])
 					text.name.Text = label:upper()
 					text.value.Text = if extra > 0
 						then `{now} <font color="#{Theme.DIM:ToHex()}">›</font> <font color="#{hex}">{after}</font>`

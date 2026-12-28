@@ -20,6 +20,9 @@ export type StatName =
 -- What ability points (AP) are spent on (see Config.CLASS_ATTRIBUTES).
 export type AttributeName = "Strength" | "Vitality" | "Agility" | "Intelligence" | "Dexterity"
 
+-- How well a weapon uses an attribute, best first (see Config.SCALING).
+export type ScalingRating = "S" | "A" | "B" | "C" | "D"
+
 export type ClassName = "Warrior"
 
 -- Features that unlock at a character level (Config.UNLOCK_LEVELS).

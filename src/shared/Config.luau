@@ -97,12 +97,12 @@ table.freeze(ATTRIBUTES)
 
 -- The % each point adds to stat%, just like a skill level does (POINT_STATS
 -- get it straight on). Points are percentages so they stay worth the same
--- as weapons and levels grow. Each class has its own: Strength is how a
--- Warrior hits harder; an Archer or Gunslinger would put Damage under
--- Dexterity instead.
+-- as weapons and levels grow. Each class has its own. Damage isn't in here:
+-- it comes from the weapon held, whose ratings say which attributes make it
+-- hit harder (see SCALING), so any class can use any build.
 local CLASS_ATTRIBUTES: { [ClassName]: { [AttributeName]: { [StatName]: number } } } = {
 	Warrior = {
-		Strength = { Damage = 2 },
+		Strength = {}, -- only through the weapon
 		Vitality = { Health = 2 },
 		Agility = { Speed = 1 },
 		Intelligence = { Intelligence = 3 }, -- the mana bar, and so its refill
@@ -116,6 +116,15 @@ for _, attributes in CLASS_ATTRIBUTES do
 	table.freeze(attributes)
 end
 table.freeze(CLASS_ATTRIBUTES)
+
+-- % of a weapon's damage each point in an attribute adds, by the weapon's
+-- rating with it (`scaling` in Shared/Items/Weapons). Example: 10 Strength
+-- and 10 Dexterity on a sword rated A and C make its damage 100 + 20 + 10 =
+-- 130%. The swords are rated so a Strength Warrior hits a little harder on
+-- average, and a Dexterity one, with the crits it also gives, stays within
+-- about 10%.
+local SCALING: { [Types.ScalingRating]: number } = { S = 2.5, A = 2, B = 1.5, C = 1, D = 0.5 }
+table.freeze(SCALING)
 
 -- AP from character levels: +1 for every level up to PER_LEVEL_UNTIL,
 -- plus 1 bonus AP at each BONUS_AT level (55 AP by level 50).
@@ -747,6 +756,7 @@ local Config = {
 	CLASSES = CLASSES,
 	ATTRIBUTES = ATTRIBUTES,
 	CLASS_ATTRIBUTES = CLASS_ATTRIBUTES,
+	SCALING = SCALING,
 
 	-- Skills and stats
 	MAX_SKILL_LEVEL = 100,
