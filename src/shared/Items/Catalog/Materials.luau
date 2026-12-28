@@ -123,6 +123,17 @@ local rows: { ItemTypes.ItemRow } = {
 		note = "Cold to the touch, and it won't hold still. Ghosts leave it behind.",
 		icon = IconShapes.ectoplasm(),
 	},
+	{
+		id = "Leather",
+		name = "Leather",
+		kind = "Material",
+		rarity = "Common",
+		note = "Cut from what the castle's dead still wear. The Smith makes armour of it.",
+		icon = IconShapes.leatherRoll(
+			IconShapes.COLORS.LEATHER,
+			IconShapes.COLORS.LEATHER:Lerp(Color3.new(0, 0, 0), 0.32)
+		),
+	},
 	-- The castle dungeon's chest (DungeonService/Rewards).
 	{
 		id = "ShackleLink",

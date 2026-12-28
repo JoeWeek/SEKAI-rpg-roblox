@@ -138,6 +138,7 @@ local MobTypes: { [string]: MobType } = {
 		},
 		drops = {
 			{ item = "Ectoplasm", chance = 0.6, min = 1, max = 1 },
+			{ item = "Leather", chance = 0.5, min = 1, max = 1 },
 		},
 	},
 	EliteGhost = {
@@ -169,6 +170,7 @@ local MobTypes: { [string]: MobType } = {
 		},
 		drops = {
 			{ item = "Ectoplasm", chance = 1, min = 3, max = 5 },
+			{ item = "Leather", chance = 1, min = 2, max = 3 },
 			{ item = "KiteShield", chance = 0.03, min = 1, max = 1 },
 		},
 	},

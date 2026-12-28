@@ -48,6 +48,7 @@ local BUYS: { [string]: number } = {
 	GhostfinEel = 300,
 	-- Combat
 	Ectoplasm = 30,
+	Leather = 15,
 	ShackleLink = 100,
 }
 
