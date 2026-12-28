@@ -279,8 +279,8 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 			text.Size = UDim2.new(0.6, 0, 1, 0)
 			text.TextXAlignment = Enum.TextXAlignment.Right
 			text.RichText = true
-			local current = ItemText.amount(stat, value)
-			local better = ItemText.amount(stat, after[stat])
+			local current = ItemText.value(stat, value)
+			local better = ItemText.value(stat, after[stat])
 			text.Text = if isMax
 				then current
 				else `{current} {arrow} <font color="#{green}">{better}</font>`
@@ -461,9 +461,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 			local began = os.clock()
 			sway = RunService.RenderStepped:Connect(function()
 				local turn = math.sin((os.clock() - began) / SWAY_TIME * 2 * math.pi) * SWAY
-				camera.CFrame = center
-					* CFrame.Angles(0, turn, 0)
-					* CFrame.new(0, 0, distance)
+				camera.CFrame = center * CFrame.Angles(0, turn, 0) * CFrame.new(0, 0, distance)
 			end)
 		end
 	end

@@ -717,12 +717,7 @@ function IconShapes.clawRing(): Look
 	addBand(look, 0.44, 0.26, 0.13, GRAVE_IRON)
 	table.insert(
 		look,
-		part(
-			Vector3.new(0.4, 0.14, 0.36),
-			Vector3.new(0, 0.36, 0),
-			GRAVE_IRON,
-			Enum.Material.Metal
-		)
+		part(Vector3.new(0.4, 0.14, 0.36), Vector3.new(0, 0.36, 0), GRAVE_IRON, Enum.Material.Metal)
 	)
 	table.insert(
 		look,
@@ -922,10 +917,7 @@ function IconShapes.hollowEye(): Look
 			)
 		end
 	end
-	table.insert(
-		look,
-		part(Vector3.new(0.72, 0.36, 0.08), center, GRAVE_IRON, Enum.Material.Metal)
-	)
+	table.insert(look, part(Vector3.new(0.72, 0.36, 0.08), center, GRAVE_IRON, Enum.Material.Metal))
 	table.insert(
 		look,
 		part(
@@ -937,10 +929,7 @@ function IconShapes.hollowEye(): Look
 			Vector3.new(0, 90, 0)
 		)
 	)
-	table.insert(
-		look,
-		part(Vector3.new(0.1, 0.36, 0.24), center, Color3.fromRGB(20, 14, 26))
-	)
+	table.insert(look, part(Vector3.new(0.1, 0.36, 0.24), center, Color3.fromRGB(20, 14, 26)))
 	return look
 end
 
@@ -950,12 +939,7 @@ function IconShapes.drifterCharm(): Look
 	addChain(look, LEATHER)
 	table.insert(
 		look,
-		part(
-			Vector3.new(0.34, 0.12, 0.16),
-			Vector3.new(0, 0.05, 0),
-			TARNISH,
-			Enum.Material.Metal
-		)
+		part(Vector3.new(0.34, 0.12, 0.16), Vector3.new(0, 0.05, 0), TARNISH, Enum.Material.Metal)
 	)
 	local vane = Color3.fromRGB(222, 232, 230)
 	local tip = Color3.fromRGB(120, 232, 200)

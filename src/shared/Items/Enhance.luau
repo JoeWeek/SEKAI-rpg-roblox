@@ -62,7 +62,7 @@ function Enhance.stats(def: ItemDef, plus: number?): { [StatName]: number }
 	local grown: { [StatName]: number } = {}
 	if def.stats then
 		local scale = 1 + (plus or 0) * Enhance.PER_LEVEL
-		for stat, value in def.stats do
+		for stat: StatName, value in def.stats do
 			-- To 2 decimals, so what's shown is what counts.
 			grown[stat] = math.round(value * scale * 100) / 100
 		end

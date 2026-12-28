@@ -424,13 +424,14 @@ function Bag.freeHotbarSlot(data: Data): number?
 	return nil
 end
 
--- What worn gear adds to each stat, the weapon included.
+-- What worn gear adds to each stat, the weapon and what enhancing gave
+-- included.
 function Bag.gearTotals(data: Data): { [string]: number }
 	local totals: { [string]: number } = {}
 	for _, stack in data.equipped do
 		local def = ItemDefs.get(stack.id)
-		if def and def.stats then
-			for stat, value in def.stats do
+		if def then
+			for stat, value in Enhance.stats(def, stack.plus) do
 				totals[stat] = (totals[stat] or 0) + value
 			end
 		end
