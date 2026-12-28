@@ -80,6 +80,9 @@ local function onUse(player: Player, itemId: unknown)
 	if def == nil or use == nil or humanoid == nil or ready == nil then
 		return
 	end
+	if InventoryService.count(player, def.id) < 1 then
+		return
+	end
 	local now = os.clock()
 	if now < (ready[def.id] or 0) - LEEWAY then
 		return
