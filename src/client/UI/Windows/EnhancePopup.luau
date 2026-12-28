@@ -309,7 +309,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 			local text = Widgets.label(line, "", 17, Theme.TEXT, Theme.FONT_HEAVY)
 			text.AnchorPoint = Vector2.new(1, 0)
 			text.Position = UDim2.new(1, -12, 0, 0)
-			text.Size = UDim2.new(0.6, 0, 1, 0)
+			text.Size = UDim2.fromScale(0.6, 1)
 			text.TextXAlignment = Enum.TextXAlignment.Right
 			text.RichText = true
 			local current = ItemText.value(stat, value)
@@ -338,7 +338,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		)
 		price.AnchorPoint = Vector2.new(1, 0)
 		price.Position = UDim2.new(1, -12, 0, 0)
-		price.Size = UDim2.new(0.7, 0, 1, 0)
+		price.Size = UDim2.fromScale(0.7, 1)
 		price.TextXAlignment = Enum.TextXAlignment.Right
 
 		local held = Items.count(cost.item)
