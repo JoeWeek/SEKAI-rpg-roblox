@@ -1,10 +1,12 @@
 --!strict
--- Flames: puts a fire on a part, from Joseph's VFX packs (the flame of the
--- summit's fire pillars).
+-- Flames: puts the game's fire (assets/Effects/Fire, the low-poly flame) on a
+-- part. The look is all in that model; this only places, sizes and lights it.
 --
 --   Flames.light(coals, 1)                     an ordinary warm fire
 --   Flames.light(coals, 3, { lit = false })    one that isn't burning yet;
 --                                              fire.set(true) lights it
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 export type Options = {
 	lit: boolean?, -- default true
@@ -18,15 +20,21 @@ export type Fire = {
 	set: (lit: boolean) -> (),
 }
 
-local FLAME = "rbxassetid://11534281007" -- a 4x4 flipbook of a flame
-local GLOW = "rbxassetid://4509687978"
-local SMOKE = "rbxassetid://8073306083" -- 8x8
-
-local ORANGE = Color3.fromRGB(255, 53, 3)
-local EMBER = Color3.fromRGB(255, 132, 75)
+-- The model at its own size is made for a campfire, a bit wider than the
+-- coals these rooms ask for at scale 1.
+local MODEL_SCALE = 0.85
+local SMOKE = "rbxassetid://8073306083" -- 8x8, from Joseph's VFX packs
+-- Paler than the model's own light: strong orange blows the ghosts out.
 local LIGHT = Color3.fromRGB(255, 194, 148)
 
 local Flames = {}
+
+local function template(): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local effects = assets and assets:FindFirstChild("Effects")
+	local model = effects and effects:FindFirstChild("Fire")
+	return if model and model:IsA("Model") then model else nil
+end
 
 local function sequence(...: { number }): NumberSequence
 	local points = {}
@@ -36,92 +44,81 @@ local function sequence(...: { number }): NumberSequence
 	return NumberSequence.new(points)
 end
 
-local function emitter(parent: Instance, name: string, texture: string): ParticleEmitter
+-- Only the light, in case the model isn't in this place.
+local function bare(): (Model, BasePart, PointLight)
+	warn("[Flames] ReplicatedStorage.Assets.Effects.Fire is missing, so this fire is only a light")
+	local model = Instance.new("Model")
+	model.Name = "Fire"
+	local foot = Instance.new("Part")
+	foot.Name = "Foot"
+	foot.Anchored = true
+	foot.CanCollide = false
+	foot.CanQuery = false
+	foot.CanTouch = false
+	foot.CastShadow = false
+	foot.Transparency = 1
+	foot.Size = Vector3.one
+	foot.Parent = model
+	local light = Instance.new("PointLight")
+	light.Parent = foot
+	return model, foot, light
+end
+
+local function copy(): (Model, BasePart, PointLight)
+	local source = template()
+	if source then
+		local model = source:Clone()
+		local foot = model:FindFirstChild("Foot")
+		local light = model:FindFirstChildWhichIsA("PointLight", true)
+		if foot and foot:IsA("BasePart") and light then
+			return model, foot, light
+		end
+		model:Destroy()
+	end
+	return bare()
+end
+
+local function smoke(parent: BasePart, scale: number)
 	local new = Instance.new("ParticleEmitter")
-	new.Name = name
-	new.Texture = texture
+	new.Name = "Smoke"
+	new.Texture = SMOKE
 	new.EmissionDirection = Enum.NormalId.Top
 	new.Shape = Enum.ParticleEmitterShape.Box
-	new.LightInfluence = 0
-	new.LightEmission = 1
 	new.Rotation = NumberRange.new(-360, 360)
+	new.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
+	new.Color = ColorSequence.new(Color3.fromRGB(50, 50, 50))
+	new.LightInfluence = 1
+	new.LightEmission = 0
+	new.Size = sequence({ 0, 0 }, { 1, 5 * scale, 1.2 * scale })
+	new.Transparency = sequence({ 0, 1 }, { 0.5, 0.8 }, { 1, 1 })
+	new.Lifetime = NumberRange.new(4, 7)
+	new.Rate = 2
+	new.Speed = NumberRange.new(1.5, 1.5)
+	new.Acceleration = Vector3.new(0, 2.5, 0)
+	new.RotSpeed = NumberRange.new(-15, 15)
 	new.Parent = parent
-	return new
 end
 
 function Flames.light(coals: BasePart, scale: number, options: Options?): Fire
 	local wants: Options = options or {}
-	-- A flat box over the coals, so the flames cover the bowl.
-	local source = Instance.new("Part")
-	source.Name = "Fire"
-	source.Anchored = true
-	source.CanCollide = false
-	source.CanQuery = false
-	source.CanTouch = false
-	source.CastShadow = false
-	source.Transparency = 1
-	source.Size = Vector3.new(1.1, 0.2, 1.1) * scale
-	source.CFrame = CFrame.new(coals.CFrame.Position + Vector3.new(0, 0.3 * scale, 0))
-	source.Parent = coals.Parent
-
-	local flame = emitter(source, "Flame", FLAME)
-	flame.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
-	flame.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
-	flame.Color = ColorSequence.new(ORANGE)
-	flame.Brightness = 2
-	flame.Size = sequence({ 0, 2.9 * scale, 0.5 * scale }, { 1, 0 })
-	flame.Transparency = sequence({ 0, 1 }, { 0.4, 0.7 }, { 1, 1 })
-	flame.Lifetime = NumberRange.new(0.5, 1)
-	flame.Rate = 32
-	flame.Speed = NumberRange.new(2.8 * scale, 5.6 * scale)
-	flame.Acceleration = Vector3.new(0, 5 * scale, 0)
-	flame.SpreadAngle = Vector2.new(5, 5)
-	flame.RotSpeed = NumberRange.new(-15, 15)
-
-	local glow = emitter(source, "Glow", GLOW)
-	glow.Color = ColorSequence.new(EMBER)
-	glow.Size = sequence({ 0, 5.4 * scale }, { 1, 1.8 * scale })
-	glow.Transparency = sequence({ 0, 1 }, { 0.5, 0.95 }, { 1, 1 })
-	glow.Lifetime = NumberRange.new(0.5, 1)
-	glow.Rate = 14
-	glow.Speed = NumberRange.new(2 * scale, 4 * scale)
-	glow.ZOffset = -1
-
-	local specks = emitter(source, "Specks", GLOW)
-	specks.Color = ColorSequence.new(EMBER)
-	specks.Brightness = 2
-	specks.Size = sequence({ 0, 0.16 * scale, 0.03 * scale }, { 1, 0 })
-	specks.Transparency = sequence({ 0, 1 }, { 0.25, 0.2 }, { 1, 1 })
-	specks.Lifetime = NumberRange.new(0.6, 1.5)
-	specks.Rate = 9
-	specks.Speed = NumberRange.new(5 * scale, 10 * scale)
-	specks.SpreadAngle = Vector2.new(28, 28)
-	specks.Acceleration = Vector3.new(0, -3, 0)
-
-	local emitters = { flame, glow, specks }
+	local model, foot, light = copy()
+	model.PrimaryPart = foot
+	model:ScaleTo(scale * MODEL_SCALE)
+	model:PivotTo(CFrame.new(coals.CFrame.Position + Vector3.new(0, 0.1 * scale, 0)))
 	if wants.smoke then
-		local smoke = emitter(source, "Smoke", SMOKE)
-		smoke.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid8x8
-		smoke.Color = ColorSequence.new(Color3.fromRGB(50, 50, 50))
-		smoke.LightInfluence = 1
-		smoke.LightEmission = 0
-		smoke.Size = sequence({ 0, 0 }, { 1, 5 * scale, 1.2 * scale })
-		smoke.Transparency = sequence({ 0, 1 }, { 0.5, 0.8 }, { 1, 1 })
-		smoke.Lifetime = NumberRange.new(4, 7)
-		smoke.Rate = 2
-		smoke.Speed = NumberRange.new(1.5, 1.5)
-		smoke.Acceleration = Vector3.new(0, 2.5, 0)
-		smoke.RotSpeed = NumberRange.new(-15, 15)
-		table.insert(emitters, smoke)
+		smoke(foot, scale)
 	end
 
-	local light = Instance.new("PointLight")
-	light.Name = "FireLight"
 	light.Color = LIGHT
 	light.Brightness = wants.brightness or 0.45
 	light.Range = wants.range or 46
-	light.Shadows = false
-	light.Parent = source
+
+	local emitters: { ParticleEmitter } = {}
+	for _, each in model:GetDescendants() do
+		if each:IsA("ParticleEmitter") then
+			table.insert(emitters, each)
+		end
+	end
 
 	local function set(lit: boolean)
 		for _, each in emitters do
@@ -132,8 +129,9 @@ function Flames.light(coals: BasePart, scale: number, options: Options?): Fire
 		coals.Material = if lit then Enum.Material.Neon else Enum.Material.Slate
 	end
 	set(wants.lit ~= false)
+	model.Parent = coals.Parent
 
-	local fire: Fire = { part = source, set = set }
+	local fire: Fire = { part = foot, set = set }
 	return fire
 end
 
