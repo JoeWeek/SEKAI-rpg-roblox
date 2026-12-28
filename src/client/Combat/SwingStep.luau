@@ -40,6 +40,9 @@ type Move = WarriorKit.Move
 local LUNGE_RANGE = 16
 -- A mob further above or below you than this doesn't count (a ledge).
 local LUNGE_HEIGHT = 8
+-- A mob with this attribute set can't be hurt right now (the Castellan
+-- behind his ward), so attacks go for the next one: what keeps it up.
+local WARDED_ATTRIBUTE = "Warded"
 local LUNGE_SPEED = 80 -- studs per second (16 studs in about 0.2 s)
 -- The dash stops with you this far from the mob's body, well inside the
 -- swing's 10 x 10 hitbox.
@@ -360,6 +363,9 @@ local function nearestMob(root: BasePart, folder: Instance?): (BasePart?, number
 		local humanoid = mob:FindFirstChildOfClass("Humanoid")
 		local body = mob:FindFirstChild("HumanoidRootPart") or mob.PrimaryPart
 		if humanoid == nil or humanoid.Health <= 0 or body == nil or not body:IsA("BasePart") then
+			continue
+		end
+		if mob:GetAttribute(WARDED_ATTRIBUTE) == true then
 			continue
 		end
 		local offset = body.Position - root.Position

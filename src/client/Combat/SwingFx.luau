@@ -222,6 +222,10 @@ type RingStyle = {
 	turn: number,
 	thin: number,
 	bands: { Band },
+	-- The bands lie flat in the swing's plane instead of turning to face the
+	-- camera. For big sweeps over the floor: wide bands that turn look
+	-- folded where their beams meet.
+	flat: boolean?,
 }
 
 -- The round swings' huge circle.
@@ -499,6 +503,7 @@ type Swing = {
 type BandParts = {
 	band: Band,
 	degrees: number,
+	flat: boolean,
 	attachments: { Attachment },
 	beams: { Beam },
 }
@@ -744,12 +749,16 @@ local function makeRing(frame: CFrame, now: number, style: RingStyle): Ring
 		for i = 1, count do
 			local beam = beamBetween(attachments[i], attachments[i + 1], band.color, band.emission)
 			beam.ZOffset = band.zOffset
+			beam.FaceCamera = not style.flat
 			table.insert(beams, beam)
 		end
-		table.insert(
-			bands,
-			{ band = band, degrees = degrees, attachments = attachments, beams = beams }
-		)
+		table.insert(bands, {
+			band = band,
+			degrees = degrees,
+			flat = style.flat == true,
+			attachments = attachments,
+			beams = beams,
+		})
 	end
 	holder.Parent = Fx.folder()
 	return { holder = holder, frame = frame, bornAt = now, style = style, bands = bands }
@@ -772,7 +781,12 @@ local function drawBand(parts: BandParts, radius: number, alpha: number, thin: n
 		local angle = tail + step * (i - 1)
 		local position = Vector3.new(math.cos(angle) * radius, math.sin(angle) * radius, 0)
 		local tangent = Vector3.new(-math.sin(angle), math.cos(angle), 0)
-		attachment.CFrame = CFrame.fromMatrix(position, tangent, Vector3.zAxis)
+		-- A beam that doesn't face the camera is as wide as its attachments'
+		-- Y: across the ring for a flat one.
+		local across = if parts.flat
+			then Vector3.new(math.cos(angle), math.sin(angle), 0)
+			else Vector3.zAxis
+		attachment.CFrame = CFrame.fromMatrix(position, tangent, across)
 	end
 	for i, beam in parts.beams do
 		local u0 = (i - 1) / count
@@ -829,13 +843,15 @@ end
 -- chains. `frame`: Z along the axis the blade turned about (the swing runs
 -- from X towards Y), X pointing at where the blade ended up. `size` scales
 -- how thick the wind is. `tint` colours it (grey-white wind if left out).
+-- `flat` lays it in the plane it swept, for wide wind over the floor.
 function SwingFx.crescent(
 	frame: CFrame,
 	radius: number,
 	span: number, -- degrees
 	size: number,
 	life: number,
-	tint: Color3?
+	tint: Color3?,
+	flat: boolean?
 )
 	local bands: { Band } = {}
 	for _, band in ARC_BANDS do
@@ -859,6 +875,7 @@ function SwingFx.crescent(
 	style.life = life
 	style.hold = life * 0.4
 	style.bands = bands
+	style.flat = flat
 	addRing(frame, os.clock(), style)
 end
 

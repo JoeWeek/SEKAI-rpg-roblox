@@ -464,7 +464,9 @@ function Fight.new(
 				and (hit.position - landing).Magnitude <= Castellan.SLAM.RADIUS
 			then
 				struck[hit.player] = true
-				CombatService.damagePlayer(hit.player, Castellan.SLAM.DAMAGE, model)
+				if CombatService.damagePlayer(hit.player, Castellan.SLAM.DAMAGE, model) > 0 then
+					send("Knocked", hit.player, landing)
+				end
 			end
 		end
 		sendRing(landing, startedAt + landAt, struck)
