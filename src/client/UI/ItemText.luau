@@ -15,15 +15,10 @@ local ItemText = {}
 
 -- 5 -> "5", 5.25 -> "5.3"
 function ItemText.number(value: number): string
-	if value == math.floor(value) then
-		return tostring(value)
-	end
-	return string.format("%.1f", value)
-end
-
--- 5 -> "+5"
-function ItemText.signed(value: number): string
-	return if value >= 0 then `+{ItemText.number(value)}` else ItemText.number(value)
+	local rounded = math.round(value * 10) / 10
+	return if rounded == math.round(rounded)
+		then string.format("%d", rounded)
+		else string.format("%.1f", rounded)
 end
 
 -- An item's name (its id if there's no such item).
@@ -37,22 +32,26 @@ function ItemText.stat(stat: StatName): string
 	return Config.STAT_LABELS[stat] or stat
 end
 
--- What it gives, a line each: "22 Damage", "+5 Defense", "+5% Damage",
+-- A stat's value: "15" (Damage), "10%" (Strength).
+function ItemText.value(stat: StatName, value: number): string
+	local number = ItemText.number(value)
+	return if Config.PERCENT_STATS[stat] then `{number}%` else number
+end
+
+-- What something adds to a stat: "+15 Damage", "+10% Strength".
+function ItemText.bonus(stat: StatName, value: number): string
+	local sign = if value >= 0 then "+" else ""
+	return `{sign}{ItemText.value(stat, value)} {ItemText.stat(stat)}`
+end
+
+-- What it gives, a line each: "+15 Damage", "+10% Strength",
 -- "Restores 50 health".
 function ItemText.effects(def: ItemDef): { string }
 	local lines: { string } = {}
-	local damage = ItemDefs.damage(def)
-	if damage then
-		table.insert(lines, `{ItemText.number(damage)} Damage`)
-	end
 	for _, stat: StatName in Config.STATS do
-		local flat = if def.stats then def.stats[stat] else nil
-		if flat then
-			table.insert(lines, `{ItemText.signed(flat)} {ItemText.stat(stat)}`)
-		end
-		local percent = if def.bonus then def.bonus[stat] else nil
-		if percent then
-			table.insert(lines, `{ItemText.signed(percent)}% {ItemText.stat(stat)}`)
+		local value = if def.stats then def.stats[stat] else nil
+		if value then
+			table.insert(lines, ItemText.bonus(stat, value))
 		end
 	end
 	local use = def.use

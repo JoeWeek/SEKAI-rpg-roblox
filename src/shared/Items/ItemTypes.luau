@@ -49,11 +49,9 @@ export type ItemRow = {
 	stack: number?, -- most per bag slot (default Config.ITEMS.DEFAULT_STACK; gear and tools 1)
 	sellable: boolean?, -- default true
 	slot: EquipSlot?, -- gear: where it's worn
-	-- Gear: flat stats added while it's worn (a weapon's damage comes from
-	-- the Weapons catalog instead).
+	-- Gear: what it adds to each stat while it's worn. Config.PERCENT_STATS
+	-- says which are in %. A weapon's Damage comes from the Weapons catalog.
 	stats: { [Types.StatName]: number }?,
-	-- Gear: % added to each stat% while it's worn (see StatMath).
-	bonus: { [Types.StatName]: number }?,
 	requires: Requirement?,
 	tool: ToolKind?,
 	toolPower: number?, -- better tools gather faster (default 1)
@@ -74,8 +72,8 @@ export type ItemDef = {
 	stack: number,
 	sellable: boolean,
 	slot: EquipSlot?,
+	-- Everything it adds while it's worn, a weapon's Damage included.
 	stats: { [Types.StatName]: number }?,
-	bonus: { [Types.StatName]: number }?,
 	requires: Requirement?,
 	tool: ToolKind?,
 	toolPower: number,

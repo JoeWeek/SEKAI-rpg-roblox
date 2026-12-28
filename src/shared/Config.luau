@@ -11,7 +11,7 @@ type AttributeName = Types.AttributeName
 
 -- The stats each skill's levels raise (Fishing raises two).
 local SKILL_STATS: { [SkillName]: { StatName } } = {
-	Combat = { "Damage" },
+	Combat = { "Strength" },
 	Farming = { "Health" },
 	Mining = { "Defense" },
 	Foraging = { "Speed" },
@@ -28,8 +28,17 @@ local SKILLS: { SkillName } = { "Combat", "Farming", "Mining", "Foraging", "Arti
 table.freeze(SKILLS)
 
 -- Stat list in display order.
-local STATS: { StatName } =
-	{ "Damage", "Health", "Defense", "Speed", "Intelligence", "CritChance", "CritDamage" }
+local STATS: { StatName } = {
+	"Damage",
+	"Strength",
+	"Health",
+	"Defense",
+	"Mana",
+	"Intelligence",
+	"Speed",
+	"CritChance",
+	"CritDamage",
+}
 table.freeze(STATS)
 
 -- Stat names as players read them (a stat not listed shows its id).
@@ -39,73 +48,75 @@ local STAT_LABELS: { [StatName]: string } = {
 }
 table.freeze(STAT_LABELS)
 
--- Stats that are percentages already: skill levels and gear add their
--- points straight on (5% Crit Chance + 2% = 7%) instead of scaling the flat
--- value like every other stat does.
---   CritChance  % chance that a hit is a critical hit (at most 100)
---   CritDamage  % extra damage a critical hit deals (50 = 1.5x)
-local POINT_STATS: { [StatName]: boolean } = {
+-- The stats that are percentages. The others (Damage, Health, Mana) are
+-- always flat numbers. Everything that raises a stat, flat or %, is simply
+-- added to it. What the percentages do (see StatMath):
+--   Strength      Damage is multiplied by 100% + Strength
+--   Defense       Health lasts 100% + Defense as long: hits are divided by it
+--   Intelligence  Mana is multiplied by 100% + Intelligence
+--   Speed         WALK_SPEED is multiplied by 100% + Speed
+--   CritChance    chance that a hit is a critical hit (at most 100)
+--   CritDamage    extra damage a critical hit deals (50 = 1.5x)
+local PERCENT_STATS: { [StatName]: boolean } = {
+	Strength = true,
+	Defense = true,
+	Intelligence = true,
+	Speed = true,
 	CritChance = true,
 	CritDamage = true,
 }
-table.freeze(POINT_STATS)
+table.freeze(PERCENT_STATS)
 
 -- Classes a new character can pick.
 local CLASSES: { ClassName } = { "Warrior" }
 table.freeze(CLASSES)
 
--- Flat stats each class starts with. Every stat is worked out as
---   flat value * stat% / 100
--- where stat% starts at 100 and every % bonus (skills, gear, buffs) is
--- added to it (POINT_STATS add their bonus on instead). Damage's flat value
--- comes from the weapon held (this one is only used with no weapon);
--- Health also gets CHAR_HP_PER_LEVEL per character level. Speed is the walk
--- speed (Roblox's default is 16; SEKAI walks 1.5x faster). Intelligence is
--- the size of the mana bar. No flat value may be 0, or the % from its skill
--- would do nothing.
+-- The stats each class starts with. Skill levels, ability points and worn
+-- gear add to them. A weapon's damage replaces this Damage (it's only for
+-- bare hands), and Health also gets CHAR_HP_PER_LEVEL per character level.
 local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
 	Warrior = {
 		Damage = 10,
+		Strength = 0,
 		Health = 100,
 		Defense = 10,
-		Speed = 24,
-		Intelligence = 100,
+		Mana = 100,
+		Intelligence = 0,
+		Speed = 0,
 		CritChance = 5,
 		CritDamage = 50,
 	},
 }
 table.freeze(CLASS_BASE_STATS)
 
--- % added to a stat for each level of its linked skill (level 0 = no bonus,
--- level 1 = +2.5%, level 100 = +250%). Crit Chance and Speed get much less:
--- they're the strongest stats.
-local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
-	Damage = 2.5, -- from Combat
-	Health = 2.5, -- from Farming
-	Defense = 2.5, -- from Mining; each Defense point cuts damage taken (see CombatMath)
-	Speed = 0.5, -- from Foraging; WalkSpeed, so Foraging 100 = 24 * 1.5 = 36
-	Intelligence = 2.5, -- from Artisanry (provisional); the biggest mana bar
-	CritDamage = 2.5, -- from Fishing; Fishing 100 = 50 + 250 = 300% extra on a crit
-	CritChance = 0.2, -- from Fishing; Fishing 100 = 5 + 20 = 25% of hits crit
+-- What each level of a stat's linked skill adds to it.
+local STAT_PER_SKILL_LEVEL: { [StatName]: number } = {
+	Strength = 2.5, -- % from Combat
+	Health = 5, -- HP from Farming, as much as a character level
+	Defense = 1, -- % from Mining
+	Speed = 0.5, -- % from Foraging; Foraging 100 walks at 24 * 1.5 = 36
+	Intelligence = 2.5, -- % from Artisanry (provisional)
+	CritDamage = 2.5, -- % from Fishing; Fishing 100 = 50 + 250 = 300% extra on a crit
+	CritChance = 0.2, -- % from Fishing; Fishing 100 = 5 + 20 = 25% of hits crit
 }
-table.freeze(STAT_PERCENT_PER_SKILL_LEVEL)
+table.freeze(STAT_PER_SKILL_LEVEL)
 
 -- What players spend ability points (AP) on, in display order.
 local ATTRIBUTES: { AttributeName } =
 	{ "Strength", "Vitality", "Agility", "Intelligence", "Dexterity" }
 table.freeze(ATTRIBUTES)
 
--- The % each point adds to stat%, just like a skill level does (POINT_STATS
--- get it straight on). Points are percentages so they stay worth the same
--- as weapons and levels grow. Each class has its own: Strength is how a
--- Warrior hits harder; an Archer or Gunslinger would put Damage under
--- Dexterity instead.
+-- What each point adds to the character's stats. Each class has its own.
+-- Strength is a Warrior's best way to hit harder. Dexterity only makes crits
+-- more frequent and bigger: on average it does about 6 to 13% less damage than
+-- the same points in Strength up to character level 30, and catches up around
+-- 50 (sim/scaling.py in the project's balance files).
 local CLASS_ATTRIBUTES: { [ClassName]: { [AttributeName]: { [StatName]: number } } } = {
 	Warrior = {
-		Strength = { Damage = 2 },
-		Vitality = { Health = 2 },
+		Strength = { Strength = 2 },
+		Vitality = { Health = 3 },
 		Agility = { Speed = 1 },
-		Intelligence = { Intelligence = 3 }, -- the mana bar, and so its refill
+		Intelligence = { Intelligence = 3 },
 		Dexterity = { CritChance = 0.5, CritDamage = 1 },
 	},
 }
@@ -158,8 +169,8 @@ local UNLOCK_LEVELS: { [Types.Feature]: number } = {
 }
 table.freeze(UNLOCK_LEVELS)
 
--- Stamina and mana. The mana bar's size is the Intelligence stat (see
--- CLASS_BASE_STATS), so Artisanry and Intelligence points make it bigger.
+-- Stamina and mana. The mana bar's size is the Mana stat times 100% +
+-- Intelligence, so Artisanry and Intelligence points make it bigger.
 -- What each ability costs is its manaCost in Combat/WarriorKit.
 local VITALS = {
 	MAX_STAMINA = 100,
@@ -743,7 +754,7 @@ local Config = {
 	SKILL_STATS = SKILL_STATS,
 	STATS = STATS,
 	STAT_LABELS = STAT_LABELS,
-	POINT_STATS = POINT_STATS,
+	PERCENT_STATS = PERCENT_STATS,
 	CLASSES = CLASSES,
 	ATTRIBUTES = ATTRIBUTES,
 	CLASS_ATTRIBUTES = CLASS_ATTRIBUTES,
@@ -755,7 +766,9 @@ local Config = {
 	XP_CURVE_BASE = 100,
 	XP_CURVE_EXPONENT = 1.5,
 	CLASS_BASE_STATS = CLASS_BASE_STATS,
-	STAT_PERCENT_PER_SKILL_LEVEL = STAT_PERCENT_PER_SKILL_LEVEL,
+	STAT_PER_SKILL_LEVEL = STAT_PER_SKILL_LEVEL,
+	-- Studs a second with 0% Speed (Roblox's default is 16).
+	WALK_SPEED = 24,
 
 	-- Character level: its own progression, separate from skills.
 	MAX_CHAR_LEVEL = 200, -- for now; may rise if the game turns out too easy

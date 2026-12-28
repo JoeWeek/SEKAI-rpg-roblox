@@ -284,12 +284,9 @@ function InventoryService.getEquipped(player: Player, slot: ItemDefs.EquipSlot):
 end
 
 -- What the player's worn gear adds to their stats (see Bag.gearTotals).
-function InventoryService.gearTotals(player: Player): ({ [string]: number }, { [string]: number })
+function InventoryService.gearTotals(player: Player): { [string]: number }
 	local data = dataFor(player)
-	if data == nil then
-		return {}, {}
-	end
-	return Bag.gearTotals(data)
+	return if data then Bag.gearTotals(data) else {}
 end
 
 function InventoryService.getHeld(player: Player): ItemDef?

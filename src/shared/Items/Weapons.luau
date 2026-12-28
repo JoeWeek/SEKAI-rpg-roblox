@@ -63,7 +63,9 @@ export type Weapon = {
 	id: string,
 	displayName: string,
 	class: Types.ClassName, -- only this class can hold it
-	-- Base (flat) damage. Damage dealt = damage * ATK% / 100 (see StatMath).
+	-- Base damage: the item's flat Damage (ItemDefs puts it in its stats).
+	-- What else a weapon gives, like its Strength, is in its row in
+	-- Catalog/Weapons.
 	damage: number,
 	parts: { WeaponPart }, -- must include one named "Handle"
 	trail: WeaponTrail?,

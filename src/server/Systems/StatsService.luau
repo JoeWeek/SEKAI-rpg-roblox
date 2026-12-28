@@ -1,20 +1,15 @@
 --!strict
--- StatsService: works out each player's stats (Damage, Health, Defense,
--- Speed, Intelligence, Crit Chance, Crit Damage) and applies them:
+-- StatsService: works out each player's stats (see
+-- Shared/Progression/StatMath) and applies them:
 --   Health -> Humanoid.MaxHealth, Speed -> Humanoid.WalkSpeed,
---   Intelligence -> the size of the mana bar (VitalsService).
--- Damage, Defense and the crit stats are read by combat through getStats().
---
--- Every stat = flat value * stat% / 100, with all % bonuses added into
--- stat% (see Shared/Progression/StatMath). Flat values come from the class,
--- the held weapon's damage, the character level's HP and worn armour; %
--- comes from skill levels, ability points and worn rings and amulets.
+--   Mana and Intelligence -> the size of the mana bar (VitalsService).
+-- Damage, Strength, Defense and the crit stats are read by combat through
+-- getStats().
 --
 -- Stats are always computed on the server and never taken from a client.
--- Published as Player attributes Stat_<Name> (final value) and
--- StatPct_<Name> (stat%) so the HUD can show them.
+-- Published as Player attributes Stat_<Name> so the windows can show them.
 --
--- TODO later: buff bonuses (StatMath's bonusPercent).
+-- TODO later: buffs.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,7 +42,7 @@ local function applyToHumanoid(player: Player, stats: Stats, fullHeal: boolean)
 	local ratio = humanoid.Health / math.max(humanoid.MaxHealth, 1)
 	humanoid.MaxHealth = maxHealth
 	humanoid.Health = if fullHeal then maxHealth else math.clamp(ratio * maxHealth, 1, maxHealth)
-	humanoid.WalkSpeed = stats.Speed
+	humanoid.WalkSpeed = StatMath.walkSpeed(stats.Speed)
 end
 
 -- Rounds to 2 decimals for display.
@@ -60,24 +55,20 @@ local function recompute(player: Player, fullHeal: boolean)
 	if character == nil or player.Parent ~= Players then
 		return
 	end
-	local weapon = EquipmentService.getWeapon(player)
-	local gearFlat, gearPercent = InventoryService.gearTotals(player)
-	local stats, _flat, percent = StatMath.compute({
+	local stats = StatMath.compute({
 		class = character.class,
 		skillXp = character.skillXp,
 		attributes = character.attributes,
 		charLevel = CharLevel.levelFromXp(character.charXp),
-		weaponDamage = if weapon then weapon.damage else nil,
-		gearFlat = gearFlat :: any,
-		bonusPercent = gearPercent :: any,
+		armed = EquipmentService.getWeapon(player) ~= nil,
+		gear = InventoryService.gearTotals(player) :: any,
 	})
 	statsByPlayer[player] = stats
 	for _, stat: StatName in Config.STATS do
 		player:SetAttribute(`Stat_{stat}`, tidy((stats :: any)[stat]))
-		player:SetAttribute(`StatPct_{stat}`, tidy((percent :: any)[stat]))
 	end
 	applyToHumanoid(player, stats, fullHeal)
-	VitalsService.setMaxMana(player, stats.Intelligence)
+	VitalsService.setMaxMana(player, StatMath.totalMana(stats))
 end
 
 -- Current stats, or nil if the player hasn't loaded yet.

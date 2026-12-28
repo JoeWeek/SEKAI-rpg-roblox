@@ -16,7 +16,7 @@
 -- Mana
 --   Refills MANA_REGEN_PERCENT of the bar per second. Abilities spend it
 --   (their manaCost in WarriorKit): CombatService calls trySpend. The bar is
---   as big as the Intelligence stat: StatsService calls setMaxMana.
+--   as big as Mana * (100% + Intelligence): StatsService calls setMaxMana.
 --
 -- Both refill completely when your character (re)spawns.
 
