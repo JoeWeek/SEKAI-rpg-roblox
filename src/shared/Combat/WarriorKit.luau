@@ -44,9 +44,11 @@ export type Move = {
 	forwardOffset: number,
 	knockback: number,
 	ultCharge: number, -- ultimate charge gained per enemy hit
-	animation: string?, -- "rbxassetid://..." (nil = code-made motion, see MoveAnimator)
+	animation: string?, -- "rbxassetid://..." (nil = code-made motion, see WhirlPose)
 	hitEvent: string?, -- marker in the animation where the hit lands
 	cancelable: boolean?, -- jumping or dodging stops the move
+	-- Dodging cuts the rest of the move short once its (last) hit has landed.
+	dodgeAfterHit: boolean?,
 	swingLook: SwingLook?, -- sword swings only (default "Arc")
 	-- Damage multiplier at each ability level, level 1 first (overrides
 	-- `multiplier`, which is then level 1). See multiplierAt.
@@ -121,7 +123,9 @@ local MOVES: { [MoveId]: Move } = {
 	-- Hold to aim, let go to throw: the sword flies out and back, hitting
 	-- anything that comes within SwordThrow.HIT_RANGE studs of it (each
 	-- enemy once). Timing comes from the animation, see SwordThrow;
-	-- `duration` is the whole animation. Jump or dodge cancels the aim.
+	-- `duration` is the whole animation. Jump or dodge cancels the aim, and
+	-- from the moment the sword is furthest out (SwordThrow.TURN_TIME) a
+	-- dodge gets you moving while the sword flies back to you.
 	Throw = move({
 		id = "Throw",
 		action = "Throw",
@@ -141,8 +145,8 @@ local MOVES: { [MoveId]: Move } = {
 	}),
 	-- Jump up and slam straight down: hits everything within 16 studs of
 	-- where you land, the moment you hit the ground. The animation carries
-	-- you about 9.4 studs forward (see GroundSlam); you can't walk, jump or
-	-- dodge until it ends.
+	-- you about 9.4 studs forward (see GroundSlam); you can't walk or jump
+	-- until it ends, but from the impact on you can dodge out of it.
 	Skill = move({
 		id = "Skill",
 		action = "Skill",
@@ -159,17 +163,21 @@ local MOVES: { [MoveId]: Move } = {
 		ultCharge = 12,
 		animation = GroundSlam.ANIMATION_ID,
 		hitEvent = GroundSlam.LAND_EVENT,
+		dodgeAfterHit = true,
 	}),
+	-- Spinning with the sword held straight out: six hits on everything
+	-- within 18 studs. The pose is Client/Combat/WhirlPose, the wind
+	-- Client/Combat/WhirlFx (which sizes itself to `range`).
 	Ultimate = move({
 		id = "Ultimate",
 		action = "Ultimate",
 		displayName = "Whirlwind",
-		multiplier = 1.4,
+		multiplier = 2.0,
 		hitTimes = { 0.25, 0.5, 0.75, 1.0, 1.25, 1.5 },
 		duration = 1.7,
 		cooldown = 2,
-		shape = "Sphere",
-		range = 11,
+		shape = "Circle",
+		range = 18,
 		width = 0,
 		forwardOffset = 0,
 		knockback = 15,

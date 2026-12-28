@@ -25,6 +25,13 @@ SwordThrow.RELEASE_TIME = 0.5
 SwordThrow.CATCH_TIME = 85 / 60
 SwordThrow.LENGTH = 2
 
+-- The sword is furthest out here. It hovers a moment, then from RETURN_TIME
+-- it comes back faster and faster until CATCH_TIME. (The server warns if a
+-- re-uploaded animation turns somewhere else.)
+SwordThrow.TURN_TIME = 59 / 60
+SwordThrow.RETURN_TIME = 66 / 60
+local RETURN_POWER = 3 -- the animation's own way back, very nearly
+
 -- While the button is held, the animation stops here: the end of the
 -- wind-up, with the arm cocked back. Letting go plays the rest.
 SwordThrow.AIM_TIME = 21 / 60
@@ -50,5 +57,24 @@ SwordThrow.WELD = "ThrowWeld"
 -- holds it, so switching grips can't be seen.
 SwordThrow.HELD_POSE =
 	CFrame.new(0, -0.0083, -1.6806, 0.0017, 0, 1, -1, -0.0049, 0.0017, 0.0049, -1, 0)
+
+-- How much of its way back the sword has covered (0 to 1) `time` seconds
+-- into the animation.
+local function shareHome(time: number): number
+	local span = SwordThrow.CATCH_TIME - SwordThrow.RETURN_TIME
+	return math.clamp((time - SwordThrow.RETURN_TIME) / span, 0, 1) ^ RETURN_POWER
+end
+
+-- From TURN_TIME on, a dodge cuts the animation short and the sword finds its
+-- own way back: to the hand wherever that is by now, still landing in it at
+-- CATCH_TIME. Where the Handle is at `time`, if the dodge came at `leftAt`
+-- with the Handle at `from`; `hand` is where it sits when it's held.
+function SwordThrow.homeward(from: CFrame, leftAt: number, hand: CFrame, time: number): CFrame
+	local covered = shareHome(leftAt)
+	if covered >= 1 then
+		return hand
+	end
+	return from:Lerp(hand, (shareHome(math.max(time, leftAt)) - covered) / (1 - covered))
+end
 
 return SwordThrow

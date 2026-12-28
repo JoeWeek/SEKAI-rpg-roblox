@@ -22,6 +22,12 @@
 -- letting go of the button doesn't throw). While aiming you can't walk or
 -- attack; once thrown you stay put until the sword is back in your hand.
 --
+-- Dodging also gets you out of the end of two moves (Joseph, Dec 28): the
+-- Ground Slam from the moment it hits the ground, and the throw from the
+-- moment the sword is furthest out. The sword then flies back to wherever
+-- you've got to (Combat/ThrowGrip), and you can attack once it's there. A
+-- dodge pressed just before either moment happens right on it.
+--
 -- The lunge (Joseph's spec, Dec 2026): you can't walk while an attack
 -- plays. Each swing and the Whirlwind lunge you at the nearest mob within
 -- 16 studs, or else step you forward (as far as a swing's legs travel;
@@ -56,7 +62,6 @@ local GroundSlam = require(ReplicatedStorage.Shared.Combat.GroundSlam)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
-local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local combatFolder = script.Parent.Parent:WaitForChild("Combat")
 for _, name in
 	{
@@ -71,6 +76,8 @@ for _, name in
 		"SwordSheath",
 		"ThrowGrip",
 		"VfxPack",
+		"WhirlFx",
+		"WhirlPose",
 	}
 do
 	combatFolder:WaitForChild(name)
@@ -84,6 +91,8 @@ local SwingFx = require(script.Parent.Parent.Combat.SwingFx)
 local SwingStep = require(script.Parent.Parent.Combat.SwingStep)
 local SwordSheath = require(script.Parent.Parent.Combat.SwordSheath)
 local ThrowGrip = require(script.Parent.Parent.Combat.ThrowGrip)
+local WhirlFx = require(script.Parent.Parent.Combat.WhirlFx)
+local WhirlPose = require(script.Parent.Parent.Combat.WhirlPose)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
@@ -135,6 +144,9 @@ local NO_JUMP: { [string]: boolean } = {
 	Skill = true,
 }
 local BUFFER_WINDOW = 0.3 -- a press this close to the end of a move queues up
+-- If the slam's landing event hasn't come this long after it was due, a
+-- dodge may cut the slam short anyway.
+local LAND_GRACE = 0.1
 -- The dodge animations end a little off their rest pose (the front roll
 -- still leaning in): fade them out over their last this-many seconds.
 local DODGE_FADE = 0.12
@@ -167,6 +179,7 @@ local lightHeld = false
 local buffered: ActionName? = nil
 local bufferedAt = 0
 local currentMove: Move? = nil -- the move playing until busyUntil
+local dodgeFrom = math.huge -- from then on a dodge cuts that move short
 local hitWatch: { RBXScriptConnection } = {} -- current swing's hit marker
 -- The last combo swing's track: it stops on its last frame and holds that
 -- pose until the combo window closes (or you walk, jump or do something
@@ -179,6 +192,7 @@ local aiming = false
 local aimStartedAt = 0
 local throwTrack: AnimationTrack? = nil
 local rootedUntil = 0 -- sword in the air: no walking or jumping until then
+local swordBackAt = 0 -- dodged out of a throw: the sword is back in hand then
 local throwStruck: { [Model]: true } = {} -- enemies already flashed this throw
 
 -- Movement effects of the move currently playing.
@@ -348,17 +362,8 @@ local function predictHit(character: Model, move: Move)
 	if root == nil or player.Character ~= character then
 		return
 	end
-	-- The Ground Slam's landing effects come from Combat/SlamFx, which shows
-	-- every player's slam.
-	if move.id == "Ultimate" then
-		Fx.shockwave(
-			root.Position - Vector3.new(0, 3, 0),
-			move.range,
-			Color3.fromRGB(150, 200, 255),
-			0.25
-		)
-	end
-
+	-- (The Ground Slam's landing effects and the Whirlwind's wind come from
+	-- Combat/SlamFx and Combat/WhirlFx, which show every player's.)
 	local folder = mobsFolder
 	if folder == nil then
 		return
@@ -440,6 +445,33 @@ local function cancelAim(character: Model): boolean
 	return true
 end
 
+-- A dodge out of the end of a move: the Ground Slam once it has hit, or a
+-- throw once the sword is on its way back (it finds you by itself).
+local function dodgeOut(character: Model, humanoid: Humanoid)
+	local now = os.clock()
+	if currentMove == nil or now >= busyUntil or now < dodgeFrom then
+		return
+	end
+	if rootedUntil > 0 then
+		swordBackAt = rootedUntil
+		rootedUntil = 0
+		throwTrack = nil
+	end
+	currentMove = nil
+	dodgeFrom = math.huge
+	busyUntil = now
+	lockFacingUntil = 0
+	slowUntil = 0
+	MoveSpeed.set("Combat", nil)
+	noJumpUntil = 0
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+	buffered = nil
+	lightHeld = false
+	clearHitWatch()
+	MoveTracks.stop(character)
+	MoveAnimator.stop(character)
+end
+
 -- Your character just jumped: that cancels a swing, or aiming a throw.
 local function onJumped(character: Model)
 	if player.Character ~= character then
@@ -455,19 +487,8 @@ end
 -- real hits the same way, along the animation's path).
 local function predictThrowHits(character: Model)
 	local folder = mobsFolder
-	local weapon = character:FindFirstChild(Weapons.MODEL_NAME)
-	local handle = if weapon then weapon:FindFirstChild(Weapons.ROOT_PART) else nil
-	local weld = if handle then handle:FindFirstChild(SwordThrow.WELD) else nil
-	if
-		folder == nil
-		or weapon == nil
-		or not weapon:IsA("Model")
-		or handle == nil
-		or not handle:IsA("BasePart")
-		or weld == nil
-		or not weld:IsA("Weld")
-		or not weld.Enabled
-	then
+	local weapon, handle = ThrowGrip.inAir(character)
+	if folder == nil or weapon == nil or handle == nil then
 		return
 	end
 	local line = CombatMath.swordLine(weapon, handle)
@@ -532,7 +553,7 @@ local function toggleSword()
 	if character == nil or player:GetAttribute("CharacterClass") ~= "Warrior" then
 		return
 	end
-	if os.clock() < busyUntil or not hasWeapon() then
+	if os.clock() < math.max(busyUntil, swordBackAt) or not hasWeapon() then
 		return
 	end
 	releaseHold(character)
@@ -570,6 +591,15 @@ local function dodge(character: Model, humanoid: Humanoid, root: BasePart, move:
 	task.delay(0.1, Fx.afterimage, character)
 end
 
+-- When `action` can start (os.clock()): once the current move is over, or
+-- lets a dodge out. Attacks also wait for a thrown sword to come back.
+local function freeAt(action: ActionName): number
+	if action == "Dodge" then
+		return math.min(busyUntil, dodgeFrom)
+	end
+	return math.max(busyUntil, swordBackAt)
+end
+
 local function tryAction(action: ActionName)
 	if HudEvents.openWindow ~= nil then
 		return -- clicking around in a window shouldn't swing the sword
@@ -585,16 +615,18 @@ local function tryAction(action: ActionName)
 		return
 	end
 	local now = os.clock()
-	-- Dodging cuts a swing (or aiming a throw) short; the server does the
-	-- same when the dodge reaches it.
+	-- Dodging cuts a swing (or aiming a throw, or the end of a slam or a
+	-- throw) short; the server does the same when the dodge reaches it.
 	if action == "Dodge" and now < busyUntil and canUse(action, now) then
-		if not cancelMove(character) then
-			cancelAim(character)
+		if not cancelMove(character) and not cancelAim(character) then
+			dodgeOut(character, humanoid)
 		end
+		now = os.clock()
 	end
-	if now < busyUntil then
+	local free = freeAt(action)
+	if now < free then
 		-- Mid-move: remember the press if the move is nearly over.
-		if busyUntil - now <= BUFFER_WINDOW then
+		if free - now <= BUFFER_WINDOW then
 			buffered = action
 			bufferedAt = now
 		end
@@ -625,6 +657,7 @@ local function tryAction(action: ActionName)
 	busyUntil = now + move.duration
 	readyAt[action] = now + move.cooldown
 	currentMove = move
+	dodgeFrom = math.huge
 	clearHitWatch()
 	if action == "Light" then
 		comboStep = step
@@ -673,16 +706,28 @@ local function tryAction(action: ActionName)
 	if LUNGES[move.id] then
 		SwingStep.start(character, humanoid, root, move, track, mobsFolder)
 	end
-	if move.animation then
-		MoveAnimator.showTrail(character, move.duration, move.id)
-	else
-		MoveAnimator.play(character, move.id)
+	MoveAnimator.showTrail(character, move.duration, move.id)
+	if move.id == "Ultimate" then
+		WhirlPose.play(character, move.duration)
+		WhirlFx.play(character, move)
 	end
 	if track and track.Length > 0 and move.hitEvent then
+		if move.dodgeAfterHit then
+			-- The hit event below brings it forward to the exact moment.
+			dodgeFrom = now
+				+ (AnimEvents.timeOnTrack(track, move.hitEvent) or move.hitTimes[#move.hitTimes])
+				+ LAND_GRACE
+		end
 		hitWatch = AnimEvents.onEvent(track, move.hitEvent, function()
 			predictHit(character, move)
+			if move.dodgeAfterHit and currentMove == move then
+				dodgeFrom = os.clock()
+			end
 		end)
 	else
+		if move.dodgeAfterHit then
+			dodgeFrom = now + move.hitTimes[#move.hitTimes]
+		end
 		for _, hitTime in move.hitTimes do
 			task.delay(hitTime, function()
 				if currentMove == move or not move.cancelable then
@@ -711,7 +756,7 @@ local function startAim()
 		return
 	end
 	local now = os.clock()
-	if aiming or now < busyUntil then
+	if aiming or now < math.max(busyUntil, swordBackAt) then
 		return
 	end
 	if not SwordSheath.isDrawn(character) then
@@ -729,6 +774,7 @@ local function startAim()
 	busyUntil = math.huge
 	lockFacingUntil = math.huge
 	currentMove = move
+	dodgeFrom = math.huge
 	buffered = nil
 	clearHitWatch()
 	MoveSpeed.set("Combat", 0)
@@ -764,6 +810,7 @@ local function releaseAim()
 	-- The cooldown starts once the sword is back in your hand.
 	readyAt.Throw = backAt + move.cooldown
 	busyUntil = backAt
+	dodgeFrom = now + (SwordThrow.TURN_TIME - wound)
 	lockFacingUntil = backAt
 	rootedUntil = backAt
 	MoveSpeed.set("Combat", 0)
@@ -796,6 +843,8 @@ local function updateThrow(character: Model, humanoid: Humanoid, root: BasePart,
 		else
 			predictThrowHits(character)
 		end
+	elseif now < swordBackAt then
+		predictThrowHits(character) -- on its way back to you after a dodge
 	end
 end
 
@@ -859,7 +908,7 @@ local function onHeartbeat(dt: number)
 		root.CFrame *= CFrame.Angles(0, ULT_SPIN_SPEED * dt, 0)
 	end
 
-	if now >= busyUntil then
+	if now >= freeAt(buffered or "Light") then
 		if buffered and now - bufferedAt <= BUFFER_WINDOW * 2 then
 			local action: ActionName = buffered
 			buffered = nil
@@ -1212,10 +1261,12 @@ local function onCombatEvent(
 			-- Real animations reach us from Roblox on their own; code-made
 			-- ones are played here.
 			local move = WarriorKit.MOVES[b :: any]
-			if move and move.animation then
+			if move then
 				MoveAnimator.showTrail(character, move.duration, move.id)
-			else
-				MoveAnimator.play(character, b)
+				if move.id == "Ultimate" then
+					WhirlPose.play(character, move.duration)
+					WhirlFx.play(character, move)
+				end
 			end
 			local root = character:FindFirstChild("HumanoidRootPart")
 			if root then
@@ -1273,6 +1324,8 @@ function CombatController.start()
 		aiming = false
 		throwTrack = nil
 		rootedUntil = 0
+		swordBackAt = 0
+		dodgeFrom = math.huge
 		MoveSpeed.set("Combat", nil)
 		clearHitWatch()
 		setUpCharacter(character)
