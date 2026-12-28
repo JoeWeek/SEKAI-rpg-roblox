@@ -110,10 +110,19 @@ local function add(row: ItemTypes.ItemRow, source: string)
 		tool = row.tool,
 		toolPower = row.toolPower or 1,
 		tier = row.tier or 0,
+		use = row.use,
 		icon = row.icon,
 		weapon = weaponId,
 		class = class,
 	}
+	if row.use then
+		assert(row.kind == "Consumable", `ItemDefs: {row.id} has a use, so it's a Consumable`)
+		assert(
+			(row.use.seconds or 0) <= row.use.cooldown,
+			`ItemDefs: {row.id} can't last longer than its cooldown`
+		)
+		table.freeze(row.use)
+	end
 	table.freeze(def)
 	byId[def.id] = def
 	table.insert(sorted, def)

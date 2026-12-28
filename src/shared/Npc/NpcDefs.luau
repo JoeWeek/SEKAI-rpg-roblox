@@ -19,6 +19,8 @@
 --   id       a name other lines' choices can jump to
 --   action   "gift": the server hands over the NPC's gift and lessons when
 --            this line shows (only once; it re-checks everything)
+--            "forge": opens the Smith's Forge window (ForgeService)
+--            "shop": opens the General Store (StoreService)
 --   choices  answer buttons under the text, e.g.
 --              choices = {
 --                { text = "Accept", next = "accepted" },
@@ -50,7 +52,16 @@ export type NpcDef = {
 	title: string, -- their job, under the name
 	gift: string?, -- item id given on the first talk
 	lessons: { string }, -- what they teach (saved per character)
-	talk: { [ConversationKey]: { Line } },
+	talk: { [ConversationKey]: { Line } }, -- "lost" only with a gift
+}
+
+local FORGE_CHOICES: { Choice } = {
+	{ text = "Forge something", action = "forge" },
+	{ text = "Not now" },
+}
+local SHOP_CHOICES: { Choice } = {
+	{ text = "Buy and sell", action = "shop" },
+	{ text = "Just looking" },
 }
 
 local NPCS: { [string]: NpcDef } = {
@@ -141,18 +152,43 @@ local NPCS: { [string]: NpcDef } = {
 					text = "Smelting first: take your ore to the furnace by the mine, with coal to burn. Two ores and a lump of coal make one bar.",
 				},
 				{
-					text = "Refining is finer work: bring me your gear, some coin and grinding material, and we'll make it stronger.",
+					text = "Bring me the bars and some good wood, and I'll forge you tools and a blade of your own. I don't sell them. I make them.",
+					choices = FORGE_CHOICES,
 				},
-				{ text = "Now, back to work. This blade won't shape itself." },
 			},
 			lost = {
 				{
 					text = "Lost your hammer? I've a spare. Try not to drop this one in the forge.",
 					action = "gift",
+					choices = FORGE_CHOICES,
 				},
 			},
 			again = {
-				{ text = "Bring me ore and coin and we'll talk. Mind the sparks." },
+				{
+					text = "The fire's hot and the anvil's free. What are we making?",
+					choices = FORGE_CHOICES,
+				},
+			},
+		},
+	},
+
+	Storekeeper = {
+		id = "Storekeeper",
+		name = "Storekeeper",
+		title = "General Store",
+		lessons = {},
+		talk = {
+			first = {
+				{
+					text = "Welcome in! Ore, crops, logs, fish, whatever you haul back, I'll pay a fair price for it.",
+				},
+				{
+					text = "And I keep bread, tea and a few potions behind the counter. You'll want some before you go near that castle.",
+					choices = SHOP_CHOICES,
+				},
+			},
+			again = {
+				{ text = "Back again! What have you got for me?", choices = SHOP_CHOICES },
 			},
 		},
 	},
@@ -233,7 +269,7 @@ local NPCS: { [string]: NpcDef } = {
 for _, npc in NPCS do
 	for _, lines in npc.talk do
 		for _, line in lines do
-			if line.choices then
+			if line.choices and not table.isfrozen(line.choices) then
 				for _, choice in line.choices do
 					table.freeze(choice)
 				end

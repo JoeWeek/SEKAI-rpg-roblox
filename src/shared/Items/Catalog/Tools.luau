@@ -1,9 +1,10 @@
 --!strict
 -- Gathering and crafting tools. The skill NPCs hand out the starter ones
--- (tier 0); the copper ones (tier I) are made at the furnace. A tool of
--- tier N breaks resources up to tier N + 1 (Config.TOOL_TIERS, and each
--- node's `tier` in Config.GATHERING.NODES). Tools don't go in an equipment
--- slot: hold one from the hotbar. They never stack.
+-- (tier 0); the copper ones (tier I) are forged at the Smith
+-- (Config.FORGING) and never sold. A tool of tier N breaks resources up to
+-- tier N + 1 (Config.TOOL_TIERS, and each node's `tier` in
+-- Config.GATHERING.NODES). Tools don't go in an equipment slot: hold one
+-- from the hotbar. They never stack.
 
 local IconShapes = require(script.Parent.Parent.IconShapes)
 local ItemTypes = require(script.Parent.Parent.ItemTypes)
@@ -67,7 +68,7 @@ local rows: { ItemTypes.ItemRow } = {
 		note = "A simple rod for the lake. Click to cast, click again when a fish bites.",
 		icon = IconShapes.rod(),
 	},
-	-- Copper tools (tier I): made at the furnace from copper bars.
+	-- Copper tools (tier I): forged at the Smith from copper bars.
 	{
 		id = "CopperPickaxe",
 		name = "Copper Pickaxe",

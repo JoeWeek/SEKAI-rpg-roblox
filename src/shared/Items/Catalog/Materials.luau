@@ -23,7 +23,7 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Iron Ore",
 		kind = "Material",
 		rarity = "Uncommon",
-		note = "Smelt two with two lumps of coal into an iron bar.",
+		note = "Smelt two with a lump of coal into an iron bar.",
 		icon = IconShapes.ore(Color3.fromRGB(150, 110, 95)),
 	},
 	{
@@ -39,7 +39,7 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Copper Bar",
 		kind = "Material",
 		rarity = "Common",
-		note = "Smelted copper, ready for the smith.",
+		note = "Smelted copper. The Smith forges it into tools and a sword.",
 		icon = IconShapes.bar(COPPER),
 	},
 	{
@@ -47,7 +47,7 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Iron Bar",
 		kind = "Material",
 		rarity = "Uncommon",
-		note = "Smelted iron, ready for the smith.",
+		note = "Smelted iron. The Smith forges it into arms and armour.",
 		icon = IconShapes.bar(IRON),
 	},
 	{
@@ -87,7 +87,7 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Logs",
 		kind = "Material",
 		rarity = "Common",
-		note = "Cut from a full-grown forest tree.",
+		note = "Cut from a full-grown forest tree. Handles and hilts start here.",
 		icon = IconShapes.logs(),
 	},
 	{

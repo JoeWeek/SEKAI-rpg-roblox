@@ -4,6 +4,7 @@
 -- attribute "Coins".
 --
 --   CoinService.add(player, 500)
+--   if CoinService.spend(player, 40) then ... end
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
@@ -32,6 +33,24 @@ function CoinService.add(player: Player, amount: number): boolean
 		return false
 	end
 	character.coins += whole
+	publish(player)
+	return true
+end
+
+-- Takes `amount` whole coins. False (and nothing taken) if they have fewer.
+function CoinService.spend(player: Player, amount: number): boolean
+	local character = PlayerDataService.getActiveCharacter(player)
+	local whole = math.floor(amount)
+	if
+		not PlayerDataService.isLoaded(player)
+		or character == nil
+		or whole ~= whole
+		or whole < 1
+		or character.coins < whole
+	then
+		return false
+	end
+	character.coins -= whole
 	publish(player)
 	return true
 end

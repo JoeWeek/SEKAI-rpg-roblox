@@ -7,7 +7,9 @@
 -- For other systems (server only):
 --   give(player, itemId, count?) -> boolean   all or nothing (false if it
 --                                             doesn't fit). A new Tool also
---                                             goes on the first free hotbar key.
+--                                             goes on the hotbar: in place of
+--                                             a lower-tier one of its kind,
+--                                             else on the first free key.
 --   take(player, itemId, count?) -> boolean   all or nothing; bag first,
 --                                             then worn gear
 --   count(player, itemId) -> number           in the bag plus worn
@@ -156,6 +158,18 @@ local function aliveCharacter(player: Player): Model?
 	return character
 end
 
+-- The hotbar slot holding a lower-tier tool of the same kind as `def`.
+local function lesserToolSlot(data: CharacterData, def: ItemDef): number?
+	for slot = 2, Bag.HOTBAR_SLOTS do
+		local id = data.hotbar[Bag.key(slot)]
+		local other = if id then ItemDefs.get(id) else nil
+		if other and other.tool ~= nil and other.tool == def.tool and other.tier < def.tier then
+			return slot
+		end
+	end
+	return nil
+end
+
 -- Public API -----------------------------------------------------------------
 
 function InventoryService.addToHotbar(player: Player, itemId: string): number?
@@ -188,7 +202,7 @@ function InventoryService.give(player: Player, itemId: string, count: number?): 
 		return false
 	end
 	if def.kind == "Tool" and not hadIt and Bag.hotbarSlotOf(data, itemId) == nil then
-		local slot = Bag.freeHotbarSlot(data)
+		local slot = lesserToolSlot(data, def) or Bag.freeHotbarSlot(data)
 		if slot then
 			Bag.bind(data, slot, itemId)
 		end

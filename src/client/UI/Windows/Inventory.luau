@@ -11,8 +11,8 @@
 --     bag -> hotbar 2-0   bind a consumable or tool to that key
 --     hotbar -> hotbar    swap two keys; hotbar -> anywhere else clears it
 --     anything -> outside the window   drop it on the ground
---   Click (or right-click) an item for a small menu: Equip / Unequip, Add
---   to hotbar / Remove from hotbar, Drop one, Drop all.
+--   Click (or right-click) an item for a small menu: Equip / Unequip, Use,
+--   Add to hotbar / Remove from hotbar, Drop one, Drop all.
 --
 -- Hover any item for its tooltip: stats, how it compares with what you
 -- wear, what it needs, and what's in the stack.
@@ -33,9 +33,11 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Bag = require(ReplicatedStorage.Shared.Items.Bag)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local Consumables = require(script.Parent.Parent.Consumables)
 local Hotbar = require(script.Parent.Parent.Hotbar)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
 local Items = require(script.Parent.Parent.Items)
+local ItemText = require(script.Parent.Parent.ItemText)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local Widgets = require(script.Parent.Parent.Widgets)
@@ -122,16 +124,9 @@ local function getNumber(name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
-local function formatStat(value: number): string
-	if value == math.floor(value) then
-		return tostring(value)
-	end
-	return string.format("%.1f", value)
-end
-
-local function signed(value: number): string
-	return if value >= 0 then `+{formatStat(value)}` else formatStat(value)
-end
+local formatStat = ItemText.number
+local signed = ItemText.signed
+local statLabel = ItemText.stat
 
 -- The skill that raises each stat ("Damage" -> "Combat").
 local function skillFor(stat: StatName): SkillName?
@@ -145,11 +140,6 @@ end
 
 local function rarityColor(def: ItemDef?): Color3
 	return if def then Theme.RARITY_COLORS[def.rarity] or Theme.TEXT else Theme.DIM
-end
-
--- A stat's name as players read it ("CritChance" -> "Crit Chance").
-local function statLabel(stat: StatName): string
-	return Config.STAT_LABELS[stat] or stat
 end
 
 -- Why you can't put `def` on right now (nil if you can).
@@ -206,30 +196,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	local header = WindowParts.header(root, WIDTH)
 	WindowParts.titlePlate(header.center, "Inventory")
 	-- Coins, beside the close button.
-	local purse = Widgets.make("Frame", {
-		Name = "Coins",
-		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 24),
-		BackgroundTransparency = 1,
-		LayoutOrder = -1,
-		Parent = header.right,
-	})
-	Widgets.list(purse, Enum.FillDirection.Horizontal, 7, nil, Enum.VerticalAlignment.Center)
-	Widgets.padding(purse, 6, 0)
-	local coin = Widgets.make("Frame", {
-		Name = "Coin",
-		Size = UDim2.fromOffset(16, 16),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		LayoutOrder = 1,
-		Parent = purse,
-	})
-	Widgets.corner(coin, 8)
-	Widgets.gradient(coin, Color3.fromHex("#e6bd63"), Color3.fromHex("#9a6a24"))
-	Widgets.stroke(coin, Color3.fromHex("#5c3d14"), 1, 0)
-	local coinLabel = Widgets.label(purse, "0", 18, Theme.TEXT, Theme.FONT_BOLD)
-	coinLabel.AutomaticSize = Enum.AutomaticSize.X
-	coinLabel.Size = UDim2.fromOffset(0, 22)
-	coinLabel.LayoutOrder = 2
+	WindowParts.purse(header.right).LayoutOrder = -1
 	WindowParts.closeButton(header.right, "Inventory", close)
 
 	local cells: { Cell } = {}
@@ -654,36 +621,17 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			{ text = def.name, color = rarityColor(def), size = 15, title = true },
 			{ text = `{def.rarity} {kind}{where}`, color = Theme.MUTED, size = 12 },
 		}
-		local damage = ItemDefs.damage(def)
-		if damage then
-			table.insert(
-				lines,
-				{ text = `{formatStat(damage)} Damage`, color = Theme.TEXT, size = 14 }
-			)
-			local pct = getNumber("StatPct_Damage")
-			if pct > 0 then
-				table.insert(lines, {
-					text = `Hits for {formatStat(damage * pct / 100)} with your Combat bonus`,
-					color = Theme.MUTED,
-					size = 12,
-				})
-			end
+		for _, text in ItemText.effects(def) do
+			table.insert(lines, { text = text, color = Theme.TEXT, size = 14 })
 		end
-		for _, stat: StatName in Config.STATS do
-			local flat = if def.stats then def.stats[stat] else nil
-			if flat then
-				table.insert(
-					lines,
-					{ text = `{signed(flat)} {statLabel(stat)}`, color = Theme.TEXT, size = 14 }
-				)
-			end
-			local pct = if def.bonus then def.bonus[stat] else nil
-			if pct then
-				table.insert(
-					lines,
-					{ text = `{signed(pct)}% {statLabel(stat)}`, color = Theme.TEXT, size = 14 }
-				)
-			end
+		local damage = ItemDefs.damage(def)
+		local pct = getNumber("StatPct_Damage")
+		if damage and pct > 0 then
+			table.insert(lines, {
+				text = `Hits for {formatStat(damage * pct / 100)} with your Combat bonus`,
+				color = Theme.MUTED,
+				size = 12,
+			})
 		end
 		if spot.kind ~= "equip" and not (spot.kind == "hotbar" and spot.index == 1) then
 			compareLines(def, lines)
@@ -903,6 +851,14 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 						Items.equip(from)
 					end,
 					blocked = equipProblem(def),
+				})
+			end
+			if def and def.use then
+				table.insert(options, {
+					label = "Use",
+					run = function()
+						Consumables.use(def.id)
+					end,
 				})
 			end
 			if def and ItemDefs.canHotbar(def) then
@@ -1140,7 +1096,6 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	local function refresh()
 		local level = CharLevel.levelFromXp(getNumber("CharXp"))
 		WindowParts.fillHeader(header, level)
-		coinLabel.Text = Widgets.commas(getNumber("Coins"))
 		refreshItems()
 		refreshAvatar()
 		for _, stat: StatName in Config.STATS do
