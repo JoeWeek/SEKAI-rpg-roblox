@@ -15,9 +15,13 @@
 -- The bag is always packed: items sit in slots 1..n with no gaps, in
 -- order (left to right, top to bottom on screen). Every change packs it
 -- again (Bag.pack), so taking an item out closes the gap behind it.
+--
+-- Gear carries its enhancement level (`plus`, see Enhance). Moving a stack
+-- keeps it; Bag.add only makes new things, at +0.
 
 local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
+local Enhance = require(script.Parent.Enhance)
 local ItemDefs = require(script.Parent.ItemDefs)
 
 type Data = Types.InventoryData
@@ -63,6 +67,10 @@ end
 
 function Bag.get(data: Data, slot: number): Stack?
 	return data.bag[Bag.key(slot)]
+end
+
+local function copyStack(stack: Stack): Stack
+	return { id = stack.id, n = stack.n, plus = stack.plus }
 end
 
 local function set(data: Data, slot: number, stack: Stack?)
@@ -181,25 +189,42 @@ function Bag.add(data: Data, id: string, count: number): boolean
 	return true
 end
 
+-- Adds as much of `stack` as fits, keeping its enhancement level. Returns
+-- how many it added.
+function Bag.addStack(data: Data, stack: Stack): number
+	if stack.plus == nil then
+		return Bag.addPartial(data, stack.id, stack.n)
+	end
+	-- Enhanced gear never stacks: it needs a slot to itself.
+	local free = Bag.firstEmpty(data)
+	if free == nil then
+		return 0
+	end
+	set(data, free, copyStack(stack))
+	return stack.n
+end
+
 -- Takes `count` of `id`, or nothing if there aren't that many. Takes from
 -- the bag first (from the last slot up, so the first stacks stay put),
--- then from what's worn.
+-- then from what's worn. Enhanced gear goes last.
 function Bag.remove(data: Data, id: string, count: number): boolean
 	if count < 1 or Bag.count(data, id) < count then
 		return false
 	end
 	local left = count
-	for slot = Bag.SLOTS, 1, -1 do
-		if left <= 0 then
-			break
-		end
-		local stack = data.bag[Bag.key(slot)]
-		if stack and stack.id == id then
-			local taken = math.min(left, stack.n)
-			stack.n -= taken
-			left -= taken
-			if stack.n <= 0 then
-				set(data, slot, nil)
+	for _, enhanced in { false, true } do
+		for slot = Bag.SLOTS, 1, -1 do
+			if left <= 0 then
+				break
+			end
+			local stack = data.bag[Bag.key(slot)]
+			if stack and stack.id == id and (stack.plus ~= nil) == enhanced then
+				local taken = math.min(left, stack.n)
+				stack.n -= taken
+				left -= taken
+				if stack.n <= 0 then
+					set(data, slot, nil)
+				end
 			end
 		end
 	end
@@ -228,7 +253,7 @@ function Bag.takeFrom(data: Data, slot: number, count: number?): Stack?
 		set(data, slot, nil)
 		Bag.pack(data)
 	end
-	return { id = stack.id, n = taken }
+	return { id = stack.id, n = taken, plus = stack.plus }
 end
 
 -- Moves a bag slot onto another: into an empty slot, onto the same item
@@ -323,6 +348,24 @@ function Bag.takeEquipped(data: Data, slotName: string): Stack?
 	return worn
 end
 
+-- The first piece of `id` at +`plus`: the worn one, or one in the bag. Two
+-- of the same item at the same level are the same in every way, so it
+-- doesn't matter which one it is.
+function Bag.findGear(data: Data, id: string, plus: number, worn: boolean): Stack?
+	if worn then
+		local slotName = Bag.slotFor(id)
+		local stack = if slotName then data.equipped[slotName] else nil
+		return if stack and stack.id == id and (stack.plus or 0) == plus then stack else nil
+	end
+	for slot = 1, Bag.SLOTS do
+		local stack = data.bag[Bag.key(slot)]
+		if stack and stack.id == id and (stack.plus or 0) == plus then
+			return stack
+		end
+	end
+	return nil
+end
+
 -- The hotbar slot `id` is bound to.
 function Bag.hotbarSlotOf(data: Data, id: string): number?
 	for slot = 2, Bag.HOTBAR_SLOTS do
@@ -410,10 +453,10 @@ end
 function Bag.copy(data: Data): Data
 	local copy = Bag.empty()
 	for key, stack in data.bag do
-		copy.bag[key] = { id = stack.id, n = stack.n }
+		copy.bag[key] = copyStack(stack)
 	end
 	for key, stack in data.equipped do
-		copy.equipped[key] = { id = stack.id, n = stack.n }
+		copy.equipped[key] = copyStack(stack)
 	end
 	for key, id in data.hotbar do
 		copy.hotbar[key] = id
@@ -434,7 +477,8 @@ local function cleanStack(value: unknown): Stack?
 	if count < 1 then
 		return nil
 	end
-	return { id = id, n = count }
+	local plus = Enhance.clean(raw.plus)
+	return { id = id, n = count, plus = if plus > 0 then plus else nil }
 end
 
 -- Checks and repairs inventory data from a save or the network: drops

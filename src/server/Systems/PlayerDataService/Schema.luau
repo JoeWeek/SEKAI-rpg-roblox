@@ -31,7 +31,7 @@ type CharacterData = Types.CharacterData
 
 local Schema = {}
 
-Schema.CURRENT_VERSION = 2
+Schema.CURRENT_VERSION = 3
 
 -- MIGRATIONS[n] takes a version-n profile and returns it as version n + 1.
 local MIGRATIONS: { [number]: (any) -> any } = {}
@@ -66,6 +66,13 @@ MIGRATIONS[1] = function(data)
 			end
 		end
 	end
+	return data
+end
+
+-- 2 -> 3 (Dec 28): enhanced gear. Item stacks can carry `plus`. Nothing in
+-- old saves changes; the new number is so that servers with older code,
+-- which would drop every item back to +0, refuse the save instead.
+MIGRATIONS[2] = function(data)
 	return data
 end
 

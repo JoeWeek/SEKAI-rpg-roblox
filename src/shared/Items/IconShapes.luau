@@ -654,6 +654,332 @@ function IconShapes.amulet(chain: Color3, gem: Color3): Look
 	return look
 end
 
+-- What Elite Ghosts drop (Catalog/Accessories): old grave goods in tarnished
+-- metal, each with a soul-light in it.
+
+local TARNISH = Color3.fromRGB(108, 112, 116)
+local GRAVE_IRON = Color3.fromRGB(70, 72, 80)
+local PALE_SILVER = Color3.fromRGB(186, 196, 200)
+local BONE = Color3.fromRGB(214, 206, 184)
+
+-- A smooth band of `pieces` parts, `width` deep (front to back).
+local function addBand(look: Look, radius: number, width: number, thick: number, color: Color3)
+	local pieces = 14
+	for step = 0, pieces - 1 do
+		local angle = step * 2 * math.pi / pieces
+		table.insert(look, {
+			size = Vector3.new(thick, radius * 2 * math.sin(math.pi / pieces) + 0.04, width),
+			offset = CFrame.new(0, -0.12, 0)
+				* CFrame.Angles(0, 0, angle)
+				* CFrame.new(radius, 0, 0),
+			color = color,
+			material = Enum.Material.Metal,
+		})
+	end
+end
+
+-- The two sides of a chain, from the shoulders down to a ring at (0, 0.2).
+local function addChain(look: Look, color: Color3)
+	for side = -1, 1, 2 do
+		for step = 0, 5 do
+			local along = step / 5
+			-- Links turn every other way, like a real chain's.
+			local wide = if step % 2 == 0 then 0.13 else 0.06
+			table.insert(
+				look,
+				part(
+					Vector3.new(wide, 0.17, 0.19 - wide),
+					Vector3.new(side * (0.06 + 0.56 * along), 0.3 + 0.62 * along ^ 1.25, 0),
+					color,
+					Enum.Material.Metal,
+					nil,
+					Vector3.new(0, 0, side * -(46 - 14 * along))
+				)
+			)
+		end
+	end
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.1, 0.24, 0.24),
+			Vector3.new(0, 0.2, 0),
+			color,
+			Enum.Material.Metal,
+			"Cylinder",
+			Vector3.new(0, 90, 0)
+		)
+	)
+end
+
+-- The Restless Band: four bone claws closed round an ember that won't go out.
+function IconShapes.clawRing(): Look
+	local look: Look = {}
+	addBand(look, 0.44, 0.26, 0.13, GRAVE_IRON)
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.4, 0.14, 0.36),
+			Vector3.new(0, 0.36, 0),
+			GRAVE_IRON,
+			Enum.Material.Metal
+		)
+	)
+	table.insert(
+		look,
+		part(
+			Vector3.one * 0.34,
+			Vector3.new(0, 0.55, 0),
+			Color3.fromRGB(255, 96, 60),
+			Enum.Material.Neon,
+			"Ball"
+		)
+	)
+	for side = -1, 1, 2 do
+		for depth = -1, 1, 2 do
+			local z = depth * 0.12
+			-- Each claw: out and up, then curling in over the ember.
+			table.insert(
+				look,
+				part(
+					Vector3.new(0.1, 0.3, 0.1),
+					Vector3.new(side * 0.22, 0.5, z),
+					BONE,
+					nil,
+					nil,
+					Vector3.new(0, 0, side * -14)
+				)
+			)
+			table.insert(
+				look,
+				part(
+					Vector3.new(0.08, 0.22, 0.08),
+					Vector3.new(side * 0.18, 0.7, z * 0.8),
+					BONE,
+					nil,
+					nil,
+					Vector3.new(0, 0, side * 42)
+				)
+			)
+		end
+	end
+	return look
+end
+
+-- The Mourner's Ring: a pale green stone in a round of silver beads.
+function IconShapes.mournerRing(): Look
+	local look: Look = {}
+	addBand(look, 0.44, 0.17, 0.11, PALE_SILVER)
+	local center = Vector3.new(0, 0.5, 0)
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.16, 0.5, 0.5),
+			center,
+			TARNISH,
+			Enum.Material.Metal,
+			"Cylinder",
+			Vector3.new(0, 90, 0)
+		)
+	)
+	table.insert(
+		look,
+		part(
+			Vector3.one * 0.36,
+			center + Vector3.new(0, 0, 0.06),
+			Color3.fromRGB(96, 208, 128),
+			Enum.Material.Neon,
+			"Ball"
+		)
+	)
+	for step = 0, 9 do
+		local angle = step * math.pi / 5
+		local out = Vector3.new(math.cos(angle), math.sin(angle), 0) * 0.27
+		table.insert(
+			look,
+			part(
+				Vector3.one * 0.13,
+				center + out + Vector3.new(0, 0, 0.05),
+				PALE_SILVER,
+				Enum.Material.Metal,
+				"Ball"
+			)
+		)
+	end
+	return look
+end
+
+-- The Wisp Ring: two thin bands, and a small blue ghost-flame over them.
+function IconShapes.wispRing(): Look
+	local look: Look = {}
+	local flame = Color3.fromRGB(110, 150, 255)
+	for side = -1, 1, 2 do
+		local from = #look + 1
+		addBand(look, 0.44, 0.07, 0.08, PALE_SILVER)
+		for index = from, #look do
+			look[index].offset = CFrame.new(0, 0, side * 0.09)
+				* CFrame.Angles(0, rad(side * 7), 0)
+				* look[index].offset
+		end
+		-- The prongs the flame sits between.
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.07, 0.26, 0.07),
+				Vector3.new(side * 0.17, 0.42, 0),
+				TARNISH,
+				Enum.Material.Metal,
+				nil,
+				Vector3.new(0, 0, side * -24)
+			)
+		)
+	end
+	local puffs: { { size: number, at: Vector3 } } = {
+		{ size = 0.34, at = Vector3.new(0, 0.56, 0) },
+		{ size = 0.25, at = Vector3.new(0.03, 0.73, 0) },
+		{ size = 0.16, at = Vector3.new(0.09, 0.88, 0) },
+		{ size = 0.09, at = Vector3.new(0.07, 1, 0) },
+	}
+	for _, puff in puffs do
+		table.insert(
+			look,
+			part(Vector3.one * puff.size, puff.at, flame, Enum.Material.Neon, "Ball")
+		)
+	end
+	return look
+end
+
+-- The Warden's Locket: a small iron shield with a keyhole.
+function IconShapes.wardenLocket(): Look
+	local look: Look = {}
+	addChain(look, TARNISH)
+	-- Plates from the shield's flat top down to its point, dark over pale so
+	-- the pale one shows as an edge.
+	local plates: { { width: number, height: number, y: number } } = {
+		{ width = 0.74, height = 0.42, y = -0.14 },
+		{ width = 0.6, height = 0.16, y = -0.4 },
+		{ width = 0.4, height = 0.14, y = -0.54 },
+		{ width = 0.18, height = 0.12, y = -0.66 },
+	}
+	for _, plate in plates do
+		table.insert(
+			look,
+			part(
+				Vector3.new(plate.width + 0.1, plate.height + 0.06, 0.12),
+				Vector3.new(0, plate.y, 0),
+				PALE_SILVER,
+				Enum.Material.Metal
+			)
+		)
+		table.insert(
+			look,
+			part(
+				Vector3.new(plate.width - 0.04, plate.height + 0.02, 0.2),
+				Vector3.new(0, plate.y, 0),
+				Color3.fromRGB(62, 78, 104),
+				Enum.Material.Metal
+			)
+		)
+	end
+	local light = Color3.fromRGB(150, 205, 255)
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.24, 0.2, 0.2),
+			Vector3.new(0, -0.15, 0),
+			light,
+			Enum.Material.Neon,
+			"Cylinder",
+			Vector3.new(0, 90, 0)
+		)
+	)
+	table.insert(
+		look,
+		part(Vector3.new(0.09, 0.26, 0.24), Vector3.new(0, -0.32, 0), light, Enum.Material.Neon)
+	)
+	return look
+end
+
+-- The Hollow Eye: a dark eye in silver lids, its slit always open.
+function IconShapes.hollowEye(): Look
+	local look: Look = {}
+	addChain(look, TARNISH)
+	local center = Vector3.new(0, -0.24, 0)
+	-- The lids: an arc above and one below, meeting at the corners.
+	for side = -1, 1, 2 do
+		for step = -3, 3 do
+			local x = step * 0.15
+			local y = side * (0.33 - x * x * 1.35)
+			table.insert(
+				look,
+				part(
+					Vector3.new(0.19, 0.11, 0.18),
+					center + Vector3.new(x, y, 0),
+					PALE_SILVER,
+					Enum.Material.Metal,
+					nil,
+					Vector3.new(0, 0, -side * math.deg(math.atan(2.7 * x)))
+				)
+			)
+		end
+	end
+	table.insert(
+		look,
+		part(Vector3.new(0.72, 0.36, 0.08), center, GRAVE_IRON, Enum.Material.Metal)
+	)
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.18, 0.46, 0.46),
+			center,
+			Color3.fromRGB(196, 92, 232),
+			Enum.Material.Neon,
+			"Cylinder",
+			Vector3.new(0, 90, 0)
+		)
+	)
+	table.insert(
+		look,
+		part(Vector3.new(0.1, 0.36, 0.24), center, Color3.fromRGB(20, 14, 26))
+	)
+	return look
+end
+
+-- The Drifter's Charm: three pale feathers on a cord, tipped with light.
+function IconShapes.drifterCharm(): Look
+	local look: Look = {}
+	addChain(look, LEATHER)
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.34, 0.12, 0.16),
+			Vector3.new(0, 0.05, 0),
+			TARNISH,
+			Enum.Material.Metal
+		)
+	)
+	local vane = Color3.fromRGB(222, 232, 230)
+	local tip = Color3.fromRGB(120, 232, 200)
+	for index = -1, 1 do
+		local long = if index == 0 then 0.8 else 0.6
+		local hang = CFrame.new(index * 0.11, 0.02, if index == 0 then 0.05 else -0.03)
+			* CFrame.Angles(0, 0, rad(index * 27))
+		local function add(size: Vector3, y: number, color: Color3, material: Enum.Material?)
+			table.insert(look, {
+				size = size,
+				offset = hang * CFrame.new(0, y, 0),
+				color = color,
+				material = material,
+			})
+		end
+		add(Vector3.new(0.04, long, 0.1), -long / 2, TARNISH)
+		add(Vector3.new(0.14, 0.14, 0.06), -0.16, vane)
+		add(Vector3.new(0.22, long - 0.34, 0.06), -0.2 - (long - 0.34) / 2, vane)
+		add(Vector3.new(0.15, 0.12, 0.06), -long + 0.1, vane)
+		add(Vector3.new(0.09, 0.12, 0.08), -long, tip, Enum.Material.Neon)
+	end
+	return look
+end
+
 -- A pickaxe: long handle and a curved head.
 function IconShapes.pickaxe(head: Color3): Look
 	return {

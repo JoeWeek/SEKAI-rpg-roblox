@@ -39,6 +39,7 @@
 --                          /give iron sword, /give potion 20. No item lists
 --                          every item id
 --   /coins <amount>        add coins, e.g. /coins 500
+--   /enhance <0-10>        everything you wear to that level, for free
 --   /items                 one of every item (a stack of each stackable
 --                          one), to see the Inventory full
 --   /clearbag              empty your bag (worn gear stays on)
@@ -415,6 +416,16 @@ commands.give = function(player, args)
 		local space = InventoryService.spaceFor(player, def.id)
 		say(player, `no room for {count} {def.name} (room for {space})`)
 	end
+end
+
+commands.enhance = function(player, args)
+	local plus = parseNumber(args[2])
+	if plus == nil then
+		say(player, "usage: /enhance <0-10>")
+		return
+	end
+	InventoryService.setWornPlus(player, plus)
+	say(player, `everything you wear is now +{math.clamp(math.floor(plus), 0, 10)}`)
 end
 
 commands.coins = function(player, args)

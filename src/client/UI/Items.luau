@@ -12,6 +12,7 @@
 --   Items.data()             the current inventory (read only)
 --   Items.changed            fires after it changes
 --   Items.notice             fires with a line to show ("Your bag is full.")
+--   Items.enhanced           fires (id, plus) when gear reaches a new level
 --   Items.move/equip/...     ask for a move (see below)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,6 +29,7 @@ local Items = {}
 
 Items.changed = Signal.new() :: Signal.Signal<()>
 Items.notice = Signal.new() :: Signal.Signal<string>
+Items.enhanced = Signal.new() :: Signal.Signal<string, number>
 
 local data: Data = Bag.empty()
 local heldId: string? = nil
@@ -60,13 +62,19 @@ local function onSync(snapshot: unknown)
 	if typeof(raw.notice) == "string" then
 		Items.notice:fire(raw.notice)
 	end
-	-- Still waiting on newer requests: their answer will bring everything.
-	if typeof(raw.ack) == "number" and raw.ack < sent then
-		return
+	-- (Still waiting on newer requests: their answer will bring everything.)
+	local isCurrent = typeof(raw.ack) ~= "number" or raw.ack >= sent
+	if isCurrent then
+		data = Bag.clean(raw)
+		heldId = if typeof(raw.held) == "string" then raw.held else nil
 	end
-	data = Bag.clean(raw)
-	heldId = if typeof(raw.held) == "string" then raw.held else nil
-	Items.changed:fire()
+	local enhanced = raw.enhanced
+	if typeof(enhanced) == "table" then
+		Items.enhanced:fire(enhanced.id, enhanced.plus)
+	end
+	if isCurrent then
+		Items.changed:fire()
+	end
 end
 
 function Items.start()
@@ -117,6 +125,12 @@ end
 -- Drops what's worn in `slotName`.
 function Items.dropEquipped(slotName: string)
 	predict(Bag.takeEquipped(data, slotName) ~= nil, "DropEquipped", slotName)
+end
+
+-- Takes a piece of gear from +`plus` to the next level (`worn`: the one
+-- you're wearing). Not shown early: Items.enhanced fires once it's done.
+function Items.enhance(id: string, plus: number, worn: boolean)
+	send("Enhance", id, plus, worn)
 end
 
 -- Binds `id` to hotbar slot `slot` (2-10), or clears it with nil.
