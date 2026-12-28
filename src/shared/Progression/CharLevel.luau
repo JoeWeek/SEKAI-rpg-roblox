@@ -95,7 +95,9 @@ function CharLevel.outlevelMultiplier(playerLevel: number, contentLevel: number)
 	if extra <= 0 then
 		return 1
 	end
-	return math.max(rules.OUTLEVEL_FLOOR, 1 - rules.OUTLEVEL_PENALTY_PER_LEVEL * extra)
+	local share = math.max(rules.OUTLEVEL_FLOOR, 1 - rules.OUTLEVEL_PENALTY_PER_LEVEL * extra)
+	-- To a whole percent: 1 - 0.1 * 7 lands just under 0.3, which made 600 XP pay 179.
+	return math.round(share * 100) / 100
 end
 
 -- XP multiplier for a party of `partySize` players (1 = solo).

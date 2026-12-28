@@ -179,10 +179,10 @@ local TALKS: { [string]: QuestTalk } = {
 	WhatTheWoodsGive = {
 		offer = {
 			"You know the trees now. Ready for my favorite lesson? It's everything that grows between them.",
-			"Blackberries, elderberries, wild plums. Six, four and three. Pick by hand, so you feel when they're ripe.",
+			"Blackberries, wild plums, elderberries. Six, three and four. Pick by hand, so you feel when they're ripe.",
 		},
 		yes = "Teach me.",
-		accepted = "Follow the paths south of here and look low. And yes, you may taste a few.",
+		accepted = "Brambles and plums line the paths south of here. For elderberries, try the old mill. And yes, you may taste a few.",
 		no = "Not today.",
 		declined = "Another day, then. They'll still be sweet.",
 		active = "Six blackberries, four elderberries, three plums. Slow down and look around. That's half the lesson.",

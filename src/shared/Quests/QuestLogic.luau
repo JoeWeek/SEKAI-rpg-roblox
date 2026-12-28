@@ -94,13 +94,22 @@ function QuestLogic.story(quests: Quests): Quest?
 end
 
 -- The quest the marker follows: the one you chose while it's still going
--- (or waiting to be taken), else the story.
+-- (or waiting to be taken), else the story, else a side quest you're on.
 function QuestLogic.tracked(quests: Quests): Quest?
 	local chosen = QuestDefs.get(quests.tracked)
 	if chosen and (QuestLogic.isActive(quests, chosen) or QuestLogic.isOpen(quests, chosen)) then
 		return chosen
 	end
-	return QuestLogic.story(quests)
+	local story = QuestLogic.story(quests)
+	if story then
+		return story
+	end
+	for _, quest in QuestDefs.LIST do
+		if QuestLogic.isActive(quests, quest) then
+			return quest
+		end
+	end
+	return nil
 end
 
 -- What the marker for `quest` points at (an NpcId or a Landmarks spot): the
