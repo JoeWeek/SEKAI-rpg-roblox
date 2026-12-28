@@ -10,6 +10,7 @@ local LOOKS = Masonry.LOOKS
 
 export type Stair = {
 	start: CFrame, -- where you come in
+	backAt: Vector3, -- in the gate behind you, at chest height
 	ghosts: { CFrame },
 	gate: Fittings.Gate,
 	exit: CFrame, -- where the next room starts
@@ -182,6 +183,7 @@ function Stair.build(mason: Masonry.Mason): Stair
 	end
 	return {
 		start = mason.base * CFrame.new(0, 0, -18),
+		backAt = mason.base * Vector3.new(0, 3.6, -0.6),
 		ghosts = ghosts,
 		gate = gate,
 		exit = mason.base * CFrame.new(0, last.y, last.to - Fittings.DOOR_DEPTH),

@@ -23,11 +23,14 @@ export type Arena = {
 	standing: () -> { [number]: Vector3 }, -- pillar number -> where it stands
 	breakPillar: (index: number) -> (),
 	restore: () -> (), -- puts every pillar back
+	exit: Fittings.Gate, -- the way out, shut until he's beaten
+	exitAt: Vector3, -- in that gateway, at chest height
 	destroy: () -> (),
 }
 
 local SIDES = 24 -- side 0 is behind the throne, side DOOR the way in
 local DOOR = SIDES / 2
+local EXIT = 17 -- the way out, on the right as you come in
 local WALL_HEIGHT = 44
 local PILLAR_HEIGHT = 27
 local DOME_RISE = 34
@@ -234,7 +237,59 @@ local function buildThrone(at: Masonry.Mason)
 	at.box("ThroneTop", LOOKS.Trim, -3.6, 3.6, high + 18.4, high + 20, -19.2, -16.6)
 end
 
-local function buildWalls(mason: Masonry.Mason)
+-- The way out: a gate, and past it a short passage that climbs to the open
+-- night. `at` faces the hall, on the floor.
+local EXIT_ARCH = table.freeze({ half = 4.4, spring = 10, rise = 7 })
+local function buildExit(at: Masonry.Mason, half: number): Fittings.Gate
+	at.archWall({
+		name = "ExitArch",
+		look = LOOKS.Wall,
+		x0 = -half,
+		x1 = half,
+		y0 = 0,
+		y1 = WALL_HEIGHT,
+		z0 = -4,
+		z1 = 0,
+		arch = EXIT_ARCH,
+		trim = LOOKS.Trim,
+		ring = 1.4,
+		proud = 0.7,
+		stones = 5,
+	})
+	for side = -1, 1, 2 do
+		local inner = side * (EXIT_ARCH.half + 1.4)
+		at.box("WallFoot", LOOKS.WallDark, inner, side * half, 0, 3.6, 0, 1)
+		at.box("WallFootCap", LOOKS.Trim, inner, side * half, 3.6, 4.3, 0, 1.25)
+		at.box("PassageWall", LOOKS.WallDark, side * 5.4, side * 7.4, -1, 21, -17, -4)
+	end
+	at.box("PassageFloor", LOOKS.Floor, -5.4, 5.4, -3, 0, -17, 0)
+	at.box("PassageRoof", LOOKS.WallDark, -7.4, 7.4, 21, 23, -17, -4)
+	at.box("PassageBack", LOOKS.WallDark, -7.4, 7.4, -1, 21, -19, -17)
+	for step = 1, 3 do
+		at.box("PassageStep", LOOKS.Trim, -5.4, 5.4, 0, step * 0.9, -17, -7.4 - step * 1.7)
+	end
+	Fittings.window(at, CFrame.new(0, 3.4, -17), 3, 15)
+	-- The moon falls in on the steps.
+	local moon = at.part("ExitMoon", LOOKS.Hidden, Vector3.one, CFrame.new(0, 14, -15.6))
+	moon.CanCollide = false
+	moon.CanQuery = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(150, 176, 232)
+	light.Brightness = 0.9
+	light.Range = 20
+	light.Shadows = false
+	light.Parent = moon
+	return Fittings.gate(
+		at.at(CFrame.new(0, 0, -2)),
+		EXIT_ARCH.half + 0.2,
+		EXIT_ARCH.spring + EXIT_ARCH.rise
+	)
+end
+
+-- Returns the gate of the way out, and where its prompt goes.
+local function buildWalls(mason: Masonry.Mason): (Fittings.Gate, Vector3)
+	local exit: Fittings.Gate? = nil
+	local exitAt = Vector3.zero
 	local radius = Castellan.ARENA.RADIUS
 	local half = (radius + 5) * math.tan(math.pi / SIDES)
 	local inside = radius * math.tan(math.pi / SIDES)
@@ -263,6 +318,9 @@ local function buildWalls(mason: Masonry.Mason)
 				-- Keeps the fight on the arena's floor.
 				at.box("ThroneStop", LOOKS.Hidden, -6, 6, 0, 32, -0.6, 0.4).CanQuery = false
 			end
+		elseif index == EXIT then
+			exit = buildExit(at, half)
+			exitAt = at.base * Vector3.new(0, 3.6, -1)
 		else
 			at.box("Wall", LOOKS.Wall, -half, half, 0, WALL_HEIGHT, -4, 0)
 			at.box("WallFoot", LOOKS.WallDark, -half, half, 0, 3.6, 0, 1)
@@ -299,6 +357,7 @@ local function buildWalls(mason: Masonry.Mason)
 		joint.box("PierFoot", LOOKS.Trim, -2, 2, 0, 4.8, -0.8, 2.1)
 		joint.box("PierCap", LOOKS.Trim, -2.1, 2.1, WALL_HEIGHT - 3.4, WALL_HEIGHT, -0.8, 2.4)
 	end
+	return exit :: Fittings.Gate, exitAt
 end
 
 -- Where the dome is at `angle` up its curve: how far out, and how high.
@@ -384,7 +443,7 @@ function Arena.build(center: Vector3, parent: Instance?): Arena
 	folder.Parent = parent or Workspace
 	local mason = Masonry.new(folder, CFrame.new(center))
 	buildFloor(mason)
-	buildWalls(mason)
+	local exit, exitAt = buildWalls(mason)
 	buildDome(mason)
 	Fittings.moonlight(mason, Vector3.new(0, 56, 0), 56, 15)
 
@@ -404,6 +463,8 @@ function Arena.build(center: Vector3, parent: Instance?): Arena
 		center = center,
 		entrance = CFrame.lookAt(entry, center),
 		folder = folder,
+		exit = exit,
+		exitAt = exitAt,
 		standing = function()
 			local standing: { [number]: Vector3 } = {}
 			for index in pillars do

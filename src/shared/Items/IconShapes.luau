@@ -503,6 +503,109 @@ function IconShapes.ring(band: Color3, gem: Color3): Look
 	return look
 end
 
+-- The Shacklebreaker: a heavy band of dark iron that doesn't meet at the
+-- top, edged in gold, with a cold soul-light caught in the break.
+function IconShapes.shackleRing(): Look
+	local iron = Color3.fromRGB(74, 72, 80)
+	local gold = Color3.fromRGB(196, 152, 66)
+	local look: Look = {}
+	local radius = 0.44
+	local pieces = 11
+	for step = 0, pieces - 1 do
+		-- From one side of the break, down and round to the other.
+		local angle = rad(90 + 27 + step * (306 / (pieces - 1)))
+		local frame = CFrame.Angles(0, 0, angle)
+		table.insert(look, {
+			size = Vector3.new(0.17, 0.27, 0.32),
+			offset = CFrame.new(0, -0.1, 0) * frame * CFrame.new(radius, 0, 0),
+			color = iron,
+			material = Enum.Material.Metal,
+		})
+		for side = -1, 1, 2 do
+			table.insert(look, {
+				size = Vector3.new(0.06, 0.3, 0.07),
+				offset = CFrame.new(0, -0.1, 0)
+					* frame
+					* CFrame.new(radius + 0.075, 0, side * 0.145),
+				color = gold,
+				material = Enum.Material.Metal,
+			})
+		end
+	end
+	for side = -1, 1, 2 do
+		-- The lugs its bolt went through.
+		table.insert(
+			look,
+			part(
+				Vector3.new(0.13, 0.32, 0.38),
+				Vector3.new(side * 0.21, 0.42, 0),
+				iron,
+				Enum.Material.Metal,
+				nil,
+				Vector3.new(0, 0, side * -14)
+			)
+		)
+	end
+	table.insert(
+		look,
+		part(
+			Vector3.one * 0.22,
+			Vector3.new(0, 0.42, 0),
+			Color3.fromRGB(110, 220, 196),
+			Enum.Material.Neon,
+			"Ball"
+		)
+	)
+	return look
+end
+
+-- Three links of a heavy chain, the last one snapped open.
+function IconShapes.shackleLink(): Look
+	local iron = Color3.fromRGB(92, 90, 98)
+	local rust = Color3.fromRGB(112, 74, 56)
+	local look: Look = {}
+	-- A link: two straight sides and two rounded ends, lying in its frame's
+	-- XY plane. `gap`: leave its right side broken.
+	local function link(frame: CFrame, color: Color3, gap: boolean)
+		local half, turn, thick = 0.24, 0.2, 0.15
+		local function add(size: Vector3, at: CFrame)
+			table.insert(look, {
+				size = size,
+				offset = frame * at,
+				color = color,
+				material = Enum.Material.Metal,
+			})
+		end
+		add(Vector3.new(thick, half * 2 + 0.06, thick), CFrame.new(-turn - 0.02, 0, 0))
+		if gap then
+			for side = -1, 1, 2 do
+				add(
+					Vector3.new(thick, half * 0.7, thick),
+					CFrame.new(turn + 0.05, side * half * 0.72, 0)
+						* CFrame.Angles(0, 0, side * rad(-16))
+				)
+			end
+		else
+			add(Vector3.new(thick, half * 2 + 0.06, thick), CFrame.new(turn + 0.02, 0, 0))
+		end
+		for side = -1, 1, 2 do
+			for step = -1, 1 do
+				local angle = rad(90 * side + step * 55)
+				add(
+					Vector3.new(thick, 0.25, thick),
+					CFrame.new(0, side * half, 0)
+						* CFrame.Angles(0, 0, angle)
+						* CFrame.new(turn, 0, 0)
+				)
+			end
+		end
+	end
+	link(CFrame.new(-0.2, 0.36, 0) * CFrame.Angles(0, rad(24), rad(28)), iron, false)
+	link(CFrame.new(0.16, -0.3, 0) * CFrame.Angles(rad(8), rad(80), rad(-8)), rust, false)
+	link(CFrame.new(0.42, -0.62, 0.1) * CFrame.Angles(rad(-20), rad(10), rad(64)), iron, true)
+	return look
+end
+
 -- An amulet: a chain and a pendant with a gem.
 function IconShapes.amulet(chain: Color3, gem: Color3): Look
 	local look: Look = {}

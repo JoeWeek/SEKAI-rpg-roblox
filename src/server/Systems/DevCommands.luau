@@ -334,14 +334,28 @@ commands.boss = function(player, args)
 		local percent = parseNumber(args[2])
 		local ok = if percent
 			then CastellanService.setHealthShare(percent / 100)
+			elseif option == "win" then CastellanService.beat()
 			else CastellanService.force(option)
 		say(
 			player,
 			if ok
 				then `boss: {option}`
-				else "usage: /boss, /boss off, /boss <percent>, /boss <cleave|hook|slam|ward|whirl|fire>"
+				else "usage: /boss, /boss off, /boss win, /boss <percent>, /boss <cleave|hook|slam|ward|whirl|fire>"
 		)
 	end
+end
+
+commands.gate = function(player)
+	if DungeonService.toGate(player) then
+		say(player, "at the summit gate: the door is down the stairs behind you")
+	else
+		say(player, "there's no gate in this place")
+	end
+end
+
+commands.chest = function(player, args)
+	DungeonService.sampleChest(player, (args[2] or ""):lower() == "clear")
+	say(player, "a dungeon chest in front of you (/chest clear: with what one clear pays)")
 end
 
 commands.give = function(player, args)
@@ -479,7 +493,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /boss, /give, /items, /clearbag, /cleardrops"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /chest, /give, /items, /clearbag, /cleardrops"
 	)
 end
 

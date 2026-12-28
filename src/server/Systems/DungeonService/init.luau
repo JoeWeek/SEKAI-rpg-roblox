@@ -13,14 +13,23 @@
 -- anyone standing by it. Falling off the bridge costs a share of your
 -- health and puts you back at its start.
 --
--- It's built in code (one file per room, with Lib/Masonry), so the same
--- code can put it in a place of its own. For now it's built far from the map
--- the first time someone goes in (/dungeon in Studio, see DevCommands), and
--- nothing in the live game leads to it. It's one run for everyone in it, and
--- it goes away once it's empty.
+-- Beating him pays XP at once and raises a chest with each player's own
+-- coins and items (Rewards, Chest), and a gate lifts on the way out.
 --
--- What the client draws is in Client/Controllers/DungeonController; the
--- numbers both follow are in Shared/Dungeon/Keep.
+-- It's built in code (one file per room, with Lib/Masonry), so it can stand
+-- in either of two places:
+--   * its own place (Shared/Dungeon/Places), which is nothing but the
+--     dungeon. The summit gate (Gate) saves everyone in the group and
+--     teleports them to a private server of it (Travel); leaving saves and
+--     teleports back.
+--   * a copy in the world's own server, far from the map, built when someone
+--     goes in and gone once it's empty. That's what the gate leads to while
+--     there's no such place and always in Studio, and what /dungeon uses.
+--     Everyone inside shares one run.
+--
+-- What the client draws is in Client/Controllers (DungeonController,
+-- DungeonTripController, ChestController); the numbers both follow are in
+-- Shared/Dungeon/Keep.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -29,17 +38,24 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
+local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Masonry = require(script.Parent.Parent.Lib.Masonry)
+local Prompt = require(script.Parent.Parent.Lib.Prompt)
 local CastellanService = require(script.Parent.CastellanService)
 local Arena = require(script.Parent.CastellanService.Arena)
 local CombatService = require(script.Parent.CombatService)
 local MobService = require(script.Parent.MobService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local Chest = require(script.Chest)
 local Court = require(script.Court)
 local Fittings = require(script.Fittings)
+local Gate = require(script.Gate)
+local Rewards = require(script.Rewards)
 local Shackles = require(script.Shackles)
 local Span = require(script.Span)
 local Stair = require(script.Stair)
+local Travel = require(script.Travel)
 
 local AT = Vector3.new(-6000, 400, -6000) -- far from everything on the map
 local GROUP = "Dungeon"
@@ -48,6 +64,9 @@ local FIRE_REACH = 24 -- studs from the great fire's middle that it heals
 local FIRE_HEAL = 0.2 -- share of your health it gives back each second
 local FALL_AGAIN = 1.5 -- seconds before the same player can fall again
 local SEEN_LATE = 0.05 -- seconds: what a player sees of a blade when we check it
+local CHEST_WAIT = CastellanService.BODY_TIME + 0.8 -- after he falls, so his body is gone
+local BLACK_TIME = 0.7 -- seconds for a player's screen to go black before a trip
+local LEAVE_HOLD = 0.8 -- seconds to hold the key at a way out
 
 type Rooms = {
 	folder: Folder,
@@ -71,6 +90,10 @@ local beat: RBXScriptConnection? = nil
 local visitors: { [Player]: CFrame } = {}
 local cutAt: { [Player]: number } = {} -- when a blade last got them
 local fellAt: { [Player]: number } = {}
+local chests: { Chest.Chest } = {}
+local ownPlace = false -- this server is the dungeon's own place
+local spawnPad: SpawnLocation? = nil -- (there only)
+local going: { [Player]: true } = {} -- on their way in or out, screen black
 
 -- Players ------------------------------------------------------------------------
 
@@ -153,6 +176,9 @@ local function lightFire(built: Rooms, quiet: boolean?)
 	end
 	fireBurns = true
 	built.court.fire.set(true)
+	if spawnPad then
+		spawnPad.CFrame = built.court.respawn * CFrame.new(0, 0.5, 0)
+	end
 	if quiet then
 		return
 	end
@@ -347,6 +373,52 @@ local function build(): Rooms
 	}
 end
 
+-- Something to leave by, `at` a gateway.
+local function wayOut(at: Vector3, parent: Instance)
+	local prompt = Prompt.new(Prompt.spot(at, parent), Keep.NAME, "Leave", LEAVE_HOLD)
+	prompt.Triggered:Connect(function(player)
+		DungeonService.leave(player)
+	end)
+end
+
+-- Raises a chest at `ground`; each player opens their own share of it.
+local function raiseChest(ground: CFrame, parent: Instance)
+	table.insert(
+		chests,
+		Chest.new(ground, parent, function(player, model)
+			local loot = Rewards.open(player, (ground * CFrame.new(0, 1, 5)).Position)
+			if loot then
+				event:FireClient(player, "ChestOpened", model, loot)
+			end
+		end)
+	)
+end
+
+-- He's beaten: XP now, then the chest where he stood guard, and the way out.
+local function won()
+	local built = rooms
+	if built == nil then
+		return
+	end
+	local party = 0
+	for _ in visitors do
+		party += 1
+	end
+	for player in visitors do
+		Rewards.win(player, party)
+	end
+	task.wait(CHEST_WAIT)
+	if rooms ~= built or not CastellanService.isBeaten() then
+		return
+	end
+	raiseChest(CFrame.new(built.throne.center + Vector3.new(0, 0.25, 0)), built.folder)
+	task.wait(Keep.CHEST.RISE)
+	if rooms == built then
+		built.throne.exit.open()
+		wayOut(built.throne.exitAt, built.throne.folder)
+	end
+end
+
 local function close()
 	if run then
 		task.cancel(run)
@@ -358,6 +430,10 @@ local function close()
 	end
 	CastellanService.close()
 	MobService.despawnGroup(GROUP)
+	for _, chest in chests do
+		chest.destroy()
+	end
+	table.clear(chests)
 	local built = rooms
 	if built then
 		built.folder:Destroy()
@@ -382,19 +458,104 @@ local function entranceOf(built: Rooms, room: number): CFrame
 	return built.throne.entrance
 end
 
--- Takes `player` into the dungeon, building it (or a fresh one, if the last
--- run was won) as needed. `room` (1 to 5, for testing) goes straight to that
--- room and opens every gate before it. Yields.
-function DungeonService.enter(player: Player, room: number?)
+-- Builds it and starts the run from room `from`. Yields.
+local function open(from: number): Rooms
+	building = true
+	local built = build()
+	building = false
+	rooms = built
+	wayOut(built.stair.backAt, built.folder)
+	beat = RunService.Heartbeat:Connect(onBeat)
+	startRun(built, from)
+	return built
+end
+
+-- Going in and out ------------------------------------------------------------------
+
+-- Turns a player's screen black and holds them still, for a trip.
+local function hold(player: Player, title: string?)
+	going[player] = true
 	local _, root = partsOf(player)
-	if root == nil or building then
+	if root then
+		root.Anchored = true
+	end
+	event:FireClient(player, "Depart", title)
+end
+
+-- The trip is over (or it failed): they can see and move again.
+local function letGo(player: Player)
+	going[player] = nil
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		root.Anchored = false
+	end
+	event:FireClient(player, "Arrived")
+end
+
+local function tell(player: Player, text: string)
+	Remotes.get("Notice"):FireClient(player, text)
+end
+
+-- Saves everyone in `players` and sends those whose save worked to another
+-- place. The others, and anyone Roblox can't move, stay here. Yields.
+local function travel(
+	players: { Player },
+	placeId: number,
+	data: { [string]: string },
+	private: boolean
+)
+	local saved: { Player } = {}
+	local left = #players
+	for _, player in players do
+		task.spawn(function()
+			if PlayerDataService.saveNow(player) then
+				table.insert(saved, player)
+			elseif player.Parent == Players then
+				letGo(player)
+				tell(player, "Your progress couldn't be saved just now, so you stayed here.")
+			end
+			left -= 1
+		end)
+	end
+	waitFor(function()
+		return left == 0
+	end)
+	if #saved > 0 then
+		Travel.send(saved, placeId, data, private, function(player)
+			letGo(player)
+			tell(player, "Couldn't travel right now. Try again in a moment.")
+		end)
+	end
+end
+
+-- Takes `player` into the copy of the dungeon in this server, building it
+-- (or a fresh one, if the last run was won) as needed. `room` (1 to 5, for
+-- testing) goes straight to that room and opens every gate before it. `back`
+-- is where they come out again (default: where they are now). Yields.
+function DungeonService.enter(player: Player, room: number?, back: CFrame?)
+	while building do
+		task.wait()
+	end
+	local _, root = partsOf(player)
+	if root == nil then
 		return
 	end
-	if not visitors[player] then
-		visitors[player] = root.CFrame
-	end
-	if rooms and CastellanService.isBeaten() then
+	if rooms and not ownPlace and CastellanService.isBeaten() and not visitors[player] then
+		-- A new run: whoever is still looking round the last one goes home.
+		for other, home in table.clone(visitors) do
+			visitors[other] = nil
+			Rewards.settle(other)
+			hold(other)
+			task.spawn(function()
+				placeAt(other, home)
+				letGo(other)
+			end)
+		end
 		close()
+	end
+	if not visitors[player] then
+		visitors[player] = back or root.CFrame * CFrame.new(0, -3, 0)
 	end
 	local built: Rooms
 	if rooms then
@@ -403,66 +564,204 @@ function DungeonService.enter(player: Player, room: number?)
 			startRun(built, room)
 		end
 	else
-		building = true
-		built = build()
-		building = false
-		rooms = built
+		built = open(room or 1)
 		if next(visitors) == nil then
 			close() -- they left while it was being built
 			return
 		end
-		beat = RunService.Heartbeat:Connect(onBeat)
-		startRun(built, room or 1)
 	end
-	placeAt(player, if room then entranceOf(built, room) else checkpoint(built))
+	if visitors[player] then
+		placeAt(player, if room then entranceOf(built, room) else checkpoint(built))
+	end
 end
 
--- Brings `player` back to where they were.
+-- A group goes in by the summit gate. Yields.
+local function goIn(members: { Player })
+	for _, member in members do
+		hold(member, Keep.NAME)
+	end
+	task.wait(BLACK_TIME)
+	local place = Travel.castlePlace()
+	if place then
+		travel(members, place, {}, true)
+		return
+	end
+	for _, member in members do
+		task.spawn(function()
+			DungeonService.enter(member, nil, Gate.outside())
+			letGo(member)
+		end)
+	end
+end
+
+-- Takes `player` out again, with whatever their chest still held.
 function DungeonService.leave(player: Player)
 	local back: CFrame? = visitors[player]
-	if back == nil then
+	if back == nil or going[player] then
+		return
+	end
+	Rewards.settle(player)
+	hold(player)
+	if ownPlace then
+		task.wait(BLACK_TIME)
+		travel({ player }, Places.WORLD, { [Places.CAME_FROM] = Places.CASTLE_DUNGEON }, false)
 		return
 	end
 	visitors[player] = nil
-	placeAt(player, back * CFrame.new(0, -3, 0))
-	if next(visitors) == nil then
+	task.wait(BLACK_TIME)
+	placeAt(player, back)
+	letGo(player)
+	if next(visitors) == nil and not building then
 		close()
+	end
+end
+
+-- Testing: puts `player` at the summit gate. False if there isn't one here.
+function DungeonService.toGate(player: Player): boolean
+	local outside = Gate.outside()
+	if outside then
+		placeAt(player, outside)
+	end
+	return outside ~= nil
+end
+
+-- Testing: a chest in front of `player`, with one of everything or (with
+-- `ordinary`) what an ordinary clear pays.
+function DungeonService.sampleChest(player: Player, ordinary: boolean)
+	local _, root = partsOf(player)
+	if root then
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { player.Character :: any }
+		local ahead = root.Position + root.CFrame.LookVector * Vector3.new(1, 0, 1) * 13
+		local hit = Workspace:Raycast(ahead, Vector3.new(0, -30, 0), params)
+		local ground = if hit then hit.Position else ahead - Vector3.new(0, 3, 0)
+		for _, chest in chests do
+			chest.destroy()
+		end
+		table.clear(chests)
+		Rewards.sample(player, ordinary)
+		raiseChest(
+			CFrame.lookAlong(ground, -root.CFrame.LookVector * Vector3.new(1, 0, 1))
+				* CFrame.Angles(0, math.pi, 0),
+			Workspace
+		)
 	end
 end
 
 function DungeonService.init()
 	event = Remotes.get("DungeonEvent")
+	ownPlace = Places.isDungeon()
+	if ownPlace then
+		Players.CharacterAutoLoads = false -- until there's something to stand on
+	end
+	Rewards.init()
+	CastellanService.beaten:connect(won)
 end
 
-local function watch(player: Player)
-	player.CharacterAdded:Connect(function(character)
-		if not visitors[player] then
+-- Someone who died, or just came: to the start, or to the great fire.
+local function onCharacter(player: Player, character: Model)
+	character:WaitForChild("HumanoidRootPart", 10)
+	task.wait(0.5) -- after Roblox has put them at their spawn point
+	local built = rooms
+	if visitors[player] and built and player.Character == character and not going[player] then
+		local at = checkpoint(built)
+		if (character:GetPivot().Position - at.Position).Magnitude > 12 then
+			placeAt(player, at)
+		end
+	end
+end
+
+-- The dungeon's own place: it's there from the start, and everyone in the
+-- server is in it.
+local function startOwnPlace()
+	-- (Someone who joined this place by itself, not through the gate.)
+	local public = game.PrivateServerId == "" and not RunService:IsStudio()
+	local built = open(1)
+	local pad = Instance.new("SpawnLocation")
+	pad.Name = "Start"
+	pad.Anchored = true
+	pad.CanCollide = false
+	pad.CanQuery = false
+	pad.Transparency = 1
+	pad.Neutral = true
+	pad.Duration = 0
+	pad.Size = Vector3.new(10, 1, 10)
+	pad.CFrame = checkpoint(built) * CFrame.new(0, 0.5, 0)
+	pad.Parent = built.folder
+	spawnPad = pad
+
+	local function came(player: Player)
+		if public then
+			task.spawn(Travel.send, { player }, Places.WORLD, {}, false, function(stuck: Player)
+				stuck:Kick("This dungeon is entered through the gate on the castle's summit.")
+			end)
 			return
 		end
-		character:WaitForChild("HumanoidRootPart", 10)
-		task.wait(0.5) -- after Roblox has put them at their spawn point
-		local built = rooms
-		if visitors[player] and built and player.Character == character then
-			placeAt(player, checkpoint(built))
+		visitors[player] = built.stair.start
+		player.CharacterAdded:Connect(function(character)
+			onCharacter(player, character)
+		end)
+	end
+	Players.CharacterAutoLoads = true
+	Players.PlayerAdded:Connect(came)
+	for _, player in Players:GetPlayers() do
+		came(player)
+		if not public then
+			task.spawn(player.LoadCharacterAsync, player)
 		end
-	end)
+	end
 end
 
-function DungeonService.start()
+-- The world: the summit gate, and whoever comes back through it.
+local function startWorld()
+	local function watch(player: Player)
+		-- Back from the dungeon's own place: they start at the gate.
+		local data = player:GetJoinData().TeleportData
+		local returning = typeof(data) == "table"
+			and (data :: any)[Places.CAME_FROM] == Places.CASTLE_DUNGEON
+		player.CharacterAdded:Connect(function(character)
+			if returning then
+				returning = false
+				character:WaitForChild("HumanoidRootPart", 10)
+				task.wait(0.5)
+				local outside = Gate.outside()
+				while outside == nil and player.Character == character do
+					task.wait(0.2) -- the server has only just started
+					outside = Gate.outside()
+				end
+				if outside and player.Character == character then
+					placeAt(player, outside)
+				end
+			else
+				onCharacter(player, character)
+			end
+		end)
+	end
 	Players.PlayerAdded:Connect(watch)
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
+	Gate.start(event, goIn)
+end
+
+function DungeonService.start()
+	Travel.start()
 	Players.PlayerRemoving:Connect(function(player)
 		cutAt[player] = nil
 		fellAt[player] = nil
+		going[player] = nil
 		if visitors[player] then
 			visitors[player] = nil
-			if next(visitors) == nil then
+			if next(visitors) == nil and not ownPlace and not building then
 				close()
 			end
 		end
 	end)
+	if ownPlace then
+		startOwnPlace()
+	else
+		startWorld()
+	end
 end
 
 return DungeonService

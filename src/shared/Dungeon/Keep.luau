@@ -10,12 +10,17 @@ export type Blade = {
 
 local Keep = {}
 
+Keep.NAME = "Castle Dungeon"
+Keep.LEVEL = 8 -- recommended, not required; its XP pays as level 8 content
+Keep.SEATS = 4 -- players who can go in together
+
 Keep.ROOMS = table.freeze({ "Stair", "Shackles", "Span", "Court", "Throne" })
 
 Keep.TAGS = table.freeze({
 	GATE = "DungeonGate", -- a portcullis (Model)
 	BLADE = "DungeonBlade", -- a swinging blade (Model; its pivot is what it hangs from)
 	ZONE = "DungeonZone", -- boxes where the dungeon's light and echo apply
+	CHEST = "DungeonChest", -- the reward chest (Model, with its Lid in it)
 })
 
 Keep.ATTRIBUTES = table.freeze({
@@ -23,6 +28,7 @@ Keep.ATTRIBUTES = table.freeze({
 	LIFT = "Lift", -- how far a gate goes up, in studs
 	PERIOD = "Period", -- on a blade
 	OFFSET = "Offset",
+	CAME_AT = "CameAt", -- on a chest: server time when it began to rise
 })
 
 -- A portcullis: a jerk of the chain, then it climbs.
@@ -30,6 +36,12 @@ Keep.GATE = table.freeze({
 	WAIT = 0.35, -- seconds before it moves
 	TIME = 2.6, -- seconds to lift all the way
 	PASS_AT = 1.5, -- seconds until you can walk under it
+})
+
+-- The reward chest comes up through the floor.
+Keep.CHEST = table.freeze({
+	RISE = 1.5, -- seconds
+	DEPTH = 6.4, -- studs under the floor that it starts
 })
 
 -- The Broken Span's blades hang over the bridge and swing across it.

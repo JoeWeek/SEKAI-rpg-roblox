@@ -205,6 +205,31 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 
 	local header = WindowParts.header(root, WIDTH)
 	WindowParts.titlePlate(header.center, "Inventory")
+	-- Coins, beside the close button.
+	local purse = Widgets.make("Frame", {
+		Name = "Coins",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 24),
+		BackgroundTransparency = 1,
+		LayoutOrder = -1,
+		Parent = header.right,
+	})
+	Widgets.list(purse, Enum.FillDirection.Horizontal, 7, nil, Enum.VerticalAlignment.Center)
+	Widgets.padding(purse, 6, 0)
+	local coin = Widgets.make("Frame", {
+		Name = "Coin",
+		Size = UDim2.fromOffset(16, 16),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		LayoutOrder = 1,
+		Parent = purse,
+	})
+	Widgets.corner(coin, 8)
+	Widgets.gradient(coin, Color3.fromHex("#e6bd63"), Color3.fromHex("#9a6a24"))
+	Widgets.stroke(coin, Color3.fromHex("#5c3d14"), 1, 0)
+	local coinLabel = Widgets.label(purse, "0", 18, Theme.TEXT, Theme.FONT_BOLD)
+	coinLabel.AutomaticSize = Enum.AutomaticSize.X
+	coinLabel.Size = UDim2.fromOffset(0, 22)
+	coinLabel.LayoutOrder = 2
 	WindowParts.closeButton(header.right, "Inventory", close)
 
 	local cells: { Cell } = {}
@@ -1115,6 +1140,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	local function refresh()
 		local level = CharLevel.levelFromXp(getNumber("CharXp"))
 		WindowParts.fillHeader(header, level)
+		coinLabel.Text = tostring(getNumber("Coins"))
 		refreshItems()
 		refreshAvatar()
 		for _, stat: StatName in Config.STATS do

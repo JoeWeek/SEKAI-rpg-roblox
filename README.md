@@ -45,7 +45,8 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `EquipmentService` | Gives each player their weapon and its sheath on the left hip, keeps track of whether it's drawn, and rebuilds both if Roblox swaps body parts when the avatar loads. |
 | `MobService` | Enemies: health, kills, Combat XP rewards, drops, respawns, Stone Brute's slam. `MobTypes` has every number. Mobs that move (the ghosts) are steered by `Walker`: roam, chase, go home; walls stop them. Bodies come from the place's ServerStorage > Mobs, or a plain stand-in if it has none. |
 | `MobSpawner` | Keeps the ruined castle stocked with ghosts. Each folder in the place's Workspace > MobSpawns is an area: its `MobPoint` and `ElitePoint` parts are the spots (move, copy or delete them in Studio), and its attributes `Mobs`, `EliteMin` and `EliteMax` say how many. A ghost, or a whole elite group, is back 30 seconds after it's beaten, and sooner the more players in the server are fighting (25 s with two, 17 s with five, never under 10 s). Invisible boxes tagged `MobSafeZone` keep ghosts out (the castle gate, the dungeon entrance). |
-| `DungeonService` | The castle dungeon: Gatehouse stair, Hall of Shackles, Broken Span, Banner Court and the throne hall. It's built in code far from the map the first time someone goes in (`/dungeon`), and nothing in the live game leads to it yet. It spawns each room's ghosts, lifts the gates, swings the blades, puts you back when you fall, and lights the great fire that heals you and becomes your respawn point. One file per room (`Stair`, `Shackles`, `Span`, `Court`), built with `src/server/Lib/Masonry` (stone, stairs, arches, banners, chains) and `Lib/Flames`. Blade, gate and fall numbers are in `src/shared/Dungeon/Keep.luau`. |
+| `DungeonService` | The castle dungeon: Gatehouse stair, Hall of Shackles, Broken Span, Banner Court and the throne hall. The door at the bottom of the summit gate's stairs is the way in: press it and everyone on the stairs, up to 4, goes in together after 6 seconds (`Gate`). Your progress is saved first, then `Travel` sends the group to a private server of the dungeon's own place (see *The dungeon's own place*). Without that place, and always in Studio, the dungeon is built far from the map in the same server instead. It spawns each room's ghosts, lifts the gates, swings the blades, puts you back when you fall, and lights the great fire that heals you and becomes your respawn point. Beating the boss pays everyone inside XP and raises a chest (`Chest`) that holds each player's own coins and items; what's in it, and the chances, are at the top of `Rewards`. Then the way out opens. Loot you leave in the chest goes to your bag, or to your bank if the bag is full. One file per room (`Stair`, `Shackles`, `Span`, `Court`), built with `src/server/Lib/Masonry` (stone, stairs, arches, banners, chains) and `Lib/Flames`. Blade, gate and fall numbers are in `src/shared/Dungeon/Keep.luau`. |
+| `CoinService` | Gives a character coins and keeps the count shown in the Inventory. |
 | `CastellanService` | The dungeon's boss, Castellan Morvane, in the throne hall. `Brain` picks his attacks, `Fight` runs them and decides every hit, `Mover` moves him, `Arena` builds the hall and its 6 pillars, `Rig` builds the stand-in model. Every number (health, damage, reach, timings, phases) is in `src/shared/Combat/Castellan.luau`. |
 | `TestArena` | 2 Training Dummies and a Stone Brute for testing combat. Off by default so the world stays clear for building: type `/arena` in Studio chat to spawn them in front of you. `Config.TEST_ARENA = true` spawns them by the spawn point every playtest. |
 | `GatheringService` | Ore rocks (copper, coal, iron), crops (every wheat and corn plant in the farm's fields), berry bushes, apple trees, every oak on the map and hand-picked forage (any Model tagged `GatherNode` with a `NodeType` attribute). Every node is shared by the whole server. Hit it with the right tool until it breaks. Then it vanishes for everyone, the drop flies straight into the bag of whoever broke it, and it grows back later. Nothing is locked behind a skill level: each resource has a **tier** and needs a strong enough tool. A tool of tier N breaks tier N+1 and below (`Config.TOOL_TIERS`: the NPCs' starter tools are tier 0, then Copper I, Bronze II, Iron III, Gold IV). Coal, berries and apples are tier 0, copper, corn and the small oaks (the soft wood the starter axe can cut) tier I, iron, wheat, old oaks and chopping a fruit tree tier II. Oaks need an axe, are solid (an invisible `Collider` cylinder in each trunk) and grow back in stages: a stump, a sapling, a young tree, then full grown (a quarter of them start each server part-grown; they stay solid while they grow). Fruit trees (apple, wild plum) give fruit to a sickle or a hand, and a copper axe or better chops them down for logs plus the fruit still on them; they grow back in stages too. Swinging at something you can't break says why: the wrong tool, too weak a tool or a tree still growing back. Blackberries, elderberries and wild plums are picked by hand with the interact key. Node types, tiers, XP, regrow times and the tree stages are in `Config.GATHERING`. |
@@ -55,7 +56,7 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `SmeltingService` | Once the Smith has taught you smelting, using the furnace by the mine opens the Furnace window: pick a bar and how many, and it smelts them one by one while you stay close (a copper bar takes 2 copper ore and 1 coal, an iron bar 2 iron ore and 1 coal; recipes in `Config.SMELTING`). The copper tools are made there too for now: Copper Pickaxe and Copper Axe from 3 copper bars and 1 coal, Copper Sickle from 2 bars and 1 coal. |
 | `DevCommands` | Chat commands for testing, Studio only. |
 
-On the client, `BossController` shows the boss: his poses, the red floor warnings (`Combat/Telegraph`), his attack effects (`Combat/CastellanFx`) and the health bar at the top of the screen. `DungeonController` swings the dungeon's blades, lifts its gates and makes it night in there. `TreeController` draws the trees' growth stages and the falling tree, and `WindController` sways every leaf tagged `WindShake` near the camera. `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`). `MobTagController` draws every mob's name and health bar in the HUD's style. `Audio/Music` plays the background songs: one from the pool, then 5 minutes without music once it has finished, then the next (add songs to `SONGS` there).
+On the client, `BossController` shows the boss: his poses, the red floor warnings (`Combat/Telegraph`), his attack effects (`Combat/CastellanFx`) and the health bar at the top of the screen. `DungeonController` swings the dungeon's blades, lifts its gates and makes it night in there. `DungeonTripController` shows who's coming at the gate (`UI/GatherPanel`) and the black screen of the trip (`UI/Curtain`), and `ChestController` plays the chest (`Combat/ChestFx`). `TreeController` draws the trees' growth stages and the falling tree, and `WindController` sways every leaf tagged `WindShake` near the camera. `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`). `MobTagController` draws every mob's name and health bar in the HUD's style. `Audio/Music` plays the background songs: one from the pool, then 5 minutes without music once it has finished, then the next (add songs to `SONGS` there).
 
 Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level, unlocks, saving), `src/shared/Progression/Activities.luau` (character XP rewards) and `src/shared/Combat/WarriorKit.luau` (moves).
 
@@ -87,14 +88,39 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
 /mob elite ghost     spawn one mob in front of you
 /dungeon             go into the castle dungeon (/dungeon off: back)
 /dungeon 3           skip to a room: 1 stair, 2 hall, 3 bridge, 4 court, 5 boss
+/gate                stand at the summit gate; the door is down the stairs
 /boss                straight to the Castellan (/boss off: back)
+/boss win            beat him on the spot, for the chest and the way out
 /boss 31             set his health to 31% (65 starts phase 2, 30 phase 3)
 /boss hook           his next attack: cleave, hook, slam, ward, whirl or fire
+/chest               the dungeon's chest, with one of everything in it
+/chest clear         the same, with what one clear pays
 /regrow              grow back every gathering node now
 /forgetnpcs          NPCs forget you, so their gifts and lessons come again
 ```
 
 **Saving in Studio:** Studio uses a separate `_Studio` DataStore so tests never touch real players. If the place isn't published or *Game Settings › Security › Enable Studio Access to API Services* is off, it uses a temporary in-memory store instead (Output says so) and nothing persists between playtests.
+
+## The dungeon's own place
+
+The castle dungeon runs best as a second place inside the SEKAI experience: each group then gets a private server that closes when they leave. Both places run the same code. Until the second place exists the gate still works, but everyone in a server shares one dungeon.
+
+To make it, once:
+
+1. Open SEKAI in Studio with `rojo serve` running and connected, so it has the latest code. Save it to Roblox first.
+2. **File › Publish As**, click SEKAI's tile, then **Add as a new place** (never **Overwrite**), and **Create**.
+3. Close that Studio window and open SEKAI again. In **Window › Asset Manager › Places In Experience**, right-click the new place, rename it to exactly `Castle Dungeon` (the gate finds it by that name), and open it.
+4. In that window, paste this into the command bar and press Enter. It empties the copy's map, which the dungeon doesn't need, and marks the place as the dungeon. It refuses to run in SEKAI itself.
+
+   ```lua
+   assert(game.PlaceId ~= 110962918207968, "This is SEKAI itself: open the Castle Dungeon place") for _, thing in workspace:GetChildren() do if not (thing:IsA("Terrain") or thing:IsA("Camera")) then thing:Destroy() end end workspace.Terrain:Clear() workspace:SetAttribute("Dungeon", "Castle")
+   ```
+
+5. Press Play there: you should start at the foot of the dungeon's stair. Stop, then **File › Publish**.
+
+After a change to the code, publish both places: open each one with Rojo connected, then **File › Publish**. The dungeon's place keeps its own copy of ServerStorage › Mobs (the ghosts) and ReplicatedStorage › PlaceAssets (the item models), so copy those over too when they change.
+
+Teleports can't be tried from Studio. Test the trip in the Roblox app after publishing both places.
 
 ## Weapons
 
