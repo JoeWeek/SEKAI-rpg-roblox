@@ -2,7 +2,8 @@
 -- The Quests window (J): everything there is to do.
 --
 --   left    the story so far, the side quests you've taken or could take,
---           and today's jobs from the quest board
+--           and today's jobs from the quest board: all of them, or one kind
+--           (the tabs above the list)
 --   right   the chosen one: what it's about, what's left, what it pays, and
 --           TRACK, which points the marker at it
 
@@ -46,10 +47,20 @@ type Item = {
 	job: Job?,
 }
 
+type Group = { title: string, items: { Item } }
+
 local WIDTH = 980
 local HEIGHT = 640
 local LIST_WIDTH = 340
 local ROW = 42
+
+-- The tabs above the list and the group each one shows (nil = all of them).
+local TABS: { { label: string, group: number? } } = {
+	{ label = "All", group = nil },
+	{ label = "Story", group = 1 },
+	{ label = "Side", group = 2 },
+	{ label = "Daily", group = 3 },
+}
 
 local player = Players.LocalPlayer
 
@@ -115,7 +126,8 @@ local function jobItem(job: Job): Item
 	}
 end
 
-local function groups(): { { title: string, items: { Item } } }
+-- In the order TABS counts them.
+local function groups(): { Group }
 	local quests = QuestState.data()
 	local story: { Item }, side: { Item }, finished: { Item }, jobs: { Item } = {}, {}, {}, {}
 	local current = QuestLogic.story(quests)
@@ -166,6 +178,8 @@ function Quests.build(parent: Instance, close: () -> ()): View
 	listBox.Position = UDim2.fromOffset(0, top)
 	listBox.Size = UDim2.fromOffset(LIST_WIDTH, bodyHeight)
 	local list = WindowParts.scroll(listContent)
+	list.Position += UDim2.fromOffset(0, 50)
+	list.Size -= UDim2.fromOffset(0, 50)
 	Widgets.list(list, Enum.FillDirection.Vertical, 6)
 
 	-- The chosen one -------------------------------------------------------------
@@ -218,6 +232,7 @@ function Quests.build(parent: Instance, close: () -> ()): View
 	track.Size = UDim2.fromOffset(170, 42)
 
 	local chosen: string? = nil
+	local only: number? = nil -- the group the tab picks
 	local refresh: () -> ()
 
 	local function addGoal(order: number, line: QuestLogic.Line)
@@ -394,11 +409,14 @@ function Quests.build(parent: Instance, close: () -> ()): View
 	end
 
 	refresh = function()
-		local all = groups()
+		local shown = groups()
+		if only then
+			shown = { shown[only] }
+		end
 		local picked: Item? = nil
 		local first: Item? = nil
 		local tracked = QuestLogic.tracked(QuestState.data())
-		for _, group in all do
+		for _, group in shown do
 			for _, item in group.items do
 				if item.id == chosen then
 					picked = item
@@ -417,7 +435,7 @@ function Quests.build(parent: Instance, close: () -> ()): View
 			end
 		end
 		local order = 0
-		for index, group in all do
+		for index, group in shown do
 			if #group.items > 0 then
 				order += 1
 				if index > 1 then
@@ -430,7 +448,9 @@ function Quests.build(parent: Instance, close: () -> ()): View
 					})
 					order += 1
 				end
-				Widgets.titleRule(list, group.title, order)
+				if only == nil then
+					Widgets.titleRule(list, group.title, order)
+				end
 				for _, entry in group.items do
 					order += 1
 					addRow(entry, order)
@@ -441,6 +461,18 @@ function Quests.build(parent: Instance, close: () -> ()): View
 			showDetail(item)
 		end
 	end
+
+	local labels = {}
+	for index, tab in TABS do
+		labels[index] = tab.label
+	end
+	local tabs = WindowParts.chips(listContent, labels, function(index)
+		only = TABS[index].group
+		list.CanvasPosition = Vector2.zero
+		refresh()
+	end, true)
+	tabs.Position = UDim2.fromOffset(15, 14)
+	tabs.Size = UDim2.new(1, -30, 0, 36)
 
 	track.Activated:Connect(function()
 		local id = chosen

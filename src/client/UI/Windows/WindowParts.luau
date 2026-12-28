@@ -1,7 +1,7 @@
 --!strict
 -- WindowParts: pieces the Inventory, Profile and Menu windows share (the
--- header boxes, close button, tab buttons, toggles, sliders and the item
--- tooltip that follows the mouse).
+-- header boxes, close button, tab buttons, filter chips, toggles, sliders and
+-- the item tooltip that follows the mouse).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
+local UiSounds = require(script.Parent.Parent.UiSounds)
 local Widgets = require(script.Parent.Parent.Widgets)
 
 export type Header = {
@@ -412,6 +413,95 @@ function WindowParts.tabs(
 			(stud :: GuiObject).Visible = on
 		end,
 	}
+end
+
+-- A row of small buttons that choose what a list shows, starting on the first.
+-- `onPick(index)` runs on a click. With `fill` they share the row's width.
+function WindowParts.chips(
+	parent: Instance,
+	labels: { string },
+	onPick: (index: number) -> (),
+	fill: boolean?
+): Frame
+	local row = Widgets.make("Frame", {
+		Name = "Filters",
+		Size = UDim2.new(1, 0, 0, 36),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	if not fill then
+		Widgets.list(row, Enum.FillDirection.Horizontal, 6)
+	end
+	local chips: { { button: TextButton, stroke: UIStroke } } = {}
+	local selected = 1
+	local hovered: number? = nil
+
+	-- The chosen one is filled with the accent; the one under the mouse lights
+	-- up like a slot does.
+	local function paint()
+		for index, chip in chips do
+			local on = index == selected
+			local over = index == hovered
+			chip.button.BackgroundColor3 = if on
+				then Theme.ACCENT
+				elseif over then Theme.SLOT_HOVER
+				else Color3.new(0, 0, 0)
+			chip.button.BackgroundTransparency = if on then 0 elseif over then 0.1 else 0.7
+			chip.button.TextColor3 = if on or over then Color3.new(1, 1, 1) else Theme.TEXT
+			chip.stroke.Color = if over then Theme.ACCENT else Theme.SILVER
+			chip.stroke.Transparency = if over then 0 else 0.75
+		end
+	end
+
+	for index, label in labels do
+		local button = Widgets.make("TextButton", {
+			Name = label,
+			AutomaticSize = if fill then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 36),
+			AutoButtonColor = false,
+			Text = label,
+			TextSize = 13,
+			FontFace = Theme.FONT_BOLD,
+			LayoutOrder = index,
+			Parent = row,
+		})
+		if fill then
+			-- Placed by their middles, so growing under the mouse moves no other.
+			local gap = 8
+			local lost = gap * (#labels - 1) / #labels
+			local shift = (index - 1) * gap - (index - 0.5) * lost
+			button.AnchorPoint = Vector2.new(0.5, 0)
+			button.Position = UDim2.new((index - 0.5) / #labels, shift, 0, 0)
+			button.Size = UDim2.new(1 / #labels, -lost, 1, 0)
+		else
+			Widgets.make("UIPadding", {
+				PaddingLeft = UDim.new(0, 14),
+				PaddingRight = UDim.new(0, 14),
+				Parent = button,
+			})
+		end
+		Widgets.corner(button, 4)
+		chips[index] = { button = button, stroke = Widgets.stroke(button, Theme.SILVER, 1, 0.75) }
+		Widgets.hoverBounce(button)
+		button.MouseEnter:Connect(function()
+			hovered = index
+			paint()
+			UiSounds.play("Hover")
+		end)
+		button.MouseLeave:Connect(function()
+			if hovered == index then
+				hovered = nil
+				paint()
+			end
+		end)
+		button.Activated:Connect(function()
+			selected = index
+			paint()
+			onPick(index)
+		end)
+	end
+	paint()
+	return row
 end
 
 -- An on/off switch with a diamond knob. Also returns a function that sets it
