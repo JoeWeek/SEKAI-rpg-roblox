@@ -25,10 +25,16 @@
 --   /dungeon [room] [off]  go into the castle dungeon (it's built far from the
 --                          map). A room number skips ahead: 1 stair, 2 hall,
 --                          3 bridge, 4 court, 5 boss. off brings you back
+--   /gate                  stand at the summit gate; the door is down the stairs
+--   /party [invite]        the party window with every seat filled; invite
+--                          shows an invitation instead
 --   /boss [off]            straight to the Castellan, same as /dungeon 5
 --   /boss <percent>        set his health, e.g. /boss 31 to see the last phase
 --   /boss <attack>         his next attack, e.g. /boss hook. Names: cleave,
 --                          hook, slam, ward, whirl, fire
+--   /boss win              beat him on the spot
+--   /chest [clear]         the dungeon's chest with one of everything in it;
+--                          clear: with what one clear pays
 --   /give <item> [count]   put an item in your bag, by id or name, e.g.
 --                          /give iron sword, /give potion 20. No item lists
 --                          every item id
@@ -353,6 +359,17 @@ commands.gate = function(player)
 	end
 end
 
+commands.party = function(player, args)
+	local invite = (args[2] or ""):lower() == "invite"
+	if not DungeonService.sampleParty(player, invite) then
+		say(player, "there's no gate in this place")
+	elseif invite then
+		say(player, "an invitation from someone who isn't there")
+	else
+		say(player, "the party window, its seats filled (/party invite: an invitation)")
+	end
+end
+
 commands.chest = function(player, args)
 	DungeonService.sampleChest(player, (args[2] or ""):lower() == "clear")
 	say(player, "a dungeon chest in front of you (/chest clear: with what one clear pays)")
@@ -493,7 +510,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /chest, /give, /items, /clearbag, /cleardrops"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /party, /chest, /give, /items, /clearbag, /cleardrops"
 	)
 end
 

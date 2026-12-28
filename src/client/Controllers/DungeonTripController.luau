@@ -1,8 +1,8 @@
 --!strict
 -- DungeonTripController: going into the castle dungeon and coming back, on
--- this client. Shows the group gathering at the gate, and keeps the screen
--- black for the trip, whether that's to another place (a teleport) or to
--- the copy in this server.
+-- this client: keeps the screen black for the trip, whether that's to
+-- another place (a teleport) or to the copy in this server. (Who goes in
+-- together: PartyController.)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,11 +11,8 @@ local Workspace = game:GetService("Workspace")
 
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 uiFolder:WaitForChild("Curtain")
-uiFolder:WaitForChild("GatherPanel")
-local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Curtain = require(script.Parent.Parent.UI.Curtain)
-local GatherPanel = require(script.Parent.Parent.UI.GatherPanel)
 local Fx = require(script.Parent.Parent.Combat.Fx)
 
 local STUCK_TIME = 75 -- seconds of black at most, whatever happens
@@ -26,11 +23,6 @@ local player = Players.LocalPlayer
 local DungeonTripController = {}
 
 local trip = 0
-
-local function level(): number
-	local xp = player:GetAttribute("CharXp")
-	return if typeof(xp) == "number" then CharLevel.levelFromXp(xp) else 0
-end
 
 -- The camera behind you, looking the way you face.
 local function faceForward()
@@ -89,12 +81,7 @@ end
 
 function DungeonTripController.start()
 	task.spawn(afterTeleport)
-	local panel = GatherPanel.new(level)
 	local handlers: { [string]: (...any) -> () } = {
-		Gather = function(userIds: { number }, goAt: number)
-			panel.show(userIds, goAt)
-		end,
-		GatherEnd = panel.hide,
 		Depart = depart,
 		Arrived = arrived,
 	}

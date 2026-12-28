@@ -1,7 +1,7 @@
 --!strict
--- The group at the dungeon's gate, at the top of the screen: who's coming
--- (faces in four slots), the dungeon's name and level, and a line that runs
--- out until you all go in.
+-- A party about to go into the dungeon, at the top of the screen while the
+-- party window is closed: who's coming (faces in four slots), the dungeon's
+-- name and level, and a line that runs out until you all go in.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

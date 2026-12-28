@@ -53,6 +53,8 @@ local CONTROLS: { { label: string, action: Keybinds.Action?, fixed: string?, for
 	{ label = "Skills", action = "Skills" },
 	{ label = "Map", action = "Map" },
 	{ label = "Menu", action = "Menu" },
+	{ label = "Join a party", action = "AcceptInvite" },
+	{ label = "Turn down a party", action = "DeclineInvite" },
 }
 local ROW_HEIGHT = 30
 local ROW_GAP = 6

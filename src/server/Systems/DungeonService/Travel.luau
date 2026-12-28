@@ -30,6 +30,8 @@ type Trip = {
 
 local Travel = {}
 
+Travel.NEW = "new" -- a server: a fresh private one
+
 local castleId: number? = nil
 local lookedAt = -math.huge
 local trips: { [Player]: Trip } = {}
@@ -103,19 +105,22 @@ local function go(players: { Player }, trip: Trip)
 	end
 end
 
--- Sends `players` to a place together; `data` arrives with them. `private`:
--- to a server of their own. `failed` is called for anyone who's still here
--- in the end. Yields until the teleport has begun.
+-- Sends `players` to a place together; `data` arrives with them. `server` is
+-- Travel.NEW for a server of their own, the JobId of a running one, or nil
+-- for any. `failed` is called for anyone who's still here in the end. Yields
+-- until the teleport has begun.
 function Travel.send(
 	players: { Player },
 	placeId: number,
 	data: { [string]: string },
-	private: boolean,
+	server: string?,
 	failed: (Player) -> ()
 )
 	local options = Instance.new("TeleportOptions")
-	if private then
+	if server == Travel.NEW then
 		options.ReservedServerId = HttpService:GenerateGUID(false)
+	elseif server then
+		options.ServerInstanceId = server
 	end
 	options:SetTeleportData(data)
 	local trip: Trip = { placeId = placeId, options = options, tries = {}, failed = failed }

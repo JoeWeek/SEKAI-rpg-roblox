@@ -33,6 +33,8 @@ export type Action =
 	| "Skills"
 	| "Map"
 	| "Menu"
+	| "AcceptInvite"
+	| "DeclineInvite"
 
 local DEFAULTS: { [Action]: Enum.KeyCode } = {
 	-- Interact talks to NPCs, uses the furnace and the quest board, picks
@@ -50,6 +52,9 @@ local DEFAULTS: { [Action]: Enum.KeyCode } = {
 	Skills = Enum.KeyCode.K,
 	Map = Enum.KeyCode.M,
 	Menu = Enum.KeyCode.Tab,
+	-- Only while someone's invitation to a party is on screen.
+	AcceptInvite = Enum.KeyCode.Y,
+	DeclineInvite = Enum.KeyCode.N,
 }
 table.freeze(DEFAULTS)
 
@@ -122,6 +127,8 @@ Keybinds.ACTIONS = table.freeze({
 	"Skills",
 	"Map",
 	"Menu",
+	"AcceptInvite",
+	"DeclineInvite",
 } :: { Action })
 
 -- Fires after any key changes.

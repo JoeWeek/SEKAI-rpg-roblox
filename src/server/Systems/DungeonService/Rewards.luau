@@ -13,7 +13,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
+local PartyRules = require(ReplicatedStorage.Shared.Dungeon.PartyRules)
 local Bag = require(ReplicatedStorage.Shared.Items.Bag)
+local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local CharacterLevelService = require(script.Parent.Parent.CharacterLevelService)
 local CoinService = require(script.Parent.Parent.CoinService)
@@ -61,6 +63,34 @@ function Rewards.fill(first: boolean, links: number, luck: number): Loot
 		from += roll.chance
 	end
 	return { coins = if first then FIRST_COINS else COINS, items = items }
+end
+
+-- What beating him would pay `player` now, for the window at the gate.
+function Rewards.offer(player: Player): PartyRules.Offer
+	local character = PlayerDataService.getActiveCharacter(player)
+	local first = character ~= nil and not character.activityDone[FIRST_DONE]
+	local options = { contentLevel = Keep.LEVEL, key = KEY }
+	local xp, fullLeft = CharacterLevelService.preview(player, "DungeonClear", options)
+	if first then
+		xp = CharacterLevelService.preview(player, "DungeonFirstClear", options)
+	end
+	local prizes: { PartyRules.Prize } = {}
+	if first then
+		table.insert(prizes, { id = FIRST_ITEM, least = 1, most = 1 })
+	end
+	table.insert(prizes, { id = "ShackleLink", least = LINKS[1], most = LINKS[2] })
+	for _, roll in ROLL do
+		table.insert(prizes, { id = roll.item, least = 1, most = 1, chance = roll.chance })
+	end
+	local daily = Activities.get("DungeonClear")
+	return {
+		xp = xp,
+		coins = if first then FIRST_COINS else COINS,
+		prizes = prizes,
+		fullLeft = fullLeft,
+		fullPerDay = if daily then daily.fullPerDay else 0,
+		farInvites = false,
+	}
 end
 
 -- Pays `player` the XP and fills their chest. `partySize`: how many beat him
