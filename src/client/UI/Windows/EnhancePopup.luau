@@ -83,6 +83,16 @@ local function coins(): number
 	return if typeof(value) == "number" then value else 0
 end
 
+-- Whether you have everything `cost` asks for.
+local function canPay(cost: Enhance.Cost): boolean
+	for _, material in cost.materials do
+		if Items.count(material.item) < material.count then
+			return false
+		end
+	end
+	return coins() >= cost.coins
+end
+
 function EnhancePopup.build(root: Frame): EnhancePopup
 	-- Darkens the Inventory and keeps clicks off it.
 	local shade = make("TextButton", {
@@ -264,7 +274,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		if current == nil or cost == nil or isWaiting or os.clock() < readyAt then
 			return
 		end
-		if coins() < cost.coins or Items.count(cost.item) < cost.count then
+		if not canPay(cost) then
 			UiSounds.play("Error")
 			return
 		end
@@ -341,17 +351,19 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		price.Size = UDim2.fromScale(0.7, 1)
 		price.TextXAlignment = Enum.TextXAlignment.Right
 
-		local held = Items.count(cost.item)
-		table.insert(
-			rows,
-			ItemPanes.line(
-				priceBox,
-				cost.item,
-				`{held} / {cost.count}`,
-				if held >= cost.count then Theme.GOOD else Theme.BAD,
-				2
+		for index, material in cost.materials do
+			local held = Items.count(material.item)
+			table.insert(
+				rows,
+				ItemPanes.line(
+					priceBox,
+					material.item,
+					`{held} / {material.count}`,
+					if held >= material.count then Theme.GOOD else Theme.BAD,
+					index + 1
+				)
 			)
-		)
+		end
 	end
 
 	-- Showing it ---------------------------------------------------------------
@@ -403,8 +415,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 			return
 		end
 		fillCost(cost)
-		local ready = coins() >= cost.coins and Items.count(cost.item) >= cost.count
-		setButton(ready and not isWaiting, "Enhance")
+		setButton(canPay(cost) and not isWaiting, "Enhance")
 	end
 
 	-- The new level: Ectoplasm's light flashes through the item, two rings

@@ -1,7 +1,8 @@
 --!strict
 -- Enhancing: every weapon, armour piece and accessory goes from +0 to +10.
 -- Each level makes all of the item's own stats a little better, costs coins
--- and Ectoplasm, and trains Artisanry. It never fails.
+-- and Ectoplasm, and trains Artisanry. It never fails. Something the Smith
+-- makes also takes the ore that went into making it, again for every level.
 --
 -- The level is part of the item (`plus` in Types.ItemStack), so it stays on
 -- it when it's taken off, dropped or picked up. The server charges for it
@@ -11,16 +12,17 @@
 -- At +10 an item has half as much again: a +10 sword is about as strong as
 -- the next sword up at +0, so finding better gear always pays.
 
+local Config = require(script.Parent.Parent.Config)
 local Types = require(script.Parent.Parent.Types)
 local ItemDefs = require(script.Parent.ItemDefs)
 
 type ItemDef = ItemDefs.ItemDef
 type StatName = Types.StatName
 
+export type Material = { item: string, count: number }
 export type Cost = {
 	coins: number,
-	item: string, -- the material it takes...
-	count: number, -- ...and how many
+	materials: { Material }, -- Ectoplasm, then any ore
 	xp: number, -- Artisanry XP it gives
 }
 
@@ -43,6 +45,43 @@ local COSTS: { [string]: { coins: number, material: number } } = {
 	Legendary = { coins = 1500, material = 4 },
 }
 local XP_PER_LEVEL = 40 -- going to +N gives N times this
+
+-- Ore is whatever a bar is smelted from, apart from the coal.
+local FUEL = "Coal"
+local RECIPES: { [string]: Config.CraftRecipe } = {} -- by what they make
+local IS_ORE: { [string]: boolean } = {}
+for _, recipe in Config.FORGING do
+	RECIPES[recipe.item] = recipe
+end
+for _, recipe in Config.SMELTING do
+	RECIPES[recipe.item] = recipe
+	for _, input in recipe.inputs do
+		if input.item ~= FUEL then
+			IS_ORE[input.item] = true
+		end
+	end
+end
+
+-- Adds the ore that `count` of an item are made from to `ore`: a Copper
+-- Sword is 4 Copper Bars, so 8 Copper Ore. Nothing for what isn't crafted.
+local function addOre(ore: { Material }, id: string, count: number)
+	if IS_ORE[id] then
+		for _, material in ore do
+			if material.item == id then
+				material.count += count
+				return
+			end
+		end
+		table.insert(ore, { item = id, count = count })
+		return
+	end
+	local recipe = RECIPES[id]
+	if recipe then
+		for _, input in recipe.inputs do
+			addOre(ore, input.item, input.count * count)
+		end
+	end
+end
 
 -- Whether `def` can be enhanced at all.
 function Enhance.can(def: ItemDef): boolean
@@ -78,10 +117,11 @@ function Enhance.cost(def: ItemDef, plus: number): Cost?
 		return nil
 	end
 	local to = plus + 1
+	local materials: { Material } = { { item = Enhance.MATERIAL, count = base.material * to } }
+	addOre(materials, def.id, 1)
 	return {
 		coins = math.round(base.coins * to ^ COIN_GROWTH / 10) * 10,
-		item = Enhance.MATERIAL,
-		count = base.material * to,
+		materials = materials,
 		xp = XP_PER_LEVEL * to,
 	}
 end

@@ -552,17 +552,21 @@ HANDLERS.Enhance = function(player, data, itemId, plus, worn)
 	if stack == nil or cost == nil then
 		return { changed = false }
 	end
-	if Bag.count(data, cost.item) < cost.count then
-		local material = ItemDefs.get(cost.item)
-		return {
-			changed = false,
-			notice = `You need more {if material then material.name else cost.item}.`,
-		}
+	for _, material in cost.materials do
+		if Bag.count(data, material.item) < material.count then
+			local missing = ItemDefs.get(material.item)
+			return {
+				changed = false,
+				notice = `You need more {if missing then missing.name else material.item}.`,
+			}
+		end
 	end
 	if not CoinService.spend(player, cost.coins) then
 		return { changed = false, notice = "You need more coins." }
 	end
-	Bag.remove(data, cost.item, cost.count)
+	for _, material in cost.materials do
+		Bag.remove(data, material.item, material.count)
+	end
 	local to = plus + 1
 	stack.plus = to
 	justEnhanced[player] = { id = def.id, plus = to }
