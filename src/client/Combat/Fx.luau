@@ -10,8 +10,10 @@ local Workspace = game:GetService("Workspace")
 
 script.Parent.Parent:WaitForChild("UI"):WaitForChild("Settings")
 script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
+script.Parent:WaitForChild("EffectLevel")
 local Settings = require(script.Parent.Parent.UI.Settings)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
+local EffectLevel = require(script.Parent.EffectLevel)
 
 local Fx = {}
 
@@ -162,7 +164,7 @@ function Fx.sparks(position: Vector3, color: Color3?, count: number?)
 	emitter.Drag = 6
 	emitter.Enabled = false
 	emitter.Parent = attachment
-	emitter:Emit(count or 12)
+	emitter:Emit(EffectLevel.count(count or 12))
 	task.delay(1, function()
 		holder:Destroy()
 	end)
@@ -228,9 +230,10 @@ function Fx.afterimage(character: Model)
 	end
 end
 
--- Camera shake, strength roughly 0-1. Stacks and decays quickly.
+-- Camera shake, strength roughly 0-1. Stacks and decays quickly. The player
+-- can turn it down (Menu -> Graphics).
 function Fx.shake(strength: number)
-	shakeStrength = math.min(shakeStrength + strength, 1.5)
+	shakeStrength = math.min(shakeStrength + strength * Settings.get().cameraShake, 1.5)
 end
 
 RunService:BindToRenderStep(

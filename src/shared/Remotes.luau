@@ -24,6 +24,8 @@
 --   DungeonEvent   server -> clients (kind, ...)     the gate, trips, the fire, chests; see DungeonService
 --   PartyRequest   client -> server  (kind, ...)     dungeon parties; see DungeonService/Party
 --   PartyEvent     server -> owner   (kind, ...)     your party, the gate's window, invitations
+--   SettingsRequest client -> server (kind, ...)     load or save your settings; see SettingsService
+--   SettingsEvent  server -> owner   (saved)         your saved settings and keys
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -50,6 +52,8 @@ export type RemoteName =
 	| "DungeonEvent"
 	| "PartyRequest"
 	| "PartyEvent"
+	| "SettingsRequest"
+	| "SettingsEvent"
 
 local FOLDER_NAME = "Remotes"
 

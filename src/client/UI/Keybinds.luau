@@ -1,96 +1,78 @@
 --!strict
--- Keybinds: the keyboard key for each action a player can change (Menu ->
--- Controls). Kept for this session only for now, like Settings; saving them
--- comes later.
+-- Keybinds: the keys for each action (Menu -> Controls). Every action has a
+-- main key and a second one, and either can be a mouse button. The actions,
+-- their defaults and the keys Roblox keeps are in Shared/PlayerSettings;
+-- SettingsController loads and saves the player's.
 --
---   Keybinds.get("Interact")                 -> Enum.KeyCode.G
---   Keybinds.set("Interact", Enum.KeyCode.H) -> true (swaps keys if another
+--   Keybinds.first("Interact")               -> Enum.KeyCode.G (or nil)
+--   Keybinds.inputs("Dodge", "Jump")         every key of these actions, the
+--                                            way ContextActionService takes them
+--   Keybinds.matches("Dodge", input)         was this input one of its keys?
+--   Keybinds.set("Dodge", 1, Enum.KeyCode.H) -> true (swaps keys if another
 --                                               action had H)
---   Keybinds.reset()
 --   Keybinds.changed:connect(function() ... end)   fires after any change
 --   Keybinds.text(Enum.KeyCode.LeftShift)    -> "Shift"
 --   Keybinds.label(keycap, "Interact")       keeps a keycap's text in step
 --
--- Mouse buttons, the hotbar numbers and gamepad buttons stay fixed.
+-- Gamepad buttons stay fixed: whatever binds an action adds its own.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local Config = require(ReplicatedStorage.Shared.Config)
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Signal = require(ReplicatedStorage.Shared.Signal)
+local Types = require(ReplicatedStorage.Shared.Types)
 
-export type Action =
-	"Interact"
-	| "Throw"
-	| "Skill"
-	| "Ultimate"
-	| "Dodge"
-	| "Sword"
-	| "Sprint"
-	| "CameraLock"
-	| "Inventory"
-	| "Profile"
-	| "Skills"
-	| "Map"
-	| "Menu"
-	| "AcceptInvite"
-	| "DeclineInvite"
+export type Action = PlayerSettings.Action
 
-local DEFAULTS: { [Action]: Enum.KeyCode } = {
-	-- Interact talks to NPCs, uses the furnace and the quest board, picks
-	-- things up and closes the small windows those open.
-	Interact = Config.INTERACT.KEY,
-	Throw = Enum.KeyCode.F,
-	Skill = Enum.KeyCode.E,
-	Ultimate = Enum.KeyCode.R,
-	Dodge = Enum.KeyCode.Q,
-	Sword = Enum.KeyCode.Z,
-	Sprint = Enum.KeyCode.LeftShift,
-	CameraLock = Enum.KeyCode.LeftAlt,
-	Inventory = Enum.KeyCode.I,
-	Profile = Enum.KeyCode.C,
-	Skills = Enum.KeyCode.K,
-	Map = Enum.KeyCode.M,
-	Menu = Enum.KeyCode.Tab,
-	-- Only while someone's invitation to a party is on screen.
-	AcceptInvite = Enum.KeyCode.Y,
-	DeclineInvite = Enum.KeyCode.N,
-}
-table.freeze(DEFAULTS)
+local NONE = PlayerSettings.NONE
+local SLOTS = PlayerSettings.KEY_SLOTS
 
--- Keys the game or Roblox already uses for something you can't move:
--- walking and jumping, the hotbar, chat, closing windows and Roblox's menu.
-local RESERVED: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.W] = "walking",
-	[Enum.KeyCode.A] = "walking",
-	[Enum.KeyCode.S] = "walking",
-	[Enum.KeyCode.D] = "walking",
-	[Enum.KeyCode.Up] = "walking",
-	[Enum.KeyCode.Down] = "walking",
-	[Enum.KeyCode.Left] = "walking",
-	[Enum.KeyCode.Right] = "walking",
-	[Enum.KeyCode.Space] = "jumping",
-	[Enum.KeyCode.One] = "the hotbar",
-	[Enum.KeyCode.Two] = "the hotbar",
-	[Enum.KeyCode.Three] = "the hotbar",
-	[Enum.KeyCode.Four] = "the hotbar",
-	[Enum.KeyCode.Five] = "the hotbar",
-	[Enum.KeyCode.Six] = "the hotbar",
-	[Enum.KeyCode.Seven] = "the hotbar",
-	[Enum.KeyCode.Eight] = "the hotbar",
-	[Enum.KeyCode.Nine] = "the hotbar",
-	[Enum.KeyCode.Zero] = "the hotbar",
-	[Enum.KeyCode.Slash] = "chat",
-	[Enum.KeyCode.Return] = "chat",
-	[Enum.KeyCode.Backspace] = "closing windows",
-	[Enum.KeyCode.Escape] = "Roblox's menu",
-	[Enum.KeyCode.F9] = "Roblox's console",
-	[Enum.KeyCode.F11] = "full screen",
-	[Enum.KeyCode.None] = "nothing",
+-- What each action is called on the Controls page.
+local NAMES_OF_ACTIONS: { [Action]: string } = {
+	Attack = "Attack",
+	Throw = "Sword Throw",
+	Skill = "Ground Slam",
+	Ultimate = "Whirlwind",
+	Dodge = "Dodge",
+	Sword = "Draw / sheathe",
+	Forward = "Walk forward",
+	Back = "Walk back",
+	Left = "Walk left",
+	Right = "Walk right",
+	Jump = "Jump",
+	Sprint = "Sprint",
+	CameraLock = "Camera lock",
+	Interact = "Interact / pick up",
+	Hotbar1 = "Slot 1 (weapon)",
+	Hotbar2 = "Slot 2",
+	Hotbar3 = "Slot 3",
+	Hotbar4 = "Slot 4",
+	Hotbar5 = "Slot 5",
+	Hotbar6 = "Slot 6",
+	Hotbar7 = "Slot 7",
+	Hotbar8 = "Slot 8",
+	Hotbar9 = "Slot 9",
+	Hotbar10 = "Slot 10",
+	Inventory = "Inventory",
+	Profile = "Profile",
+	Skills = "Skills",
+	Map = "Map",
+	Menu = "Menu",
+	AcceptInvite = "Join a party",
+	DeclineInvite = "Turn down a party",
 }
 
 -- Names for keys whose character isn't a good label.
-local NAMES: { [Enum.KeyCode]: string } = {
+local KEY_NAMES: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.MouseLeftButton] = "LMB",
+	[Enum.KeyCode.MouseRightButton] = "RMB",
+	[Enum.KeyCode.MouseMiddleButton] = "MMB",
+	[Enum.KeyCode.Space] = "Space",
+	[Enum.KeyCode.Up] = "↑",
+	[Enum.KeyCode.Down] = "↓",
+	[Enum.KeyCode.Left] = "←",
+	[Enum.KeyCode.Right] = "→",
 	[Enum.KeyCode.LeftShift] = "Shift",
 	[Enum.KeyCode.RightShift] = "R-Shift",
 	[Enum.KeyCode.LeftAlt] = "Alt",
@@ -106,76 +88,221 @@ local NAMES: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.End] = "End",
 	[Enum.KeyCode.PageUp] = "PgUp",
 	[Enum.KeyCode.PageDown] = "PgDn",
+	[Enum.KeyCode.KeypadZero] = "Num 0",
+	[Enum.KeyCode.KeypadOne] = "Num 1",
+	[Enum.KeyCode.KeypadTwo] = "Num 2",
+	[Enum.KeyCode.KeypadThree] = "Num 3",
+	[Enum.KeyCode.KeypadFour] = "Num 4",
+	[Enum.KeyCode.KeypadFive] = "Num 5",
+	[Enum.KeyCode.KeypadSix] = "Num 6",
+	[Enum.KeyCode.KeypadSeven] = "Num 7",
+	[Enum.KeyCode.KeypadEight] = "Num 8",
+	[Enum.KeyCode.KeypadNine] = "Num 9",
+	[Enum.KeyCode.KeypadPeriod] = "Num .",
+	[Enum.KeyCode.KeypadDivide] = "Num /",
+	[Enum.KeyCode.KeypadMultiply] = "Num *",
+	[Enum.KeyCode.KeypadMinus] = "Num -",
+	[Enum.KeyCode.KeypadPlus] = "Num +",
+	[Enum.KeyCode.KeypadEnter] = "Num Ent",
+	[Enum.KeyCode.KeypadEquals] = "Num =",
 }
 
-local keys: { [Action]: Enum.KeyCode } = table.clone(DEFAULTS)
+-- Mouse buttons as KeyCodes (what's saved, and what InputBindings take) and
+-- as input types (what ContextActionService takes).
+local MOUSE_INPUTS: { [Enum.KeyCode]: Enum.UserInputType } = {
+	[Enum.KeyCode.MouseLeftButton] = Enum.UserInputType.MouseButton1,
+	[Enum.KeyCode.MouseRightButton] = Enum.UserInputType.MouseButton2,
+	[Enum.KeyCode.MouseMiddleButton] = Enum.UserInputType.MouseButton3,
+}
+local MOUSE_KEYS: { [Enum.UserInputType]: Enum.KeyCode } = {}
+for key, inputType in MOUSE_INPUTS do
+	MOUSE_KEYS[inputType] = key
+end
+
+local function defaults(): { [Action]: { Enum.KeyCode } }
+	local copy: { [Action]: { Enum.KeyCode } } = {}
+	for action: Action, list in PlayerSettings.DEFAULT_KEYS do
+		copy[action] = table.clone(list)
+	end
+	return copy
+end
+
+local keys = defaults()
 
 local Keybinds = {}
 
--- Every action, in the order the Controls page lists them.
-Keybinds.ACTIONS = table.freeze({
-	"Throw",
-	"Skill",
-	"Ultimate",
-	"Dodge",
-	"Interact",
-	"Sprint",
-	"Sword",
-	"CameraLock",
-	"Inventory",
-	"Profile",
-	"Skills",
-	"Map",
-	"Menu",
-	"AcceptInvite",
-	"DeclineInvite",
-} :: { Action })
+Keybinds.NONE = NONE
+Keybinds.SLOTS = SLOTS
 
 -- Fires after any key changes.
 Keybinds.changed = Signal.new() :: Signal.Signal<>
 
-function Keybinds.get(action: Action): Enum.KeyCode
-	return keys[action]
+-- Reading ---------------------------------------------------------------------
+
+-- The key in one spot (1 the main key, 2 the second); NONE if it's empty.
+function Keybinds.key(action: Action, slot: number): Enum.KeyCode
+	return keys[action][slot]
 end
 
-function Keybinds.isAction(name: string): boolean
-	return DEFAULTS[name :: Action] ~= nil
-end
-
--- Why `key` can't be bound, or nil if it can.
-function Keybinds.reserved(key: Enum.KeyCode): string?
-	return RESERVED[key]
-end
-
--- Binds `key` to `action`. If another action had that key, the two swap.
--- Returns false (and the reason) for a key the game keeps for itself.
-function Keybinds.set(action: Action, key: Enum.KeyCode): (boolean, string?)
-	local reason = RESERVED[key]
-	if reason then
-		return false, reason
+-- The key to show for an action: its main one, or its second if that's empty.
+function Keybinds.first(action: Action): Enum.KeyCode?
+	for _, key in keys[action] do
+		if key ~= NONE then
+			return key
+		end
 	end
-	local old = keys[action]
+	return nil
+end
+
+-- Every key of these actions, for ContextActionService:BindAction.
+function Keybinds.inputs(...: Action): { Enum.KeyCode | Enum.UserInputType }
+	local list: { Enum.KeyCode | Enum.UserInputType } = {}
+	local actions: { Action } = { ... }
+	for _, action: Action in actions do
+		for _, key in keys[action] do
+			if key ~= NONE then
+				table.insert(list, MOUSE_INPUTS[key] or key)
+			end
+		end
+	end
+	return list
+end
+
+function Keybinds.isMouse(key: Enum.KeyCode): boolean
+	return MOUSE_INPUTS[key] ~= nil
+end
+
+-- The key or mouse button behind an input.
+function Keybinds.keyOf(input: InputObject): Enum.KeyCode
+	return MOUSE_KEYS[input.UserInputType] or input.KeyCode
+end
+
+function Keybinds.matches(action: Action, input: InputObject): boolean
+	local key = Keybinds.keyOf(input)
+	return key ~= NONE and table.find(keys[action], key) ~= nil
+end
+
+-- What a bound action should return: keys stop here, but mouse buttons go
+-- on, so the camera still turns and click detectors still work.
+function Keybinds.sink(input: InputObject): Enum.ContextActionResult
+	return if MOUSE_KEYS[input.UserInputType]
+		then Enum.ContextActionResult.Pass
+		else Enum.ContextActionResult.Sink
+end
+
+-- The action a key belongs to, if any.
+function Keybinds.owner(key: Enum.KeyCode): (Action?, number)
+	if key ~= NONE then
+		for action: Action, list in keys do
+			local slot = table.find(list, key)
+			if slot then
+				return action, slot
+			end
+		end
+	end
+	return nil, 0
+end
+
+function Keybinds.name(action: Action): string
+	return NAMES_OF_ACTIONS[action]
+end
+
+-- Changing --------------------------------------------------------------------
+
+-- Puts `key` in a spot. If another action had it, that action gets what was
+-- in this spot. Returns false for a key that's kept for something else.
+-- The text says anything the player should know ("Swapped with Dodge.").
+function Keybinds.set(action: Action, slot: number, key: Enum.KeyCode): (boolean, string?)
+	local reason = PlayerSettings.reserved(key)
+	if reason then
+		return false, `{Keybinds.text(key)} is kept for {reason}.`
+	end
+	local old = keys[action][slot]
 	if old == key then
 		return true, nil
 	end
-	for other, otherKey in keys do
-		if otherKey == key then
-			keys[other :: Action] = old
+	local note: string? = nil
+	local owner, ownerSlot = Keybinds.owner(key)
+	keys[action][slot] = key
+	if owner then
+		local other: Action = owner :: any
+		keys[other][ownerSlot] = old
+		if other ~= action then
+			local name = NAMES_OF_ACTIONS[other]
+			note = if Keybinds.first(other) == nil
+				then `{name} has no key now.`
+				elseif old ~= NONE then `Swapped with {name}.`
+				else `Taken from {name}.`
 		end
 	end
-	keys[action] = key
 	Keybinds.changed:fire()
-	return true, nil
+	return true, note
+end
+
+function Keybinds.clear(action: Action, slot: number)
+	if keys[action][slot] ~= NONE then
+		keys[action][slot] = NONE
+		Keybinds.changed:fire()
+	end
 end
 
 function Keybinds.reset()
-	keys = table.clone(DEFAULTS)
+	keys = defaults()
 	Keybinds.changed:fire()
 end
 
+-- Saving ----------------------------------------------------------------------
+
+-- Takes over saved keys. A default that the player has given to something
+-- else (or that a new action would take from them) stays empty.
+function Keybinds.load(saved: { [string]: string })
+	local loaded = defaults()
+	local taken: { [Enum.KeyCode]: boolean } = {}
+	local chosen: { [string]: boolean } = {}
+	for action, list in loaded do
+		for slot = 1, SLOTS do
+			local spot = PlayerSettings.keySpot(action, slot)
+			local name = saved[spot]
+			local key = if name then PlayerSettings.keyNamed(name) else nil
+			if key then
+				chosen[spot] = true
+				list[slot] = if taken[key] then NONE else key
+				if key ~= NONE then
+					taken[key] = true
+				end
+			end
+		end
+	end
+	for action, list in loaded do
+		for slot = 1, SLOTS do
+			if not chosen[PlayerSettings.keySpot(action, slot)] and taken[list[slot]] then
+				list[slot] = NONE
+			end
+		end
+	end
+	keys = loaded
+	Keybinds.changed:fire()
+end
+
+-- Writes the keys that differ from the defaults into `saved`.
+function Keybinds.save(saved: Types.SavedSettings)
+	for action: Action, list in keys do
+		for slot = 1, SLOTS do
+			if list[slot] ~= PlayerSettings.DEFAULT_KEYS[action][slot] then
+				saved.keys[PlayerSettings.keySpot(action, slot)] = list[slot].Name
+			end
+		end
+	end
+end
+
+-- Showing ---------------------------------------------------------------------
+
 -- What a key is called on a keycap.
 function Keybinds.text(key: Enum.KeyCode): string
-	local name = NAMES[key]
+	if key == NONE then
+		return "–"
+	end
+	local name = KEY_NAMES[key]
 	if name then
 		return name
 	end
@@ -186,18 +313,18 @@ function Keybinds.text(key: Enum.KeyCode): string
 	return key.Name
 end
 
--- Keeps `cap.Text` showing the action's key (through `format`, e.g.
--- "%s / RMB"), until the label is destroyed. Returns the function that
--- writes the text, for putting it back after showing something else.
-function Keybinds.label(cap: TextLabel, action: Action, format: string?): () -> ()
+-- What an action's keycap says.
+function Keybinds.textFor(action: Action): string
+	return Keybinds.text(Keybinds.first(action) or NONE)
+end
+
+-- Keeps `cap.Text` showing the action's key until the label is destroyed.
+function Keybinds.label(cap: TextLabel, action: Action)
 	local function update()
-		local text = Keybinds.text(keys[action])
-		cap.Text = if format then string.format(format, text) else text
+		cap.Text = Keybinds.textFor(action)
 	end
 	update()
-	local disconnect = Keybinds.changed:connect(update)
-	cap.Destroying:Connect(disconnect)
-	return update
+	cap.Destroying:Connect(Keybinds.changed:connect(update))
 end
 
 return Keybinds

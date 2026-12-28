@@ -36,6 +36,7 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local Hotbar = require(script.Parent.Parent.Hotbar)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
 local Items = require(script.Parent.Parent.Items)
+local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local Widgets = require(script.Parent.Parent.Widgets)
@@ -527,7 +528,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	for slot = 1, Hotbar.SLOTS do
 		local button, stroke = Widgets.slot(hotbarRow, `Slot{slot}`, HOTBAR_SLOT)
 		button.LayoutOrder = slot
-		local key = Widgets.label(button, Hotbar.KEY_LABELS[slot], 12, Theme.MUTED, Theme.FONT_BOLD)
+		local key = Widgets.label(button, "", 12, Theme.MUTED, Theme.FONT_BOLD)
+		Keybinds.label(key, Hotbar.ACTIONS[slot])
 		key.Position = UDim2.fromOffset(5, 2)
 		key.Size = UDim2.fromOffset(16, 14)
 		key.ZIndex = 5
@@ -712,12 +714,12 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		if key and spot.kind ~= "hotbar" then
 			table.insert(
 				lines,
-				{ text = `On hotbar key {Hotbar.KEY_LABELS[key]}`, color = Theme.GOOD, size = 12 }
+				{ text = `On hotbar key {Hotbar.keyText(key)}`, color = Theme.GOOD, size = 12 }
 			)
 		end
 		local tip = if spot.kind == "equip"
 			then "Worn · drag to the bag to take it off"
-			elseif spot.kind == "hotbar" and spot.index == 1 then "Key 1 is always your weapon"
+			elseif spot.kind == "hotbar" and spot.index == 1 then "This key is always your weapon"
 			elseif spot.kind == "hotbar" then "Drag off the hotbar to clear the key"
 			elseif def.slot then "Drag onto its slot to wear it · click for more"
 			elseif
@@ -814,7 +816,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			if key then
 				local hotbarSlot = if stack then Hotbar.slotOf(stack.id) else nil
 				key.Visible = hotbarSlot ~= nil
-				key.Text = if hotbarSlot then Hotbar.KEY_LABELS[hotbarSlot] else ""
+				key.Text = if hotbarSlot then Hotbar.keyText(hotbarSlot) else ""
 			end
 		end
 		countLabel.Text = `{used} / {Bag.SLOTS}`

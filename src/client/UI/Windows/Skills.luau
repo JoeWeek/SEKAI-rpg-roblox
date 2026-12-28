@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local Widgets = require(script.Parent.Parent.Widgets)
@@ -36,33 +37,34 @@ local LOADOUT_ROW = 52
 local SKILL_ROW = 82
 local LOCKED_SLOTS = 2
 
-local SKILLS: { { action: WarriorKit.ActionName, key: string, kind: string, note: string } } = {
+local SKILLS: { { action: WarriorKit.ActionName, key: Keybinds.Action, kind: string, note: string } } =
 	{
-		action = "Light",
-		key = "LMB",
-		kind = "Basic",
-		note = "Three-hit combo: Slash, Backslash, Chop",
-	},
-	{
-		action = "Throw",
-		key = "F",
-		kind = "Skill",
-		note = "Hold to aim, let go to throw; it flies back",
-	},
-	{ action = "Skill", key = "E", kind = "Skill", note = "Slams the ground around you" },
-	{
-		action = "Ultimate",
-		key = "R",
-		kind = "Ultimate",
-		note = "Needs a full charge from landing hits",
-	},
-	{
-		action = "Dodge",
-		key = "Q",
-		kind = "Movement",
-		note = "Dash with a moment of invulnerability",
-	},
-}
+		{
+			action = "Light",
+			key = "Attack",
+			kind = "Basic",
+			note = "Three-hit combo: Slash, Backslash, Chop",
+		},
+		{
+			action = "Throw",
+			key = "Throw",
+			kind = "Skill",
+			note = "Hold to aim, let go to throw; it flies back",
+		},
+		{ action = "Skill", key = "Skill", kind = "Skill", note = "Slams the ground around you" },
+		{
+			action = "Ultimate",
+			key = "Ultimate",
+			kind = "Ultimate",
+			note = "Needs a full charge from landing hits",
+		},
+		{
+			action = "Dodge",
+			key = "Dodge",
+			kind = "Movement",
+			note = "Dash with a moment of invulnerability",
+		},
+	}
 
 local player = Players.LocalPlayer
 
@@ -137,7 +139,8 @@ function Skills.build(parent: Instance, close: () -> ()): View
 	local rows: { [string]: Frame } = {}
 	for index, info in SKILLS do
 		local row = WindowParts.row(loadout, LOADOUT_ROW, index)
-		local key = Widgets.keycap(row, info.key)
+		local key = Widgets.keycap(row, "")
+		Keybinds.label(key, info.key)
 		key.AnchorPoint = Vector2.new(0.5, 0.5)
 		key.Position = UDim2.new(0, 30, 0.5, 0)
 		local name = Widgets.label(row, skillName(info.action), 15, Theme.TITLE, Theme.FONT_TITLE)
@@ -184,7 +187,8 @@ function Skills.build(parent: Instance, close: () -> ()): View
 
 	for index, info in SKILLS do
 		local row = WindowParts.row(list, SKILL_ROW, index)
-		local key = Widgets.keycap(row, info.key)
+		local key = Widgets.keycap(row, "")
+		Keybinds.label(key, info.key)
 		key.AnchorPoint = Vector2.new(0.5, 0.5)
 		key.Position = UDim2.new(0, 34, 0.5, 0)
 

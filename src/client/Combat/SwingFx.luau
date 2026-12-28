@@ -35,6 +35,7 @@ local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local AnimationWatch = require(script.Parent.AnimationWatch)
+local EffectLevel = require(script.Parent.EffectLevel)
 local Fx = require(script.Parent.Fx)
 local VfxPack = require(script.Parent.VfxPack)
 
@@ -1023,7 +1024,7 @@ local function emitBurst(burst: Burst, at: Attachment)
 	emitter.LockedToPart = false
 	emitter.Enabled = false
 	emitter.Parent = at
-	emitter:Emit(burst.count)
+	emitter:Emit(EffectLevel.count(burst.count))
 end
 
 -- The spike of wind shooting out ahead of the point, with streaks of wind

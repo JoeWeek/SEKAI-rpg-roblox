@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local AnimEvents = require(ReplicatedStorage.Shared.Combat.AnimEvents)
 local GroundSlam = require(ReplicatedStorage.Shared.Combat.GroundSlam)
 local AnimationWatch = require(script.Parent.AnimationWatch)
+local EffectLevel = require(script.Parent.EffectLevel)
 local Fx = require(script.Parent.Fx)
 local VfxPack = require(script.Parent.VfxPack)
 
@@ -647,7 +648,7 @@ local function kickDust(center: Vector3, color: Color3, count: number)
 	end
 	holder.Parent = Fx.folder()
 	for _, one in emitters do
-		one:Emit(math.max(1, math.round(count / bursts)))
+		one:Emit(EffectLevel.count(count / bursts))
 	end
 	task.delay(2, function()
 		holder:Destroy()

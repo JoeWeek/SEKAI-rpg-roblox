@@ -7,9 +7,12 @@
 -- Prompts with the Default style keep Roblox's look.
 --
 -- It also gives every interact prompt (tagged Config.INTERACT.TAG by the
--- server) the player's own Interact key from Menu -> Controls.
+-- server) the player's own Interact key from Menu -> Controls. A prompt can
+-- only have one keyboard key, so the second one (or a mouse button) presses
+-- the prompt from here.
 
 local CollectionService = game:GetService("CollectionService")
+local ContextActionService = game:GetService("ContextActionService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -48,14 +51,82 @@ local function keyText(prompt: ProximityPrompt, inputType: Enum.ProximityPromptI
 	elseif inputType == Enum.ProximityPromptInputType.Gamepad then
 		return GAMEPAD_NAMES[prompt.GamepadKeyCode] or prompt.GamepadKeyCode.Name
 	end
+	if prompt:HasTag(Config.INTERACT.TAG) then
+		return Keybinds.textFor("Interact")
+	end
 	return Keybinds.text(prompt.KeyboardKeyCode)
+end
+
+local ACTION = "SekaiInteract"
+-- What a prompt's own key is when Interact is on a mouse button or empty: a
+-- key no keyboard has, since a prompt can't do without one.
+local NO_KEY = Enum.KeyCode.F15
+
+local shown: { ProximityPrompt } = {} -- interact prompts on screen, newest last
+local pressed: ProximityPrompt? = nil -- held down from here
+
+-- The one Interact key the prompts listen for themselves.
+local function promptKey(): Enum.KeyCode
+	for slot = 1, Keybinds.SLOTS do
+		local key = Keybinds.key("Interact", slot)
+		if key ~= Keybinds.NONE and not Keybinds.isMouse(key) then
+			return key
+		end
+	end
+	return NO_KEY
+end
+
+local function releasePressed()
+	local prompt = pressed
+	pressed = nil
+	if prompt then
+		prompt:InputHoldEnd()
+	end
+end
+
+-- Binds the other Interact keys while there's a prompt to press.
+local function bindOthers()
+	ContextActionService:UnbindAction(ACTION)
+	if #shown == 0 then
+		releasePressed()
+		return
+	end
+	local own = promptKey()
+	local others = {}
+	for _, key in Keybinds.inputs("Interact") do
+		if key ~= own then
+			table.insert(others, key)
+		end
+	end
+	if #others == 0 then
+		return
+	end
+	ContextActionService:BindActionAtPriority(
+		ACTION,
+		function(_, state: Enum.UserInputState, input: InputObject)
+			if state == Enum.UserInputState.Begin then
+				local prompt = shown[#shown]
+				if prompt and ProximityPromptService.Enabled then
+					releasePressed()
+					pressed = prompt
+					prompt:InputHoldBegin()
+				end
+			elseif state ~= Enum.UserInputState.Change then
+				releasePressed()
+			end
+			return Keybinds.sink(input)
+		end,
+		false,
+		Enum.ContextActionPriority.High.Value - 1,
+		table.unpack(others)
+	)
 end
 
 -- The player's Interact key on one tagged prompt (a client-side change: the
 -- server's copy keeps the default, and only this player's input uses it).
 local function applyInteractKey(instance: Instance)
 	if instance:IsA("ProximityPrompt") then
-		instance.KeyboardKeyCode = Keybinds.get("Interact")
+		instance.KeyboardKeyCode = promptKey()
 	end
 end
 
@@ -237,6 +308,7 @@ function PromptController.start()
 		for _, prompt in CollectionService:GetTagged(Config.INTERACT.TAG) do
 			applyInteractKey(prompt)
 		end
+		bindOthers()
 	end)
 
 	-- A plain Folder: a BillboardGui inside a ScreenGui is never drawn.
@@ -244,6 +316,23 @@ function PromptController.start()
 		Name = "SekaiPrompts",
 		Parent = player:WaitForChild("PlayerGui"),
 	})
+
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if prompt:HasTag(Config.INTERACT.TAG) then
+			table.insert(shown, prompt)
+			bindOthers()
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		local index = table.find(shown, prompt)
+		if index then
+			table.remove(shown, index)
+			if pressed == prompt then
+				releasePressed()
+			end
+			bindOthers()
+		end
+	end)
 
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then

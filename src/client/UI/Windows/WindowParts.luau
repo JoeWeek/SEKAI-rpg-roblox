@@ -331,8 +331,13 @@ function WindowParts.toggle(
 	end
 end
 
--- A 0..1 slider: framed track, accent fill and a diamond knob.
-function WindowParts.slider(parent: Instance, value: number, onChange: (number) -> ()): Frame
+-- A 0..1 slider: framed track, accent fill and a diamond knob. Also returns
+-- a function that sets it without calling onChange.
+function WindowParts.slider(
+	parent: Instance,
+	value: number,
+	onChange: (number) -> ()
+): (Frame, (number) -> ())
 	local track = Widgets.make("Frame", {
 		Name = "Slider",
 		Size = UDim2.new(1, 0, 0, 10),
@@ -356,12 +361,15 @@ function WindowParts.slider(parent: Instance, value: number, onChange: (number) 
 	knob.ZIndex = 2
 
 	local dragging = false
+	local function draw(fraction: number)
+		fill.Size = UDim2.fromScale(fraction, 1)
+		knob.Position = UDim2.fromScale(fraction, 0.5)
+	end
 	local function setFromX(x: number)
 		local width = math.max(track.AbsoluteSize.X, 1)
 		local fraction = math.clamp((x - track.AbsolutePosition.X) / width, 0, 1)
 		fraction = math.floor(fraction * 20 + 0.5) / 20 -- steps of 5%
-		fill.Size = UDim2.fromScale(fraction, 1)
-		knob.Position = UDim2.fromScale(fraction, 0.5)
+		draw(fraction)
 		onChange(fraction)
 	end
 	track.InputBegan:Connect(function(input)
@@ -392,7 +400,66 @@ function WindowParts.slider(parent: Instance, value: number, onChange: (number) 
 			dragging = false
 		end
 	end)
-	return track
+	return track, draw
+end
+
+-- A few choices side by side in one frame, one of them on. Also returns a
+-- function that picks one without calling onPick (nil for none).
+function WindowParts.choice(
+	parent: Instance,
+	options: { { id: string, label: string } },
+	onPick: (string) -> ()
+): (Frame, (string?) -> ())
+	local frame = Widgets.make("Frame", {
+		Name = "Choice",
+		Size = UDim2.new(1, 0, 0, 28),
+		BackgroundColor3 = Theme.TRACK,
+		Parent = parent,
+	})
+	Widgets.corner(frame, 4)
+	Widgets.stroke(frame, Theme.SILVER, 1, 0.5)
+	Widgets.padding(frame, 2, 2)
+	Widgets.list(frame, Enum.FillDirection.Horizontal, 2)
+	local buttons: { [string]: TextButton } = {}
+	local picked: string? = nil
+	local function paint(id: string, hover: boolean)
+		local button = buttons[id]
+		local on = id == picked
+		button.BackgroundColor3 = if on then Theme.ACCENT else Color3.new(1, 1, 1)
+		button.BackgroundTransparency = if on then 0 elseif hover then 0.9 else 1
+		button.TextColor3 = if on then Color3.new(1, 1, 1) else Theme.MUTED
+	end
+	for index, option in options do
+		local button = Widgets.make("TextButton", {
+			Name = option.id,
+			Size = UDim2.new(1 / #options, -2, 1, 0),
+			AutoButtonColor = false,
+			Text = option.label,
+			TextSize = 13,
+			FontFace = Theme.FONT_BOLD,
+			LayoutOrder = index,
+			Parent = frame,
+		})
+		Widgets.corner(button, 3)
+		buttons[option.id] = button
+		paint(option.id, false)
+		button.MouseEnter:Connect(function()
+			paint(option.id, true)
+		end)
+		button.MouseLeave:Connect(function()
+			paint(option.id, false)
+		end)
+		button.Activated:Connect(function()
+			onPick(option.id)
+		end)
+	end
+	return frame,
+		function(id: string?)
+			picked = id
+			for other in buttons do
+				paint(other, false)
+			end
+		end
 end
 
 -- The item tooltip: a framed card that follows the mouse. Parent it to a
