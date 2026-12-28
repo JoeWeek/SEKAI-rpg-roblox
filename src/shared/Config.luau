@@ -107,16 +107,17 @@ local ATTRIBUTES: { AttributeName } =
 table.freeze(ATTRIBUTES)
 
 -- What each point adds to the character's stats. Each class has its own.
--- Strength is a Warrior's best way to hit harder. Dexterity hits less hard
--- but crits more: it stays within 10% of the same points in Strength up to
--- character level 50 (sim/scaling.py in the project's balance files).
+-- Strength is a Warrior's best way to hit harder. Dexterity only makes crits
+-- more frequent and bigger: on average it does about 6 to 13% less damage than
+-- the same points in Strength up to character level 30, and catches up around
+-- 50 (sim/scaling.py in the project's balance files).
 local CLASS_ATTRIBUTES: { [ClassName]: { [AttributeName]: { [StatName]: number } } } = {
 	Warrior = {
 		Strength = { Strength = 2 },
 		Vitality = { Health = 3 },
 		Agility = { Speed = 1 },
 		Intelligence = { Intelligence = 3 },
-		Dexterity = { Damage = 0.1, CritChance = 0.4, CritDamage = 0.5 },
+		Dexterity = { CritChance = 0.5, CritDamage = 1 },
 	},
 }
 for _, attributes in CLASS_ATTRIBUTES do
