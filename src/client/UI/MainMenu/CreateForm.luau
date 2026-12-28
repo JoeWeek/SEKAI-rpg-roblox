@@ -21,8 +21,6 @@ export type CreateForm = {
 	-- Starts over. `canGoBack`: there are characters to go back to.
 	reset: (canGoBack: boolean) -> (),
 	say: (problem: string) -> (),
-	-- The class picked.
-	class: () -> Types.ClassName,
 }
 
 local PAD = 20
@@ -123,9 +121,6 @@ function CreateForm.new(
 			pickClass(Config.CLASSES[1])
 		end,
 		say = field.say,
-		class = function()
-			return class
-		end,
 	}
 end
 

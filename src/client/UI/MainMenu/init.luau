@@ -16,7 +16,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 for _, name in { "CharacterList", "CreateForm", "DeleteForm", "Parts", "Stage" } do
 	script:WaitForChild(name)
@@ -26,6 +25,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local CharacterList = require(script.CharacterList)
 local CreateForm = require(script.CreateForm)
 local DeleteForm = require(script.DeleteForm)
+local HudEvents = require(script.Parent.HudEvents)
 local Parts = require(script.Parts)
 local Popup = require(script.Parent.Popup)
 local Stage = require(script.Stage)
@@ -54,18 +54,22 @@ local make = Widgets.make
 -- The size it's drawn for; smaller screens shrink it, bigger ones grow it.
 local DESIGN = Vector2.new(1150, 760)
 local MIN_SCALE, MAX_SCALE = 0.48, 1.4
+-- A phone is low, so there the column may fill the height, as long as that
+-- doesn't make it bigger than this.
+local PHONE_SCALE = 0.8
+local COLUMN_HEIGHT = 515
 local SIDE = 72 -- from the screen's left edge
 local DISPLAY_ORDER = 5 -- under the windows (the settings open over it)
 
 local MainMenu = {}
 
-local function scaleFor(): number
-	local camera = Workspace.CurrentCamera
-	if camera == nil then
-		return 1
+local function scaleFor(size: Vector2): number
+	local wide = size.X / DESIGN.X
+	local scale = math.min(wide, size.Y / DESIGN.Y)
+	if scale < PHONE_SCALE then
+		scale = math.min(wide, size.Y / COLUMN_HEIGHT, PHONE_SCALE)
 	end
-	local size = camera.ViewportSize
-	return math.clamp(math.min(size.X / DESIGN.X, size.Y / DESIGN.Y), MIN_SCALE, MAX_SCALE)
+	return math.clamp(scale, MIN_SCALE, MAX_SCALE)
 end
 
 -- "SEKAI" over a thin line with a stud in the middle.
@@ -229,15 +233,17 @@ function MainMenu.new(actions: Actions): MainMenu
 		frame.Visible = false
 	end
 
+	local settings: TextButton? = nil
 	local openSettings = actions.settings
 	if openSettings then
-		local settings = Popup.button(column, "Settings")
-		settings.Size = UDim2.fromOffset(150, 44)
-		settings.LayoutOrder = 3
-		Widgets.hoverBounce(settings, 1.05)
-		settings.Activated:Connect(function()
+		local button = Popup.button(column, "Settings")
+		button.Size = UDim2.fromOffset(150, 44)
+		button.LayoutOrder = 3
+		Widgets.hoverBounce(button, 1.05)
+		button.Activated:Connect(function()
 			openSettings()
 		end)
+		settings = button
 	end
 
 	play.Activated:Connect(function()
@@ -254,6 +260,9 @@ function MainMenu.new(actions: Actions): MainMenu
 		end
 		local character = list.picked()
 		playHolder.Visible = view == "List" and character ~= nil
+		if settings then
+			settings.Visible = view == "List" or view == "Loading"
+		end
 		local main: GuiButton = play
 		if view == "Create" then
 			form.reset(account ~= nil and #account.characters > 0)
@@ -272,11 +281,10 @@ function MainMenu.new(actions: Actions): MainMenu
 
 	-- Sizes, and room for a phone's keyboard under the name.
 	local function layOut()
-		local scale = scaleFor()
+		local size = gui.AbsoluteSize
+		local scale = scaleFor(size)
 		columnScale.Scale = scale
 		playScale.Scale = scale
-		local camera = Workspace.CurrentCamera
-		local size = if camera then camera.ViewportSize else Vector2.new(1600, 900)
 		column.Position = UDim2.new(0, math.min(SIDE * scale, size.X * 0.05), 0.5, 0)
 		playHolder.Position = UDim2.new(0.74, 0, 1, -math.floor(size.Y * 0.075))
 		if UserInputService.OnScreenKeyboardVisible then
@@ -290,19 +298,16 @@ function MainMenu.new(actions: Actions): MainMenu
 			end
 		end
 	end
-	local camera = Workspace.CurrentCamera
-	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(layOut)
-	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layOut)
 	UserInputService:GetPropertyChangedSignal("OnScreenKeyboardVisible"):Connect(layOut)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	return {
 		show = function()
-			layOut()
 			setView("Loading")
 			gui.Enabled = true
+			layOut()
 			Stage.show()
 		end,
 		hide = function()
@@ -317,7 +322,13 @@ function MainMenu.new(actions: Actions): MainMenu
 			list.set(now)
 			setView(if #now.characters == 0 then "Create" else "List")
 		end,
-		say = form.say,
+		say = function(problem)
+			if form.frame.Visible then
+				form.say(problem)
+			else
+				HudEvents.toast:fire(problem)
+			end
+		end,
 		isReady = Stage.isReady,
 	}
 end
