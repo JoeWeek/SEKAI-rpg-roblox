@@ -1,7 +1,8 @@
 --!strict
--- Placeholder move animations, done in code, for the moves that have no
--- animation asset yet (see WarriorKit: moves with `animation` play the real
--- one through MoveTracks instead).
+-- Placeholder arm swings, done in code, for the things that have no
+-- animation asset yet (a held tool, the smith at his anvil), and the sword
+-- trail of the moves. (The moves themselves play real animations through
+-- MoveTracks; the Whirlwind has its own pose, WhirlPose.)
 -- Swings the right arm by layering a rotation onto the shoulder joint's
 -- Transform each frame, on top of whatever the Animator is playing, and
 -- switches the sword trail on while a move plays. Works with the
@@ -22,7 +23,6 @@ local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 type Pose = { number }
 
 local POSES: { [string]: { Pose } } = {
-	Ultimate = { { 0, 0, 0, 0 }, { 0.15, 50, -60, 10 }, { 1.55, 50, -60, 10 }, { 1.7, 0, 0, 0 } },
 	-- A held tool (pickaxe, sickle): up over the shoulder, then down onto the
 	-- node in front (lands at Config.GATHERING.HIT_DELAY).
 	ToolSwing = { { 0, 0, 0, 0 }, { 0.12, 155, 15, 5 }, { 0.2, 40, -5, 0 }, { 0.45, 0, 0, 0 } },

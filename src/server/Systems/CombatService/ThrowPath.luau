@@ -27,6 +27,11 @@ type Joint = { part0: BasePart, c0: CFrame, c1: CFrame, name: string }
 local MAX_STEP = 1
 local MAX_SUBSTEPS = 40
 local MAX_JOINTS = 12 -- safety stop when walking up a strange rig
+-- The sword counts as furthest out within this many studs of its furthest,
+-- and the animation may turn this many seconds from SwordThrow.TURN_TIME
+-- before it's worth a warning.
+local TURN_REACH = 0.5
+local TURN_SLACK = 0.05
 
 local ThrowPath = {}
 
@@ -44,6 +49,30 @@ end
 -- Seconds from the start of the animation until the sword leaves the hand.
 function ThrowPath.releaseTime(): number
 	return releaseTime
+end
+
+-- Dodging out of a throw starts at SwordThrow.TURN_TIME, for the server and
+-- the players alike. Says so if the animation's sword turns back elsewhere.
+local function checkTurn(flight: { Frame })
+	local furthest = 0
+	for _, frame in flight do
+		local pose = frame.poses[SwordThrow.GRIP_PART]
+		furthest = math.max(furthest, if pose then pose.Position.Magnitude else 0)
+	end
+	for _, frame in flight do
+		local pose = frame.poses[SwordThrow.GRIP_PART]
+		if pose and pose.Position.Magnitude >= furthest - TURN_REACH then
+			if math.abs(frame.time - SwordThrow.TURN_TIME) > TURN_SLACK then
+				warn(
+					string.format(
+						"[SwordThrow] the sword is furthest out at %.3f s; set SwordThrow.TURN_TIME",
+						frame.time
+					)
+				)
+			end
+			return
+		end
+	end
 end
 
 -- Reads the throw animation. Yields; call once at startup.
@@ -81,6 +110,7 @@ function ThrowPath.load()
 	sequence:Destroy()
 	if #result >= 2 then
 		frames = result
+		checkTurn(result)
 	else
 		warn("[SwordThrow] the throw animation has no flight between its keyframes")
 	end
