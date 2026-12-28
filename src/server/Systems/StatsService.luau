@@ -8,7 +8,7 @@
 -- Every stat = flat value * stat% / 100, with all % bonuses added into
 -- stat% (see Shared/Progression/StatMath). Flat values come from the class,
 -- the held weapon's damage, the character level's HP and worn armour; %
--- comes from skill levels and worn rings and amulets.
+-- comes from skill levels, ability points and worn rings and amulets.
 --
 -- Stats are always computed on the server and never taken from a client.
 -- Published as Player attributes Stat_<Name> (final value) and
@@ -65,6 +65,7 @@ local function recompute(player: Player, fullHeal: boolean)
 	local stats, _flat, percent = StatMath.compute({
 		class = character.class,
 		skillXp = character.skillXp,
+		attributes = character.attributes,
 		charLevel = CharLevel.levelFromXp(character.charXp),
 		weaponDamage = if weapon then weapon.damage else nil,
 		gearFlat = gearFlat :: any,
@@ -102,6 +103,9 @@ function StatsService.init()
 		recompute(player, false)
 	end)
 	CharacterLevelService.levelChanged:connect(function(player)
+		recompute(player, false)
+	end)
+	CharacterLevelService.attributesChanged:connect(function(player)
 		recompute(player, false)
 	end)
 	EquipmentService.weaponChanged:connect(function(player)

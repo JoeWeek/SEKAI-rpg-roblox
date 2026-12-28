@@ -5,6 +5,7 @@
 --
 --   XpGained       server -> owner   (skill, amount, newTotalXp)
 --   CharXpGained   server -> owner   (amount, newTotalCharXp, reason)
+--   SpendAP        client -> server  (points)        { [attribute]: points to add }; see CharacterLevelService
 --   CombatRequest  client -> server  (action, ...)   see CombatService
 --   CombatEvent    server -> clients (kind, ...)     see CombatService
 --   SprintState    client -> server  (sprinting: boolean)  see VitalsService
@@ -43,6 +44,7 @@ local RunService = game:GetService("RunService")
 export type RemoteName =
 	"XpGained"
 	| "CharXpGained"
+	| "SpendAP"
 	| "CombatRequest"
 	| "CombatEvent"
 	| "SprintState"

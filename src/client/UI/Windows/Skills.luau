@@ -2,10 +2,10 @@
 -- The Skills window (K): your class's moves.
 --
 --   Loadout   which key uses which skill, plus the slots still locked
---   Skills    every move with its key, what it does, damage, stamina and
---             cooldown, and its level. Skills will level up on their own
---             (from use, capped by your Combat level); until that's built
---             every skill is level 1 and spending AP on them waits.
+--   Skills    every move with its key, what it does, damage, mana, stamina
+--             and cooldown, and its level. Skills will level up on their
+--             own (from use, capped by your Combat level); until that's
+--             built every skill is level 1.
 --
 -- Character level, skill levels (Combat, Mining...) and stats are in the
 -- Profile window.
@@ -84,7 +84,7 @@ local function skillName(action: WarriorKit.ActionName): string
 	return if action == "Light" then "Sword Combo" else WarriorKit.moveFor(action, 1).displayName
 end
 
--- "120% damage · 25 stamina · 6s cooldown"
+-- "120% damage · 25 mana · 6s cooldown"
 local function facts(action: WarriorKit.ActionName): string
 	local move = WarriorKit.moveFor(action, 1)
 	local list = {}
@@ -96,6 +96,9 @@ local function facts(action: WarriorKit.ActionName): string
 		table.insert(list, `{table.concat(parts, " / ")} damage`)
 	elseif move.multiplier > 0 then
 		table.insert(list, `{formatNumber(WarriorKit.multiplierAt(move, 1) * 100)}% damage`)
+	end
+	if move.manaCost > 0 then
+		table.insert(list, `{move.manaCost} mana`)
 	end
 	if action == "Dodge" then
 		table.insert(list, `{Config.VITALS.DODGE_STAMINA_COST} stamina`)
@@ -121,12 +124,7 @@ function Skills.build(parent: Instance, close: () -> ()): View
 
 	local header = WindowParts.header(root, WIDTH)
 	WindowParts.titlePlate(header.center, "Skills")
-	local apLabel = Widgets.label(header.right, "", 14, Theme.TEXT, Theme.FONT_BOLD)
-	apLabel.AutomaticSize = Enum.AutomaticSize.X
-	apLabel.Size = UDim2.fromOffset(0, 20)
-	apLabel.LayoutOrder = 1
-	local closeButton = WindowParts.closeButton(header.right, "Skills", close)
-	closeButton.LayoutOrder = 2
+	WindowParts.closeButton(header.right, "Skills", close)
 
 	-- Left: the loadout, key by key.
 	local loadoutBox, loadout = Widgets.panel(root, "Loadout")
@@ -175,15 +173,7 @@ function Skills.build(parent: Instance, close: () -> ()): View
 	Widgets.padding(list, 22, 18)
 	Widgets.list(list, Enum.FillDirection.Vertical, 10)
 	local class = player:GetAttribute("CharacterClass")
-	local listTitle = Widgets.titleRule(
-		list,
-		`{if typeof(class) == "string" then class else "Warrior"} Skills`,
-		0
-	)
-	local apNote = Widgets.label(listTitle, "", 12, Theme.MUTED)
-	apNote.AutomaticSize = Enum.AutomaticSize.X
-	apNote.Size = UDim2.fromOffset(0, 16)
-	apNote.LayoutOrder = 4
+	Widgets.titleRule(list, `{if typeof(class) == "string" then class else "Warrior"} Skills`, 0)
 
 	for index, info in SKILLS do
 		local row = WindowParts.row(list, SKILL_ROW, index)
@@ -239,10 +229,6 @@ function Skills.build(parent: Instance, close: () -> ()): View
 
 	local function refresh()
 		WindowParts.fillHeader(header, CharLevel.levelFromXp(getNumber("CharXp")))
-		local ap = getNumber("ClassAP")
-		apLabel.Text = if ap == 1 then "1 AP" else `{ap} AP`
-		apLabel.TextColor3 = if ap > 0 then Theme.TEXT else Theme.MUTED
-		apNote.Text = "Spending AP on skills comes with skill levels"
 	end
 
 	return {

@@ -51,7 +51,7 @@ function CharLevel.progress(xp: number): (number, number, number)
 	return curve.progress(xp)
 end
 
--- Class AP earned by reaching `level` (spent AP is tracked separately).
+-- AP earned by reaching `level` (what it went into is saved separately).
 function CharLevel.apEarned(level: number): number
 	local ap = math.max(0, math.min(level, Config.CHAR_AP.PER_LEVEL_UNTIL))
 	for _, bonusLevel in Config.CHAR_AP.BONUS_AT do
@@ -60,6 +60,16 @@ function CharLevel.apEarned(level: number): number
 		end
 	end
 	return ap
+end
+
+-- AP a character has left: earned by `level`, less the points it has put
+-- into its attributes.
+function CharLevel.apLeft(level: number, attributes: { [Types.AttributeName]: number }): number
+	local spent = 0
+	for _, points in attributes do
+		spent += points
+	end
+	return math.max(0, CharLevel.apEarned(level) - spent)
 end
 
 -- Flat HP from character level (+5 per level).

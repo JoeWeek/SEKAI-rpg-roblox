@@ -27,6 +27,7 @@ export type Tooltip = {
 export type Tabs = {
 	frame: Frame,
 	select: (id: string) -> (),
+	mark: (id: string, on: boolean) -> (), -- a stud on a tab with news
 }
 
 local WindowParts = {}
@@ -397,6 +398,18 @@ function WindowParts.tabs(
 			for otherId in buttons do
 				paint(otherId, false)
 			end
+		end,
+		mark = function(id: string, on: boolean)
+			local button = buttons[id]
+			local stud = button:FindFirstChild("Mark") :: GuiObject?
+			if stud == nil then
+				local made = Widgets.diamond(button, 7, Theme.TITLE)
+				made.Name = "Mark"
+				made.AnchorPoint = Vector2.new(0.5, 0.5)
+				made.Position = UDim2.new(0, -13, 0.5, 0)
+				stud = made
+			end
+			(stud :: GuiObject).Visible = on
 		end,
 	}
 end

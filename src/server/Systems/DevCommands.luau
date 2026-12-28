@@ -265,7 +265,9 @@ end
 commands.resetchar = function(player)
 	local character = PlayerDataService.getActiveCharacter(player)
 	if character then
-		character.apSpent = 0
+		for _, attribute: Types.AttributeName in Config.ATTRIBUTES do
+			character.attributes[attribute] = 0
+		end
 	end
 	CharacterLevelService.resetActivities(player)
 	CharacterLevelService.setXp(player, 0)

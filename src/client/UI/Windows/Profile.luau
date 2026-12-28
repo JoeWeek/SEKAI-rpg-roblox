@@ -1,9 +1,10 @@
 --!strict
 -- The Profile window (C): who you are and how far you've come.
 --
---   Levels       character level and XP, ability points, the next unlock,
---                your stats, and every skill's level, XP and stat bonus
+--   Levels       character level and XP, the next unlock, your stats, and
+--                every skill's level, XP and stat bonus
 --                (this replaced the old skills panel on the left of the HUD)
+--   Attributes   spending ability points (Attributes)
 --   Collections  the collection log (CollectionLog; opens at level 5)
 --
 -- The Warrior's moves have their own window, Skills (K).
@@ -18,6 +19,7 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Parent.Widgets)
+local Attributes = require(script.Parent.Attributes)
 local CollectionLog = require(script.Parent.CollectionLog)
 local WindowParts = require(script.Parent.WindowParts)
 
@@ -46,6 +48,7 @@ local CHARACTER_HEIGHT = 230
 
 local TABS = {
 	{ id = "Levels", label = "Levels" },
+	{ id = "Attributes", label = "Attributes" },
 	{ id = "Collections", label = "Collections" },
 }
 
@@ -101,6 +104,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	apLabel.AutomaticSize = Enum.AutomaticSize.X
 	apLabel.Size = UDim2.fromOffset(0, 20)
 	apLabel.LayoutOrder = 1
+	Widgets.make("UIPadding", { PaddingLeft = UDim.new(0, 10), Parent = apLabel })
 	local closeButton = WindowParts.closeButton(header.right, "Profile", close)
 	closeButton.LayoutOrder = 2
 
@@ -220,17 +224,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	skillsBox.Size = UDim2.fromOffset(WIDTH - LEFT_WIDTH - 16, BODY_HEIGHT)
 	Widgets.padding(skillsContent, 20, 18)
 	Widgets.list(skillsContent, Enum.FillDirection.Vertical, 12)
-	local skillsTitle = Widgets.titleRule(skillsContent, "Skills", 0)
-	local damageStat: StatName = "Damage"
-	local note = Widgets.label(
-		skillsTitle,
-		`Each level: +{Config.STAT_PERCENT_PER_SKILL_LEVEL[damageStat]}% to its stat`,
-		12,
-		Theme.MUTED
-	)
-	note.AutomaticSize = Enum.AutomaticSize.X
-	note.Size = UDim2.fromOffset(0, 16)
-	note.LayoutOrder = 4
+	Widgets.titleRule(skillsContent, "Skills", 0)
 
 	local skillRows: { [string]: SkillRow } = {}
 	for index, skill: SkillName in Config.SKILLS do
@@ -287,6 +281,16 @@ function Profile.build(parent: Instance, close: () -> ()): View
 		skillRows[skill] = { level = level, bonus = bonus, xp = xp, bar = bar }
 	end
 
+	------------------------------------------------------------ Attributes tab
+	local attributes: Attributes.Page
+	local function refreshAp()
+		local ap = attributes.left()
+		apLabel.Text = `{ap} AP to spend`
+		apLabel.TextColor3 = if ap > 0 then Theme.TEXT else Theme.MUTED
+		tabs.mark("Attributes", ap > 0)
+	end
+	attributes = Attributes.build(page("Attributes"), refreshAp)
+
 	----------------------------------------------------------- Collections tab
 	local collectionsPage = page("Collections")
 	local collectionsBox, collections = Widgets.panel(collectionsPage, "Collections", true)
@@ -300,9 +304,8 @@ function Profile.build(parent: Instance, close: () -> ()): View
 		refreshLog()
 		local charLevel, into, needed = CharLevel.progress(getNumber("CharXp"))
 		WindowParts.fillHeader(header, charLevel)
-		local ap = getNumber("ClassAP")
-		apLabel.Text = if ap == 1 then "1 AP to spend" else `{ap} AP to spend`
-		apLabel.TextColor3 = if ap > 0 then Theme.TEXT else Theme.MUTED
+		attributes.refresh()
+		refreshAp()
 
 		lvNumber.Text = tostring(charLevel)
 		xpNumbers.Text = if needed > 0
@@ -349,7 +352,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	return {
 		root = root,
 		refresh = refresh,
-		closed = function() end,
+		closed = attributes.drop,
 	}
 end
 

@@ -9,7 +9,7 @@
 --   cooldown: time from start until this action can be used again (the
 --             Sword Throw counts it from when the sword is back in hand)
 --   manaCost: a new character's 100 mana pays for one of each ability with
---             20 to spare. It refills at Config.VITALS.MANA_REGEN.
+--             20 to spare. It refills at Config.VITALS.MANA_REGEN_PERCENT.
 --
 -- Moves with an `animation` play Joseph's Moon Animator 2 animation, used
 -- exactly as uploaded. Their hit lands on the animation's `hitEvent`

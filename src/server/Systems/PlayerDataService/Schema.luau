@@ -185,6 +185,10 @@ function Schema.newCharacter(
 		skillXp[skill] = 0
 		skillLevelsPaid[skill] = 0
 	end
+	local attributes: { [Types.AttributeName]: number } = {}
+	for _, attribute: Types.AttributeName in Config.ATTRIBUTES do
+		attributes[attribute] = 0
+	end
 	-- Every character starts with its class's weapon in hand.
 	local equipped: { [string]: Types.ItemStack } = {}
 	local starter = Weapons.STARTER[class]
@@ -199,7 +203,7 @@ function Schema.newCharacter(
 		lastPlayedAt = now,
 		skillXp = skillXp,
 		charXp = 0,
-		apSpent = 0,
+		attributes = attributes,
 		skillLevelsPaid = skillLevelsPaid,
 		activityDone = {},
 		activityDay = 0,
@@ -332,7 +336,12 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 						math.clamp(cleanCount(rawPaid[skill], 0), 0, SkillMath.MAX_LEVEL)
 				end
 				character.charXp = math.min(cleanCount(raw.charXp, 0), CharLevel.MAX_XP)
-				character.apSpent = cleanCount(raw.apSpent, 0)
+				local rawAttributes = if typeof(raw.attributes) == "table"
+					then raw.attributes
+					else {}
+				for _, attribute: Types.AttributeName in Config.ATTRIBUTES do
+					character.attributes[attribute] = cleanCount(rawAttributes[attribute], 0)
+				end
 				if typeof(raw.activityDone) == "table" then
 					for id, done in raw.activityDone :: { [any]: any } do
 						if typeof(id) == "string" and done == true then
@@ -346,6 +355,7 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 				character.lessons = cleanFlags(raw.lessons)
 				character.quests = cleanQuests(raw.quests)
 				character.log = cleanFlags(raw.log)
+				keepUnknown(character.attributes, rawAttributes)
 				keepUnknown(character.skillXp, rawXp)
 				keepUnknown(character.skillLevelsPaid, rawPaid)
 				keepUnknown(character :: any, raw)

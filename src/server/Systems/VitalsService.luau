@@ -14,9 +14,9 @@
 --   Refills at STAMINA_REGEN per second, starting STAMINA_REGEN_DELAY
 --   seconds after you last spent any.
 -- Mana
---   Refills at MANA_REGEN per second. Abilities spend it (their manaCost in
---   WarriorKit): CombatService calls trySpend. The bar is as big as the
---   Intelligence stat: StatsService calls setMaxMana.
+--   Refills MANA_REGEN_PERCENT of the bar per second. Abilities spend it
+--   (their manaCost in WarriorKit): CombatService calls trySpend. The bar is
+--   as big as the Intelligence stat: StatsService calls setMaxMana.
 --
 -- Both refill completely when your character (re)spawns.
 
@@ -101,7 +101,8 @@ local function tick(dt: number)
 		elseif now - state.lastStaminaSpend >= VITALS.STAMINA_REGEN_DELAY then
 			state.stamina = math.min(VITALS.MAX_STAMINA, state.stamina + VITALS.STAMINA_REGEN * dt)
 		end
-		state.mana = math.min(maxOf(player, "Mana"), state.mana + VITALS.MANA_REGEN * dt)
+		local maxMana = maxOf(player, "Mana")
+		state.mana = math.min(maxMana, state.mana + maxMana * VITALS.MANA_REGEN_PERCENT / 100 * dt)
 		publish(player, state, "Stamina")
 		publish(player, state, "Mana")
 	end

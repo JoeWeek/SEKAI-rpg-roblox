@@ -5,8 +5,9 @@
 --
 -- stat% starts at 100 and every % bonus is added to it (never multiplied):
 -- each level of the linked skill adds Config.STAT_PERCENT_PER_SKILL_LEVEL,
--- and gear or buffs will add theirs the same way. Example: a 50-damage
--- weapon with Combat 50 (ATK% = 100 + 125 = 225) deals 50 * 225 / 100.
+-- each ability point its Config.CLASS_ATTRIBUTES, and gear or buffs add
+-- theirs the same way. Example: a 50-damage weapon with Combat 50 and 10
+-- Strength (ATK% = 100 + 125 + 20 = 245) deals 50 * 245 / 100.
 --
 -- Flat values: the class's base stats, the held weapon's damage (instead
 -- of the class's base Damage), Config.CHAR_HP_PER_LEVEL Health per
@@ -24,10 +25,12 @@ local CharLevel = require(script.Parent.CharLevel)
 type Stats = Types.Stats
 type StatName = Types.StatName
 type SkillName = Types.SkillName
+type AttributeName = Types.AttributeName
 
 export type StatInput = {
 	class: Types.ClassName,
 	skillXp: { [SkillName]: number },
+	attributes: { [AttributeName]: number }, -- ability points in each
 	charLevel: number,
 	weaponDamage: number?, -- nil = no weapon
 	-- Flat points per stat from worn gear (added to the flat value).
@@ -66,6 +69,13 @@ function StatMath.compute(input: StatInput): (Stats, Stats, Stats)
 		local level = SkillMath.levelFromXp(input.skillXp[skill] or 0)
 		for _, stat: StatName in Config.SKILL_STATS[skill] do
 			percent[stat] += level * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
+		end
+	end
+
+	for _, attribute: AttributeName in Config.ATTRIBUTES do
+		local points = input.attributes[attribute] or 0
+		for stat: StatName, each in Config.CLASS_ATTRIBUTES[input.class][attribute] do
+			percent[stat] += points * each
 		end
 	end
 
