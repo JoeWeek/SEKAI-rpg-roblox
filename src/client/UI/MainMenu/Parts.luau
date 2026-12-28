@@ -12,77 +12,71 @@ local Parts = {}
 Parts.WIDTH = 430 -- of the column at the left
 Parts.CARD_HEIGHT = 88
 
--- A line drawing on a 24x24 grid: each stroke is a list of points.
-type Stroke = { points: { Vector2 }, closed: boolean? }
+local LINE = 1.8 -- how thick the icons' lines are
 
-local function icon(parent: Instance, name: string, size: number, strokes: { Stroke }): Frame
+-- A line drawing on a 24x24 grid: each stroke goes from point to point.
+-- (Made of Frames: when a Path2D is destroyed, Roblox loses track of where
+-- the buttons made after it are, and they can't be clicked.)
+local function icon(
+	parent: Instance,
+	name: string,
+	size: number,
+	color: Color3?,
+	strokes: { { Vector2 } }
+): Frame
 	local holder = make("Frame", {
 		Name = name,
 		Size = UDim2.fromOffset(size, size),
 		BackgroundTransparency = 1,
 		Parent = parent,
 	})
-	for _, stroke in strokes do
-		local points = {}
-		for _, at in stroke.points do
-			table.insert(points, Path2DControlPoint.new(UDim2.fromScale(at.X / 24, at.Y / 24)))
+	for _, points in strokes do
+		for index = 2, #points do
+			local from, to = points[index - 1], points[index]
+			local middle, along = (from + to) / 2, to - from
+			make("Frame", {
+				Name = "Line",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(middle.X / 24, middle.Y / 24),
+				Size = UDim2.fromOffset(along.Magnitude / 24 * size + LINE, LINE),
+				Rotation = math.deg(math.atan2(along.Y, along.X)),
+				BackgroundColor3 = color or Theme.TEXT,
+				BorderSizePixel = 0,
+				Parent = holder,
+			})
 		end
-		local line = Instance.new("Path2D")
-		line.Color3 = Theme.TEXT
-		line.Thickness = 1.8
-		line.Closed = stroke.closed == true
-		line:SetControlPoints(points)
-		line.Parent = holder
 	end
 	return holder
 end
 
-function Parts.bin(parent: Instance, size: number): Frame
-	return icon(parent, "Bin", size, {
-		{ points = { Vector2.new(4, 7), Vector2.new(20, 7) } },
-		{
-			points = {
-				Vector2.new(9, 7),
-				Vector2.new(9, 4),
-				Vector2.new(15, 4),
-				Vector2.new(15, 7),
-			},
-		},
-		{
-			points = {
-				Vector2.new(6, 7),
-				Vector2.new(7, 20),
-				Vector2.new(17, 20),
-				Vector2.new(18, 7),
-			},
-		},
-		{ points = { Vector2.new(10, 11), Vector2.new(10, 16) } },
-		{ points = { Vector2.new(14, 11), Vector2.new(14, 16) } },
+function Parts.bin(parent: Instance, size: number, color: Color3?): Frame
+	return icon(parent, "Bin", size, color, {
+		{ Vector2.new(4, 7), Vector2.new(20, 7) },
+		{ Vector2.new(9, 7), Vector2.new(9, 4), Vector2.new(15, 4), Vector2.new(15, 7) },
+		{ Vector2.new(6, 7), Vector2.new(7, 20), Vector2.new(17, 20), Vector2.new(18, 7) },
+		{ Vector2.new(10, 11), Vector2.new(10, 16) },
+		{ Vector2.new(14, 11), Vector2.new(14, 16) },
 	})
 end
 
-function Parts.lock(parent: Instance, size: number): Frame
-	return icon(parent, "Lock", size, {
+function Parts.lock(parent: Instance, size: number, color: Color3?): Frame
+	return icon(parent, "Lock", size, color, {
 		{
-			points = {
-				Vector2.new(5, 11),
-				Vector2.new(19, 11),
-				Vector2.new(19, 21),
-				Vector2.new(5, 21),
-			},
-			closed = true,
+			Vector2.new(5, 11),
+			Vector2.new(19, 11),
+			Vector2.new(19, 21),
+			Vector2.new(5, 21),
+			Vector2.new(5, 11),
 		},
 		{
-			points = {
-				Vector2.new(8, 11),
-				Vector2.new(8, 6),
-				Vector2.new(10, 3.5),
-				Vector2.new(14, 3.5),
-				Vector2.new(16, 6),
-				Vector2.new(16, 11),
-			},
+			Vector2.new(8, 11),
+			Vector2.new(8, 6),
+			Vector2.new(10, 3.5),
+			Vector2.new(14, 3.5),
+			Vector2.new(16, 6),
+			Vector2.new(16, 11),
 		},
-		{ points = { Vector2.new(12, 14.5), Vector2.new(12, 17.5) } },
+		{ Vector2.new(12, 14.5), Vector2.new(12, 17.5) },
 	})
 end
 

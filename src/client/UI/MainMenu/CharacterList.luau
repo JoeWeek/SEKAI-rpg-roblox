@@ -157,14 +157,9 @@ function CharacterList.new(
 		})
 		Widgets.corner(card, Theme.RADIUS)
 		Widgets.stroke(card, Theme.SILVER, 1, 0.82)
-		local lock = Parts.lock(card, 28)
+		local lock = Parts.lock(card, 28, Theme.DIM)
 		lock.AnchorPoint = Vector2.new(0.5, 0.5)
 		lock.Position = UDim2.fromScale(0.5, 0.5)
-		for _, line in lock:GetChildren() do
-			if line:IsA("Path2D") then
-				line.Color3 = Theme.DIM
-			end
-		end
 		return card
 	end
 
