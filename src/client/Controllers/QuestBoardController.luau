@@ -104,7 +104,7 @@ local function parchment(parent: Instance, name: string, size: UDim2): Frame
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.6,
 		BorderSizePixel = 0,
-		ZIndex = 0,
+		ZIndex = -1,
 		Parent = frame,
 	})
 	Widgets.corner(shadow, 3)

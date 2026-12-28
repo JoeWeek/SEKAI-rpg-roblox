@@ -206,7 +206,7 @@ end
 
 local function advance()
 	local current = talk
-	if current == nil or current.closing then
+	if current == nil or current.closing or current.index == 0 then
 		return
 	end
 	if box.isTyping() then
@@ -336,7 +336,7 @@ local function open(npcId: string, segments: any, model: Model)
 	local current: Open = {
 		npcId = npcId,
 		steps = steps,
-		index = 1,
+		index = 0,
 		model = model,
 		savedCamera = camera.CFrame,
 		savedFov = Settings.fieldOfView(), -- not a sprint's wider one
