@@ -105,6 +105,23 @@ export type AccountProfile = {
 	lastCharacterId: string?, -- character to pick automatically on join
 }
 
+-- What the main menu shows of a character.
+export type CharacterSummary = {
+	id: string,
+	name: string,
+	class: ClassName,
+	level: number,
+	weapon: string?, -- the item id in its Weapon slot
+	lastPlayedAt: number, -- os.time()
+}
+
+-- What the main menu shows of an account.
+export type AccountSummary = {
+	characters: { CharacterSummary },
+	slots: number, -- characters it has room for
+	selected: string?, -- the character to start on
+}
+
 -- Contract every server system / client controller follows.
 -- init(): set up state, no yielding. start(): run, may yield.
 export type Module = {

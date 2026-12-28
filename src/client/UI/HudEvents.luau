@@ -20,6 +20,10 @@ local HudEvents = {
 	-- full."). MenuController shows it.
 	toast = Signal.new() :: Signal.Signal<string>,
 
+	-- "Main menu" was pressed in the Menu window: MainMenuController leaves
+	-- the world.
+	toMainMenu = Signal.new() :: Signal.Signal<>,
+
 	-- The window open right now ("Inventory", "Profile", "Menu"), or nil.
 	-- While one is open, clicks don't swing the sword and the HUD hides.
 	openWindow = nil :: string?,

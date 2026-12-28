@@ -315,6 +315,9 @@ function PartyList.new(parent: Instance, send: (kind: string, ...any) -> ()): Pa
 
 		local entries: { Entry } = {}
 		local function here(other: Player)
+			if other:GetAttribute("InMenu") == true then
+				return -- nobody to invite yet
+			end
 			local note = levelNote(other.UserId)
 			local leader = other:GetAttribute(PartyRules.ATTRIBUTES.LEADER)
 			local size = if typeof(leader) == "number" then sizes[leader] or 1 else 1

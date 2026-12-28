@@ -118,6 +118,9 @@ function PartyController.start()
 			handler(...)
 		end
 	end)
+	player:GetAttributeChangedSignal("InMenu"):Connect(function()
+		card.clear()
+	end)
 	Remotes.get("DungeonEvent").OnClientEvent:Connect(function(kind: string)
 		if kind == "Depart" then
 			away = true

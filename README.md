@@ -37,7 +37,9 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 
 | System | What it does |
 |---|---|
-| `PlayerDataService` | Loads and saves each account: character slots, and per character its class, skill XP, character XP, class AP spent, claimed activity rewards, coins, inventory and bank. Session locking, retries, autosave every 60s, saves on leave and shutdown. |
+| `PlayerDataService` | Loads and saves each account: character slots, and per character its name, class, skill XP, character XP, class AP spent, claimed activity rewards, coins, inventory and bank. Loading an account doesn't start a character; that happens once one is picked. Session locking, retries, autosave every 60s, saves on leave and shutdown (see [Saves](#saves)). |
+| `CharacterSelectService` | The main menu's server side: playing, making and deleting characters, names (Roblox's text filter), and going back to the menu. |
+| `SpawnService` | Puts bodies in the world, and back in it after a death. Nobody has one until they've picked a character (`CharacterAutoLoads` is off). |
 | `SkillsService` | Skill XP and levels (Combat, Farming, Mining, Foraging, Artisanry, Fishing). Levels 0–100; XP from level L to L+1 = 100 × (L+1)^1.5. Each skill level adds 2.5% to its stat (Fishing: +2.5% Crit Damage and +0.2% Crit Chance, `Config.STAT_PERCENT_PER_SKILL_LEVEL`). |
 | `CharacterLevelService` | Character level 0–200, separate from skills (XP from level L to L+1 = 100 × (L+1)^1.5). XP comes from activities (quests, bosses, dungeons, exploration, collection log; rewards in `src/shared/Progression/Activities.luau`) and skill level-ups, never from regular mobs. Each level gives +5 flat HP, class AP up to 50, and unlocks features and regions (`Config.UNLOCK_LEVELS`, `Config.REGION_LEVELS`). |
 | `StatsService` | Every stat = flat value × stat% / 100. Flat values come from the class, the weapon's damage and character level HP; every % bonus (skills now, gear later) is added into stat%. Crit Chance (base 5%) and Crit Damage (base 50%) are percentages already, so their bonuses add straight on (`Config.POINT_STATS`). Health and Speed are applied to your character; Damage, Defense and the crit stats are used by combat. |
@@ -56,7 +58,7 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `SmeltingService` | Once the Smith has taught you smelting, using the furnace by the mine opens the Furnace window: pick a bar and how many, and it smelts them one by one while you stay close (a copper bar takes 2 copper ore and 1 coal, an iron bar 2 iron ore and 1 coal; recipes in `Config.SMELTING`). The copper tools are made there too for now: Copper Pickaxe and Copper Axe from 3 copper bars and 1 coal, Copper Sickle from 2 bars and 1 coal. |
 | `DevCommands` | Chat commands for testing, Studio only. |
 
-On the client, `BossController` shows the boss: his poses, the red floor warnings (`Combat/Telegraph`), his attack effects (`Combat/CastellanFx`) and the health bar at the top of the screen. `DungeonController` swings the dungeon's blades, lifts its gates and makes it night in there. `PartyController` runs the party: the window at the door (`UI/PartyWindow`, its lists in `UI/PartyList`), the invitation card (`UI/InviteCard`), your party at the left of the screen (`UI/PartyPanel`) and the countdown (`UI/GatherPanel`). `DungeonTripController` shows the black screen of the trip (`UI/Curtain`), and `ChestController` plays the chest (`Combat/ChestFx`). `TreeController` draws the trees' growth stages and the falling tree, and `WindController` sways every leaf tagged `WindShake` near the camera. `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`). `MobTagController` draws every mob's name and health bar in the HUD's style. `Audio/Music` plays the background songs: one from the pool, then 5 minutes without music once it has finished, then the next (add songs to `SONGS` there).
+On the client, `MainMenuController` runs the main menu (`UI/MainMenu`): your characters, making a new one, and your avatar in the village behind it (the view is set in `src/shared/MenuView.luau`). `BossController` shows the boss: his poses, the red floor warnings (`Combat/Telegraph`), his attack effects (`Combat/CastellanFx`) and the health bar at the top of the screen. `DungeonController` swings the dungeon's blades, lifts its gates and makes it night in there. `PartyController` runs the party: the window at the door (`UI/PartyWindow`, its lists in `UI/PartyList`), the invitation card (`UI/InviteCard`), your party at the left of the screen (`UI/PartyPanel`) and the countdown (`UI/GatherPanel`). `DungeonTripController` shows the black screen of the trip (`UI/Curtain`), and `ChestController` plays the chest (`Combat/ChestFx`). `TreeController` draws the trees' growth stages and the falling tree, and `WindController` sways every leaf tagged `WindShake` near the camera. `HudController` shows character level, XP and AP above the skill bars, and `LevelTagController` draws everyone's level above their character's name (a new color every 10 levels from 50; tiers in `src/shared/Progression/LevelTags.luau`). `MobTagController` draws every mob's name and health bar in the HUD's style. `Audio/Music` plays the background songs: one from the pool, then 5 minutes without music once it has finished, then the next (add songs to `SONGS` there).
 
 Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level, unlocks, saving), `src/shared/Progression/Activities.luau` (character XP rewards) and `src/shared/Combat/WarriorKit.luau` (moves).
 
@@ -72,7 +74,7 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
 /xp combat 5000      add XP to a skill
 /level mining 30     set a skill to a level
 /resetskills         every skill back to level 0
-/newchar             make a new Warrior in a free slot and switch to it
+/newchar             make a new Warrior in a free slot and switch to it (skips the menu)
 /char 1              switch to the character in slot 1
 /whoami              print your account and characters to Output
 /weapon KnightBlade  hold a different weapon (/weapon alone lists them)
@@ -102,6 +104,19 @@ Tuning numbers live in `src/shared/Config.luau` (skills, stats, character level,
 ```
 
 **Saving in Studio:** Studio uses a separate `_Studio` DataStore so tests never touch real players. If the place isn't published or *Game Settings › Security › Enable Studio Access to API Services* is off, it uses a temporary in-memory store instead (Output says so) and nothing persists between playtests.
+
+**Skipping the main menu in Studio:** give Workspace the attribute `SkipMenu` = true (Properties › Attributes) and playtests start as the last character, or the first one there is. It does nothing in the real game.
+
+## Saves
+
+One DataStore key per account, holding all its characters (`PlayerDataService`, shape in `Schema`). Rules to keep it safe:
+
+- **One server at a time.** A save is locked by the server that loaded it. A lock that isn't refreshed for a while counts as crashed.
+- **Never load an empty save over a real one.** If loading fails, the player is asked to rejoin instead of starting from nothing.
+- **Never drop what you don't know.** The dungeon is a second place that's published by itself, so it can run older code than the world. Fields, skills and items a server doesn't know are kept as they are. If it can't hold something at all (a class, gear slot or bag slot it doesn't have), it refuses the save, so publish both places after every update.
+- **The last save is tried again** for a few minutes if Roblox's DataStores are down, and the player can't get an older copy meanwhile.
+- **Nothing is shared between characters.** What one character drops, the same player's other character can't pick up.
+- Roblox keeps hourly versions of every save for 30 days, so a lost one can be put back by hand (Creator Dashboard, or `ListVersionsAsync`).
 
 ## Parties
 
@@ -171,6 +186,8 @@ The consumables, materials, ores, bars and the gathering tools (sickle, pickaxe,
 The world models (fountain, forest shrine, auction house, dungeon entrance, ore rocks, wheat and corn, orchard trees, berry bushes) are built by the modules in the place's **ServerStorage › ItemKit** (`Fountain`, `Shrine`, `AuctionHouse`, `Dungeon`, `Ores`, `Plants`, with shared helpers in `WorldKit` and `Walls`, and AI-made meshes in `Meshes`). The models they replaced are in **ServerStorage › ModelUpgradeBackup**; their CollectionService tags were taken off so the game ignores them, and saved in each one's `RestoreTags` attribute.
 
 Gathering nodes find their resource parts by name, so a new ore rock, crop, bush or tree needs the same names: `Ore` (CopperRock, CoalRock, IronRock), `Crop` plus a `Stubble` (Wheat, Corn), `Berry` (BerryBush, BlackberryBramble, ElderberryShrub) and `Fruit` (AppleTree, WildPlumTree). A forest tree (`Oak` or `OldOak`) needs its trunk part named `Trunk`: reach is measured to the trunk, not the crown. `Plants` also builds the bramble, elder shrub and plum tree, and `Tools` the axe and the rod (the rod has a `RodTip` attachment where the fishing line starts).
+
+**Fire.** Every torch, brazier and campfire uses one model (candles and lanterns keep their small neon flame): **ReplicatedStorage › Assets › Effects › Fire** (the repo's `assets/Effects/Fire.model.json`), a low-poly flame with embers, a glow and a light. It needs no script. Copy it to where the fire should burn, with its pivot on the coals, and size it with Studio's Scale tool, which resizes the particles too: about 0.4 is a torch, 1 a campfire, 2 or more a big brazier. The light's `Brightness` and `Range` don't scale, so set those by hand. `Campfire` next to it is a finished one with stones and logs, and `CoalBed` a handful of coals for a bowl. On the server, `Flames.light` in `src/server/Lib/Flames.luau` puts one on a part and can light it and put it out. `src/client/Controllers/FireController.luau` makes every light tagged `FireLight` flicker. The flame pictures are drawn by `art/fire/make_textures.py`; for a fire in another colour, change the colours at its top.
 
 ## Checks
 

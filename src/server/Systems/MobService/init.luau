@@ -19,6 +19,7 @@ local Signal = require(ReplicatedStorage.Shared.Signal)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local SkillsService = require(script.Parent.SkillsService)
 local InventoryService = require(script.Parent.InventoryService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
 local Fighters = require(script.Fighters)
 local MobBuilder = require(script.MobBuilder)
 local MobModels = require(script.MobModels)
@@ -543,6 +544,12 @@ function MobService.init()
 	end
 	MobService.folder = folder :: Folder
 	combatEvent = Remotes.get("CombatEvent")
+	-- The damage one character did doesn't pay another one.
+	PlayerDataService.characterLeaving:connect(function(player)
+		for _, state in mobs do
+			state.damageBy[player] = nil
+		end
+	end)
 end
 
 function MobService.start()
