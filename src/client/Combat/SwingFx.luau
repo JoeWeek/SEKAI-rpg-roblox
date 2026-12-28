@@ -849,7 +849,7 @@ function SwingFx.crescent(
 		if tint then
 			-- Full colour in the haze, close to white in the bright core.
 			copy.color = tint:Lerp(Color3.new(1, 1, 1), 0.6 * band.emission ^ 2)
-			copy.emission = math.max(band.emission, 0.5)
+			copy.emission = band.emission * 0.75
 		end
 		table.insert(bands, copy)
 	end

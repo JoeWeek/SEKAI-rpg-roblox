@@ -7,8 +7,8 @@
 --           round walls when something is (PathfindingService), and strikes
 --           when close enough. Hitting it gets its attention from any range.
 --   Return  the player got away (`lose`), it's too far from home (`leash`),
---           or they reached a safe zone (SafeZones): it goes home and heals
---           to full there.
+--           or one of them reached a safe zone (SafeZones): it goes home and
+--           heals to full there.
 --
 -- It moves with its Humanoid, so walls stop it like they stop a player.
 -- The server owns its physics; clients only see the result.
@@ -49,11 +49,15 @@ local RETURN_SPEED = 1.3 -- times its chase speed
 local RETURN_TIMEOUT = 12 -- then it's put back home
 local ANGRY_TIME = 5 -- seconds a hit keeps it chasing past `lose`
 local ARRIVED = 2
+-- It swings from this much further out than where it means to stand (a
+-- Humanoid stops up to a stud short of where it's sent).
+local STAND_SLACK = 1.75
 local PATH_EVERY = 0.7 -- seconds between path searches, at least
 local PATH_STALE = 5 -- studs the goal may move before the path is redone
 local MAX_PATH_FAILS = 3
 local MAX_STEP = 4 -- a drop or rise bigger than this between two spots is an edge
 local GROUND_EVERY = 4
+local ZONE_CHECKS = 8 -- points along the way to a new spot
 
 local random = Random.new()
 
@@ -260,6 +264,21 @@ function Walker.new(options: Options): Walker
 		return pathFails < MAX_PATH_FAILS
 	end
 
+	-- Whether it can drift to `to` without passing through a safe zone.
+	local function keepsOut(to: Vector3): boolean
+		local from = root.Position
+		if SafeZones.contains(from) then
+			return not SafeZones.contains(to) -- just get out
+		end
+		local offset = to + Vector3.new(0, rootHeight, 0) - from
+		for index = 1, ZONE_CHECKS do
+			if SafeZones.contains(from + offset * (index / ZONE_CHECKS)) then
+				return false
+			end
+		end
+		return true
+	end
+
 	local function canSee(point: Vector3, params: RaycastParams): boolean
 		return Workspace:Raycast(root.Position, point - root.Position, params) == nil
 	end
@@ -345,7 +364,7 @@ function Walker.new(options: Options): Walker
 		if
 			ground
 			and math.abs(ground.Y - home.Y) <= MAX_STEP
-			and not SafeZones.contains(ground)
+			and keepsOut(ground)
 			and clearWay(ground, params)
 		then
 			roamTo = ground
@@ -365,6 +384,7 @@ function Walker.new(options: Options): Walker
 		if
 			theirs == nil
 			or SafeZones.contains(theirs.Position)
+			or SafeZones.contains(root.Position)
 			or flat(root.Position - home).Magnitude > options.leash
 			or (flat(theirs.Position - root.Position).Magnitude > walk.lose and now > angryUntil)
 		then
@@ -375,7 +395,7 @@ function Walker.new(options: Options): Walker
 		local distance = offset.Magnitude
 		local heightGap = math.abs(theirs.Position.Y - root.Position.Y)
 		if
-			distance <= walk.stand + 0.75
+			distance <= walk.stand + STAND_SLACK
 			and heightGap <= MAX_HEIGHT_GAP
 			and canSee(theirs.Position, params)
 		then

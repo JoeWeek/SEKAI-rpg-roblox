@@ -34,6 +34,9 @@ type Look = {
 	scale: number, -- effect size, next to the plain ghost's
 	rootHeight: number, -- its middle above the ground
 	light: string, -- the part whose light flares: the lantern's flame, the soul core
+	-- How much of the model's own light to keep. Up close, the ghost's washes
+	-- out its pale body in the castle's bloom.
+	glow: number,
 }
 
 local player = Players.LocalPlayer
@@ -50,8 +53,8 @@ local MIST = Color3.fromRGB(160, 224, 210)
 local DUST = Color3.fromRGB(150, 148, 142)
 
 local LOOKS: { [string]: Look } = {
-	Ghost = { height = 5.6, scale = 1, rootHeight = 4.1, light = "Flame" },
-	EliteGhost = { height = 8.6, scale = 1.55, rootHeight = 6.2, light = "SoulCore" },
+	Ghost = { height = 5.6, scale = 1, rootHeight = 4.1, light = "Flame", glow = 0.4 },
+	EliteGhost = { height = 8.6, scale = 1.55, rootHeight = 6.2, light = "SoulCore", glow = 0.8 },
 }
 
 -- Further from the camera than this it only appears and goes, with no show.
@@ -211,8 +214,8 @@ local function flames(parent: Instance, size: number): ParticleEmitter
 	local made = emitter(parent, VfxPack.FLAME, ColorSequence.new(FIRE_TIP, FIRE_CORE))
 	made.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
 	made.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
-	made.LightEmission = 1
-	made.Brightness = 2
+	made.LightEmission = 0.8
+	made.Brightness = 1.3
 	made.Size = seq({ { 0, size, size * 0.3 }, { 1, size * 0.25 } })
 	made.Transparency = seq({ { 0, 1 }, { 0.25, 0.3 }, { 1, 1 } })
 	made.Lifetime = NumberRange.new(0.35, 0.65)
@@ -226,7 +229,7 @@ end
 local function glow(parent: Instance, size: number, life: number): ParticleEmitter
 	local made = emitter(parent, VfxPack.GLOW, ColorSequence.new(SOUL))
 	made.LightEmission = 1
-	made.Brightness = 2.5
+	made.Brightness = 1.4
 	made.Speed = NumberRange.new(0)
 	made.Lifetime = NumberRange.new(life)
 	made.Size = seq({ { 0, size * 0.3 }, { 0.25, size }, { 1, size * 0.5 } })
@@ -258,6 +261,9 @@ end
 local GhostFx = {}
 
 type Piece = { part: BasePart, height: number }
+
+-- Each light's brightness in the model, before `glow`.
+local fullLights: { [Light]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 function GhostFx.new(model: Model, typeName: string): Show
 	local look = LOOKS[typeName] or LOOKS.Ghost
@@ -294,7 +300,11 @@ function GhostFx.new(model: Model, typeName: string): Show
 				})
 			end
 		elseif descendant:IsA("Light") then
-			lights[descendant] = descendant.Brightness
+			-- (A ghost that streams out and back in may be the same one.)
+			local full = fullLights[descendant] or descendant.Brightness
+			fullLights[descendant] = full
+			lights[descendant] = full * look.glow
+			descendant.Brightness = full * look.glow
 		elseif descendant:IsA("ParticleEmitter") then
 			emitters[descendant] = descendant.Enabled
 		end
@@ -445,7 +455,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 				-- Its light catches.
 				local heart = holder(Vector3.one * 0.2, CFrame.new(middle() + UP * 0.4), 1.5)
 				glow(heart, 6 * scale, 0.45):Emit(1)
-				flash(middle(), 2.5 * scale, 14 * scale, 0.5)
+				flash(middle(), 0.9, 14 * scale, 0.5)
 			end)
 		end
 
@@ -488,7 +498,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 	local function lanternSwipe(from: Vector3, facing: Vector3, startedAt: number)
 		local hits = startedAt + strikeMove.windup
 		local flame = part("Flame")
-		flare(startedAt, hits, hits + 0.4, 5)
+		flare(startedAt, hits, hits + 0.4, 1.8)
 		if flame then
 			-- The flame swells as the arm goes back.
 			local swell = glow(flame, 3.2, strikeMove.windup + 0.12)
@@ -532,7 +542,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 				fling:Emit(3)
 				motes(spot, 0.9):Emit(3)
 			end
-			flash(chest + facing * 3.5, 2, 12, 0.3)
+			flash(chest + facing * 3.5, 0.6, 12, 0.3)
 		end)
 		at(hits + cross / 2 + 0.04, function()
 			showTrail(false)
@@ -552,7 +562,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 			effect = "Cleave1", -- (only the Castellan's own effects read this)
 			speed = 1,
 		})
-		flare(startedAt, hits, hits + 0.6, 2.5)
+		flare(startedAt, hits, hits + 0.6, 0.8)
 		Fx.sound("GhostChain", middle())
 		local blade = part("Blade")
 		if blade then
@@ -589,8 +599,8 @@ function GhostFx.new(model: Model, typeName: string): Show
 				return
 			end
 			local half = strikeMove.halfAngle
-			crescent(from + UP * 2.6, facing, half, 8.6, 2.5, 0.5)
-			crescent(from + UP * 1.4, facing, half - 8, 10.6, 1.6, 0.6)
+			crescent(from + UP * 2.6, facing, half, 8.6, 1.7, 0.5)
+			crescent(from + UP * 1.4, facing, half - 8, 10.6, 1.1, 0.6)
 			-- A wake of cold fire springs up along the arc.
 			for step = -4, 4 do
 				local along = pointsAlong(facing, step * (half - 6) / 4)
@@ -617,7 +627,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 			end
 			local front = from + facing * 7
 			SlamFx.kickDust(front, DUST, 20)
-			flash(front + UP * 2, 3, 20, 0.4)
+			flash(front + UP * 2, 0.7, 20, 0.4)
 			shakeFrom(from, 0.4)
 		end)
 		at(hits + cross / 2 + 0.05, function()
@@ -669,7 +679,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 		tail.Parent = soul
 		local light = Instance.new("PointLight")
 		light.Color = SOUL
-		light.Brightness = 1.6
+		light.Brightness = 0.7
 		light.Range = 11 * scale
 		light.Shadows = false
 		light.Parent = soul
@@ -725,7 +735,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 
 		if near then
 			burst(where, if elite then 16 else 11, if elite then 46 else 26)
-			flash(where, 3 * scale, 15 * scale, 0.7)
+			flash(where, 1, 15 * scale, 0.7)
 			local low = holder(Vector3.new(1, 0.4, 1) * scale, CFrame.new(base + UP * 0.4), 2.4)
 			gust(low, 13 * scale):Emit(2)
 			local tongues = flames(low, 2.6 * scale)
@@ -805,7 +815,7 @@ function GhostFx.new(model: Model, typeName: string): Show
 				return
 			end
 			local now = serverNow()
-			flare(now, now + 0.15, now + 0.9, 4)
+			flare(now, now + 0.15, now + 0.9, 1.5)
 			Fx.sound("GhostNotice", middle(), 1, if elite then 0.78 else 1)
 		end,
 		hurt = function()
