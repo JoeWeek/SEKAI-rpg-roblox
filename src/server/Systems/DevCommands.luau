@@ -25,10 +25,16 @@
 --   /dungeon [room] [off]  go into the castle dungeon (it's built far from the
 --                          map). A room number skips ahead: 1 stair, 2 hall,
 --                          3 bridge, 4 court, 5 boss. off brings you back
+--   /gate                  stand at the summit gate; the door is down the stairs
+--   /party [invite]        the party window with every seat filled; invite
+--                          shows an invitation instead
 --   /boss [off]            straight to the Castellan, same as /dungeon 5
 --   /boss <percent>        set his health, e.g. /boss 31 to see the last phase
 --   /boss <attack>         his next attack, e.g. /boss hook. Names: cleave,
 --                          hook, slam, ward, whirl, fire
+--   /boss win              beat him on the spot
+--   /chest [clear]         the dungeon's chest with one of everything in it;
+--                          clear: with what one clear pays
 --   /give <item> [count]   put an item in your bag, by id or name, e.g.
 --                          /give iron sword, /give potion 20. No item lists
 --                          every item id

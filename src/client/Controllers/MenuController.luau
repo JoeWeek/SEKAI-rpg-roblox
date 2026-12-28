@@ -432,7 +432,14 @@ local function buildWindowsGui()
 	blur.Size = 0
 	blur.Enabled = false
 
-	-- "Map coming soon" and other short notes, top centre.
+	-- "Map coming soon" and other short notes, top centre, over every window.
+	local toastGui = Widgets.make("ScreenGui", {
+		Name = "SekaiToast",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		DisplayOrder = 21,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	})
 	toast = Widgets.make("Frame", {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -442,8 +449,7 @@ local function buildWindowsGui()
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = Theme.PANEL_TRANSPARENCY,
 		Visible = false,
-		ZIndex = 60,
-		Parent = windowsGui,
+		Parent = toastGui,
 	})
 	Widgets.gradient(toast, Theme.PANEL_TOP, Theme.PANEL_BOTTOM)
 	Widgets.corner(toast, Theme.RADIUS)
@@ -454,9 +460,9 @@ local function buildWindowsGui()
 	toastText.Name = "Text"
 	toastText.AutomaticSize = Enum.AutomaticSize.X
 	toastText.Size = UDim2.fromScale(0, 1)
-	toastText.ZIndex = 61
 
 	windowsGui.Parent = player:WaitForChild("PlayerGui")
+	toastGui.Parent = player:WaitForChild("PlayerGui")
 end
 
 local function buildNav()

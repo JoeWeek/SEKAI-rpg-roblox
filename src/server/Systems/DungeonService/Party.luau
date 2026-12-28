@@ -264,6 +264,15 @@ leave = function(player: Player, moving: boolean?)
 	settle(party)
 end
 
+local function asksOf(player: Player): { [number]: Ask }
+	local mine = asks[player]
+	if mine == nil then
+		mine = {}
+		asks[player] = mine
+	end
+	return mine
+end
+
 local function join(player: Player, party: Party): boolean
 	if parties[player] == party then
 		return true
@@ -286,6 +295,14 @@ local function join(player: Player, party: Party): boolean
 	leave(player, true)
 	party.invites[player.UserId] = nil
 	party.sentOut[player.UserId] = nil
+	quiet[`{party.leader.UserId}:{player.UserId}`] = nil
+	local mine = asksOf(player)
+	for from, ask in mine do
+		if ask.party == party then -- they came in without answering it
+			mine[from] = nil
+			event:FireClient(player, "InviteGone", from)
+		end
+	end
 	table.insert(party.members, player)
 	parties[player] = party
 	if party.goAt then
@@ -321,15 +338,6 @@ local function go(party: Party)
 end
 
 -- Invitations --------------------------------------------------------------------
-
-local function asksOf(player: Player): { [number]: Ask }
-	local mine = asks[player]
-	if mine == nil then
-		mine = {}
-		asks[player] = mine
-	end
-	return mine
-end
 
 -- Asks someone in this server. False if they can't be asked right now.
 local function askHere(target: Player, party: Party, from: Player): boolean
@@ -662,14 +670,20 @@ end
 
 -- For DungeonService -----------------------------------------------------------------
 
--- `player` used the gate's door: their party, or a new one, in its window.
-function Party.atDoor(player: Player)
+-- Opens the window with their party in it, or a new one. It closes when they
+-- walk away from `spot`.
+local function openFor(player: Player, spot: BasePart?)
 	if not ready(player) then
 		return
 	end
 	looking[player] = true
 	show(parties[player] or make(player))
-	event:FireClient(player, "Door", door, offerTo(player))
+	event:FireClient(player, "Door", spot, offerTo(player))
+end
+
+-- `player` used the gate's door.
+function Party.atDoor(player: Player)
+	openFor(player, door)
 end
 
 -- Someone just joined this server. If a friend's invitation brought them
@@ -729,7 +743,7 @@ function Party.sample(player: Player)
 		{ id = 261, name = "Shedletsky", level = 14 },
 		{ id = 1, name = "Roblox", level = 6 },
 	}
-	Party.atDoor(player)
+	openFor(player, nil)
 	local party = led(player)
 	if party == nil then
 		return

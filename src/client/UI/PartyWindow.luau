@@ -38,7 +38,7 @@ type Seat = {
 
 type Tile = { value: TextLabel }
 
-local SIZE = Vector2.new(960, 700)
+local SIZE = Vector2.new(960, 664)
 local PAD = 20
 local SEAT_HEIGHT = 226
 local SEAT_GAP = 14
@@ -194,8 +194,8 @@ local function buildSeat(
 			drawn = ok and done
 			local camera = live.CurrentCamera
 			if drawn and camera then
-				-- Closer than full length: from the knees up.
-				camera.CFrame *= CFrame.new(0, 0.55, -3.2)
+				-- As big as the others' pictures.
+				camera.CFrame *= CFrame.new(0, -0.15, -0.6)
 			end
 		end
 		live.Visible = drawn
@@ -242,6 +242,7 @@ function PartyWindow.new(
 	onClose: () -> ()
 ): PartyWindow
 	local popup = Popup.new("Party", SIZE, Keep.NAME)
+	popup.reach = PartyRules.DOOR_REACH
 	local body = popup.body
 	local tooltip = WindowParts.tooltip(popup.gui)
 
@@ -283,7 +284,7 @@ function PartyWindow.new(
 	local tileWidth = (sideWidth - 16) / 3
 	for index, info in
 		{
-			{ "level", "Level" },
+			{ "level", "Recommended" },
 			{ "boss", "Boss health" },
 			{ "bonus", "Party XP" },
 			{ "xp", "XP" },
@@ -394,7 +395,7 @@ function PartyWindow.new(
 	local function paintTiles()
 		local level = PartyParts.levelOf(me.UserId) or 0
 		local size = if party then math.max(1, #party.members) else 1
-		tiles.level.value.Text = tostring(Keep.LEVEL)
+		tiles.level.value.Text = `Lv {Keep.LEVEL}`
 		tiles.level.value.TextColor3 = if level < Keep.LEVEL then Theme.BAD else Theme.TEXT
 		tiles.boss.value.Text = PartyParts.commas(Castellan.healthFor(size))
 		local bonus = CharLevel.partyMultiplier(size)
