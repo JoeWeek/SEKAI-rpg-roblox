@@ -25,8 +25,8 @@ local PlayerDataService = require(script.Parent.Parent.PlayerDataService)
 local KEY = "CastleDungeon" -- saved in CharacterData.activityDone: never change it
 local FIRST_DONE = `DungeonFirstClear:{KEY}`
 
-local FIRST_COINS = 500
-local COINS = 150
+local FIRST_COINS = 10000
+local COINS = 5000
 local FIRST_ITEM = "ShacklebreakerRing"
 local LINKS = { 2, 4 } -- from, to
 -- One more roll in every chest: the chance of each (the rest is nothing).

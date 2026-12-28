@@ -397,13 +397,13 @@ function PartyWindow.new(
 		local size = if party then math.max(1, #party.members) else 1
 		tiles.level.value.Text = `Lv {Keep.LEVEL}`
 		tiles.level.value.TextColor3 = if level < Keep.LEVEL then Theme.BAD else Theme.TEXT
-		tiles.boss.value.Text = PartyParts.commas(Castellan.healthFor(size))
+		tiles.boss.value.Text = Widgets.commas(Castellan.healthFor(size))
 		local bonus = CharLevel.partyMultiplier(size)
 		tiles.bonus.value.Text = `+{math.floor((bonus - 1) * 100 + 0.5)}%`
 		tiles.bonus.value.TextColor3 = if bonus > 1 then Theme.GOOD else Theme.TEXT
 		if offer then
-			tiles.xp.value.Text = PartyParts.commas(offer.xp * bonus)
-			tiles.coins.value.Text = PartyParts.commas(offer.coins)
+			tiles.xp.value.Text = Widgets.commas(offer.xp * bonus)
+			tiles.coins.value.Text = Widgets.commas(offer.coins)
 			tiles.full.value.Text = `{offer.fullLeft} of {offer.fullPerDay}`
 			tiles.full.value.TextColor3 = if offer.fullLeft > 0 then Theme.TEXT else Theme.BAD
 		end

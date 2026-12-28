@@ -1140,7 +1140,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	local function refresh()
 		local level = CharLevel.levelFromXp(getNumber("CharXp"))
 		WindowParts.fillHeader(header, level)
-		coinLabel.Text = tostring(getNumber("Coins"))
+		coinLabel.Text = Widgets.commas(getNumber("Coins"))
 		refreshItems()
 		refreshAvatar()
 		for _, stat: StatName in Config.STATS do
