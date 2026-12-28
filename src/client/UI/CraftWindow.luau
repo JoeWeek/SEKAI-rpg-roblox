@@ -125,7 +125,7 @@ function CraftWindow.new(options: Options): Window
 	local note = Widgets.label(needs, "", 14, Theme.MUTED)
 	note.Name = "Note"
 	note.LayoutOrder = 101
-	note.Size = UDim2.new(1, 0, 0, 0)
+	note.Size = UDim2.fromScale(1, 0)
 	note.AutomaticSize = Enum.AutomaticSize.Y
 	note.TextWrapped = true
 	Widgets.padding(note, 2, 8)
