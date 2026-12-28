@@ -98,23 +98,37 @@ local function buildFloor(mason: Masonry.Mason)
 		new.CanCollide = false
 		new.CanQuery = false
 	end
-	mason.drum("Floor", LOOKS.Floor, numbers.RADIUS + 5, 5, Vector3.new(0, -5, 0))
-	-- The outer floor (it burns in the last phase): long slabs round the edge.
+	-- (Stone thrown up by a hit takes this one's colour, so it's a slab's; the
+	-- dark of the joints is a skin on top.)
+	mason.drum("Floor", LOOKS.Slab, numbers.RADIUS + 5, 5, Vector3.new(0, -5, 0))
+	disc("OuterJoint", LOOKS.Joint, numbers.RADIUS + 5, 0.02)
+	-- The outer floor (it burns in the last phase): two rings of long slabs,
+	-- each as wide as its outer edge. They lap over each other towards the
+	-- middle, so every other one sits a hair higher, and a dark line covers
+	-- each seam.
 	local slabs = 36
 	for index = 1, slabs do
 		local turn = CFrame.Angles(0, index / slabs * math.pi * 2, 0)
 		for ring, deep in { 8.7, 8.7 } do
 			local out = numbers.FIRE_FROM + 1.4 + (ring - 0.5) * 9
-			local pick = fixed(index, ring)
 			local slab = mason.part(
 				"Slab",
-				if pick < 0.6 then LOOKS.Slab else LOOKS.SlabWarm,
-				Vector3.new(2 * out * math.tan(math.pi / slabs) - 0.3, 0.5, deep),
-				turn * CFrame.new(0, -0.16 + pick * 0.05, -out)
+				if fixed(index, ring) < 0.6 then LOOKS.Slab else LOOKS.SlabWarm,
+				Vector3.new(2 * (out + deep / 2) * math.tan(math.pi / slabs), 0.5, deep),
+				turn * CFrame.new(0, -0.16 + (index % 2) * 0.025, -out)
 			)
 			slab.CanCollide = false
 			slab.CanQuery = false
 		end
+		local seam = mason.part(
+			"FloorJoint",
+			LOOKS.Joint,
+			Vector3.new(0.3, 0.1, 17.7),
+			CFrame.Angles(0, (index - 0.5) / slabs * math.pi * 2, 0)
+				* CFrame.new(0, 0.08, -(numbers.FIRE_FROM + 1.4 + 9))
+		)
+		seam.CanCollide = false
+		seam.CanQuery = false
 	end
 	-- The middle, that never burns: rings of paler stone.
 	disc("InnerEdge", LOOKS.Trim, numbers.FIRE_FROM + 0.9, 0.13)
@@ -259,7 +273,7 @@ local function buildWalls(mason: Masonry.Mason)
 				Fittings.window(at, CFrame.new(0, 11, 0), 2.7, 23)
 			elseif FIRES[index] then
 				local coals = at.sconce(CFrame.new(0, 10.5, 0))
-				Flames.light(coals, 1.15, { range = 42, brightness = 0.95 })
+				Flames.light(coals, 1.15)
 			else
 				-- A blind arch.
 				at.arch(
@@ -372,6 +386,7 @@ function Arena.build(center: Vector3, parent: Instance?): Arena
 	buildFloor(mason)
 	buildWalls(mason)
 	buildDome(mason)
+	Fittings.moonlight(mason, Vector3.new(0, 56, 0), 56, 15)
 
 	local offsets = Castellan.pillarOffsets()
 	local pillars: { [number]: Model } = {}

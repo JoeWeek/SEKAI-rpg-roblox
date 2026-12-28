@@ -137,18 +137,45 @@ function Fittings.blade(mason: Masonry.Mason, pivot: Vector3, period: number, of
 	}
 	local rim = radius * 1.45
 	local wide = 2 * rim * math.tan(spread / plates) + 0.12
+	-- How deep the blade is: less towards its horns.
+	local function depthAt(angle: number): number
+		return radius * (1.05 - 0.62 * math.abs(angle / spread) ^ 1.6)
+	end
+	-- A point on its inner edge.
+	local function innerAt(angle: number): Vector3
+		local out = rim - depthAt(angle)
+		return Vector3.new(math.sin(angle) * out, -math.cos(angle) * out, 0)
+	end
 	for index = 1, plates do
 		local angle = -spread + (index - 0.5) * 2 * spread / plates
-		-- Shorter towards its horns.
-		local deep = radius * (1.05 - 0.62 * math.abs(angle / spread) ^ 1.6)
+		local deep = depthAt(angle)
+		local outer = math.min(deep, radius * 0.45)
 		local out = heart * CFrame.Angles(0, 0, angle)
 		parts.part(
 			"Plate",
 			LOOKS.IronThin,
-			Vector3.new(wide, deep, 0.55),
-			out * CFrame.new(0, -rim + deep / 2, 0)
+			Vector3.new(wide, outer, 0.55),
+			out * CFrame.new(0, -rim + outer / 2, 0)
 		)
+		if deep > outer + 0.1 then
+			parts.part(
+				"Plate",
+				LOOKS.IronThin,
+				Vector3.new(wide * (rim - outer) / rim, deep - outer + 0.1, 0.5),
+				out * CFrame.new(0, -rim + (outer + deep) / 2, 0)
+			)
+		end
 		parts.part("Edge", edge, Vector3.new(wide, 0.8, 0.26), out * CFrame.new(0, -rim - 0.3, 0))
+		-- A thick spine along the inner edge.
+		local step = spread / plates
+		local from, to = innerAt(angle - step), innerAt(angle + step)
+		local run = to - from
+		parts.part(
+			"Spine",
+			LOOKS.Rust,
+			Vector3.new(run.Magnitude + 0.35, 1, 0.9),
+			heart * CFrame.new((from + to) / 2) * CFrame.Angles(0, 0, math.atan2(run.Y, run.X))
+		)
 	end
 	parts.box(
 		"Heart",
@@ -248,6 +275,59 @@ function Fittings.window(mason: Masonry.Mason, frame: CFrame, half: number, tall
 			false
 	end
 	at.box("WindowSill", LOOKS.Trim, -half * 1.8, half * 1.8, -0.8, 0, -0.4, 1.5).CanCollide = false
+end
+
+local SHAFT = "rbxasset://textures/particles/smoke_main.dds" -- as in the mine's
+
+-- Moonlight coming down through a hole at `top`: a cold pool of light on the
+-- floor `drop` studs under it, and faint shafts spread over `wide` studs.
+function Fittings.moonlight(mason: Masonry.Mason, top: Vector3, drop: number, wide: number)
+	local color = Color3.fromRGB(150, 176, 232)
+	local function anchor(name: string, at: Vector3): Part
+		local part = mason.part(name, LOOKS.Hidden, Vector3.one, CFrame.new(at))
+		part.CanCollide = false
+		part.CanQuery = false
+		return part
+	end
+	local source = anchor("Moonlight", top)
+	local ground = anchor("MoonlightGround", top - Vector3.new(0, drop, 0))
+	local light = Instance.new("SpotLight")
+	light.Name = "MoonLight"
+	light.Face = Enum.NormalId.Bottom
+	light.Angle = 90
+	light.Range = 60
+	light.Brightness = 2.8
+	light.Color = color
+	light.Shadows = true
+	light.Parent = source
+
+	for index = 0, 3 do
+		local angle = index / 4 * math.pi * 2 + 0.5
+		local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * wide
+		local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+		from.Position = out * 0.45
+		to.Position = out + Vector3.new(wide * 0.3, 0, 0)
+		from.Parent = source
+		to.Parent = ground
+		local shaft = Instance.new("Beam")
+		shaft.Name = "MoonShaft"
+		shaft.Attachment0 = from
+		shaft.Attachment1 = to
+		shaft.Texture = SHAFT
+		shaft.Color = ColorSequence.new(color)
+		shaft.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.72),
+			NumberSequenceKeypoint.new(0.6, 0.84),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		shaft.LightEmission = 1
+		shaft.LightInfluence = 0
+		shaft.FaceCamera = true
+		shaft.Segments = 1
+		shaft.Width0 = wide * 0.35
+		shaft.Width1 = wide
+		shaft.Parent = source
+	end
 end
 
 -- A big iron shackle hanging open from `top` (the end of its chain).

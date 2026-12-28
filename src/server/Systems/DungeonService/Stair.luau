@@ -109,10 +109,10 @@ local function section(mason: Masonry.Mason, index: number, it: Section)
 			-- Fires at the foot of the flight.
 			local coals =
 				mason.brazier(Vector3.new(side * 18, y + RISE / 2 + 2.3, it.landing - 5.5), 1.35)
-			Flames.light(coals, 1.4, { range = 34, brightness = 0.95 })
+			Flames.light(coals, 1.4)
 		else
 			local coals = mason.brazier(Vector3.new(side * 15, y, it.to + 7), 1.5)
-			Flames.light(coals, 1.5, { range = 34, brightness = 0.95 })
+			Flames.light(coals, 1.5)
 		end
 	end
 	if not last then
@@ -181,7 +181,7 @@ function Stair.build(mason: Masonry.Mason): Stair
 		)
 	end
 	return {
-		start = mason.base * CFrame.new(0, 0, -10),
+		start = mason.base * CFrame.new(0, 0, -18),
 		ghosts = ghosts,
 		gate = gate,
 		exit = mason.base * CFrame.new(0, last.y, last.to - Fittings.DOOR_DEPTH),

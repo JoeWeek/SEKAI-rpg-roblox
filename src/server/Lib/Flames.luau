@@ -8,8 +8,8 @@
 
 export type Options = {
 	lit: boolean?, -- default true
-	brightness: number?, -- its light (default 1)
-	range: number?,
+	brightness: number?, -- its light (default 0.45)
+	range: number?, -- default 46
 	smoke: boolean?, -- default false
 }
 
@@ -24,7 +24,7 @@ local SMOKE = "rbxassetid://8073306083" -- 8x8
 
 local ORANGE = Color3.fromRGB(255, 53, 3)
 local EMBER = Color3.fromRGB(255, 132, 75)
-local LIGHT = Color3.fromRGB(255, 160, 96)
+local LIGHT = Color3.fromRGB(255, 194, 148)
 
 local Flames = {}
 
@@ -118,8 +118,8 @@ function Flames.light(coals: BasePart, scale: number, options: Options?): Fire
 	local light = Instance.new("PointLight")
 	light.Name = "FireLight"
 	light.Color = LIGHT
-	light.Brightness = wants.brightness or 1
-	light.Range = wants.range or 32
+	light.Brightness = wants.brightness or 0.45
+	light.Range = wants.range or 46
 	light.Shadows = false
 	light.Parent = source
 
@@ -128,7 +128,7 @@ function Flames.light(coals: BasePart, scale: number, options: Options?): Fire
 			each.Enabled = lit
 		end
 		light.Enabled = lit
-		coals.Color = if lit then Color3.fromRGB(255, 120, 40) else Color3.fromRGB(40, 36, 34)
+		coals.Color = if lit then Color3.fromRGB(196, 78, 24) else Color3.fromRGB(40, 36, 34)
 		coals.Material = if lit then Enum.Material.Neon else Enum.Material.Slate
 	end
 	set(wants.lit ~= false)

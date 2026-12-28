@@ -284,7 +284,7 @@ local function onBeat(dt: number)
 		if humanoid == nil or root == nil then
 			continue
 		end
-		if root.Position.Y < built.span.fallBelow then
+		if built.span.hasFallen(root.Position) then
 			fell(player, humanoid, built, now)
 			continue
 		end

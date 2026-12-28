@@ -273,7 +273,7 @@ local function topple(at: Vector3)
 			chunk.CFrame = CFrame.new(
 				at + out * radius * random:NextNumber(0, 0.7) + UP * (layer * 2.9 + 1.5)
 			) * CFrame.Angles(random:NextNumber(0, 0.5), angle, random:NextNumber(0, 0.5))
-			local shade = random:NextInteger(66, 100)
+			local shade = random:NextInteger(84, 128)
 			chunk.Color = Color3.fromRGB(shade, shade - 4, shade)
 			chunk.Material = Enum.Material.Slate
 			chunk.CanTouch = false

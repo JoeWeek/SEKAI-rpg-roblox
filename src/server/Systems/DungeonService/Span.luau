@@ -13,7 +13,7 @@ export type Span = {
 	start: CFrame, -- where a fall puts you back
 	ghosts: { CFrame },
 	blades: { Fittings.Blade },
-	fallBelow: number, -- world height: under this you've fallen
+	hasFallen: (at: Vector3) -> boolean, -- whether that's down in the chasm
 	gate: Fittings.Gate,
 	exit: CFrame,
 }
@@ -230,8 +230,8 @@ local function mist(mason: Masonry.Mason)
 		haze.Size = NumberSequence.new(38)
 		haze.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.3, 0.86),
-			NumberSequenceKeypoint.new(0.7, 0.86),
+			NumberSequenceKeypoint.new(0.3, 0.93),
+			NumberSequenceKeypoint.new(0.7, 0.93),
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		haze.Lifetime = NumberRange.new(9, 13)
@@ -321,6 +321,9 @@ function Span.build(mason: Masonry.Mason): Span
 		end
 	end
 
+	for _, z in { -70, -110 } do
+		Fittings.moonlight(mason, Vector3.new(0, HEIGHT - 4, z), HEIGHT - 4, 10)
+	end
 	cliffs(mason)
 	bridge(mason)
 	mist(mason)
@@ -369,12 +372,12 @@ function Span.build(mason: Masonry.Mason): Span
 	for _, at in { { 11, NEAR + 5 }, { 11, FAR - 5 } } do
 		for side = -1, 1, 2 do
 			local coals = mason.brazier(Vector3.new(side * at[1], 0, at[2]), 1.6)
-			Flames.light(coals, 1.6, { range = 40, brightness = 1 })
+			Flames.light(coals, 1.6)
 		end
 	end
 	for side = -1, 1, 2 do
 		local coals = mason.brazier(Vector3.new(side * 34, 0, -LENGTH + 9), 1.5)
-		Flames.light(coals, 1.5, { range = 36, brightness = 0.9 })
+		Flames.light(coals, 1.5)
 	end
 
 	local gate = Fittings.doorway(
@@ -386,10 +389,13 @@ function Span.build(mason: Masonry.Mason): Span
 		return mason.base * CFrame.new(x, 0.2, z) * CFrame.Angles(0, math.pi, 0)
 	end
 	return {
-		start = mason.base * CFrame.new(0, 0, -8),
+		start = mason.base * CFrame.new(0, 0, -17),
 		ghosts = { facingBack(-15, -168), facingBack(15, -168), facingBack(0, -177) },
 		blades = blades,
-		fallBelow = (mason.base * CFrame.new(0, -20, 0)).Position.Y,
+		hasFallen = function(at: Vector3): boolean
+			local offset = mason.base:PointToObjectSpace(at)
+			return offset.Y < -20 and offset.Z < 0 and offset.Z > -LENGTH
+		end,
 		gate = gate,
 		exit = mason.base * CFrame.new(0, 0, -LENGTH - Fittings.DOOR_DEPTH),
 	}

@@ -118,33 +118,34 @@ local function look(hex: string, material: Enum.Material, more: { [string]: any 
 	return table.freeze(made) :: Look
 end
 
--- The ruined castle's own colours (Workspace.Buildings.DungeonEntrance).
+-- The ruined castle's own colours (Workspace.Buildings.DungeonEntrance), a
+-- step lighter: in here the lamps are kept low so the ghosts aren't blown out.
 Masonry.LOOKS = table.freeze({
-	Wall = look("484648", Enum.Material.Slate),
-	WallDark = look("3e3c3e", Enum.Material.Slate),
-	Trim = look("625e5a", Enum.Material.Slate),
-	Joint = look("2c2a2c", Enum.Material.Slate, { shadow = false }),
-	Floor = look("2c2a2c", Enum.Material.Basalt, { shadow = false }),
-	Slab = look("3c3a3c", Enum.Material.Slate, { shadow = false }),
-	SlabWarm = look("44403e", Enum.Material.Slate, { shadow = false }),
-	SlabLight = look("4e4a48", Enum.Material.Slate, { shadow = false }),
-	Rock = look("343236", Enum.Material.Slate),
-	RockDark = look("28262b", Enum.Material.Slate),
-	Iron = look("32302f", Enum.Material.Metal),
-	IronThin = look("32302f", Enum.Material.Metal, { solid = false }),
-	Rust = look("5a3a2a", Enum.Material.CorrodedMetal, { shadow = false }),
+	Wall = look("646264", Enum.Material.Slate),
+	WallDark = look("565456", Enum.Material.Slate),
+	Trim = look("89837e", Enum.Material.Slate),
+	Joint = look("3d3a3d", Enum.Material.Slate, { shadow = false }),
+	Floor = look("3d3a3d", Enum.Material.Basalt, { shadow = false }),
+	Slab = look("545154", Enum.Material.Slate, { shadow = false }),
+	SlabWarm = look("5f5956", Enum.Material.Slate, { shadow = false }),
+	SlabLight = look("6d6764", Enum.Material.Slate, { shadow = false }),
+	Rock = look("48464b", Enum.Material.Slate),
+	RockDark = look("38353c", Enum.Material.Slate),
+	Iron = look("56524f", Enum.Material.Metal),
+	IronThin = look("56524f", Enum.Material.Metal, { solid = false }),
+	Rust = look("664638", Enum.Material.Metal, { shadow = false }),
 	Cloth = look("561216", Enum.Material.Fabric, { solid = false }),
 	ClothDark = look("3a0c10", Enum.Material.Fabric, { solid = false, shadow = false }),
 	ClothTrim = look("282422", Enum.Material.Fabric, { solid = false, shadow = false }),
 	Gold = look("7d6536", Enum.Material.SmoothPlastic, { solid = false, shadow = false }),
 	Void = look("0c0a0a", Enum.Material.SmoothPlastic, { shadow = false }),
-	Coals = look("ff7828", Enum.Material.Neon, { solid = false, shadow = false }),
-	Moonlit = look("9fb6d8", Enum.Material.Neon, {
+	Coals = look("c44e18", Enum.Material.Neon, { solid = false, shadow = false }),
+	Moonlit = look("565f70", Enum.Material.Neon, {
 		solid = false,
 		shadow = false,
-		transparency = 0.35,
+		transparency = 0.15,
 	}),
-	Hidden = look("3c3a3c", Enum.Material.Slate, { shadow = false, transparency = 1 }),
+	Hidden = look("545154", Enum.Material.Slate, { shadow = false, transparency = 1 }),
 })
 
 local LOOKS = Masonry.LOOKS

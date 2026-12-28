@@ -146,7 +146,7 @@ local function buildSide(hall: Masonry.Mason, side: number)
 		long("PilasterCap", LOOKS.Trim, s - 2.4, s + 2.4, 36, 37.6, -0.4, 2.7)
 		if pier % 2 == 1 then
 			local foot = Vector3.new(along(s), 0, 4.6)
-			Flames.light(mason.brazier(foot, 1.5), 1.5, { range = 40, brightness = 1 })
+			Flames.light(mason.brazier(foot, 1.5), 1.5)
 		end
 	end
 end

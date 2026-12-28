@@ -74,7 +74,7 @@ function Court.build(mason: Masonry.Mason): Court
 				19
 			)
 			local coals = mason.brazier(Vector3.new(side * 44, 0, MIDDLE - end_ * 36), 1.6)
-			Flames.light(coals, 1.6, { range = 38, brightness = 0.9 })
+			Flames.light(coals, 1.6)
 		end
 	end
 
@@ -138,6 +138,8 @@ function Court.build(mason: Masonry.Mason): Court
 	end
 
 	-- The great fire, on three round steps.
+	Fittings.moonlight(mason, Vector3.new(0, HEIGHT - 3, MIDDLE), HEIGHT - 4, 13)
+
 	for index, step in { { 17, 0.7 }, { 14, 1.4 }, { 11, 2.1 } } do
 		mason.drum(
 			"FireStep",
@@ -163,7 +165,7 @@ function Court.build(mason: Masonry.Mason): Court
 	end
 	local coals = mason.drum("GreatCoals", LOOKS.Coals, 4.7, 0.6, Vector3.new(0, 5.7, MIDDLE))
 	local fire =
-		Flames.light(coals, 4.2, { lit = false, range = 58, brightness = 1.5, smoke = true })
+		Flames.light(coals, 4.2, { lit = false, range = 60, brightness = 0.9, smoke = true })
 
 	-- Through to the throne hall.
 	local passageTop = 26
