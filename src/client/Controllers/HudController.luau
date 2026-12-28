@@ -65,6 +65,7 @@ local Consumables = require(script.Parent.Parent.UI.Consumables)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local ItemIcon = require(script.Parent.Parent.UI.ItemIcon)
+local ItemText = require(script.Parent.Parent.UI.ItemText)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -151,13 +152,6 @@ local function formatNumber(value: number): string
 	local text = tostring(math.floor(value))
 	local formatted = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	return (formatted:gsub("^,", ""))
-end
-
-local function formatStat(value: number): string
-	if value == math.floor(value) then
-		return tostring(value)
-	end
-	return string.format("%.1f", value)
 end
 
 local function getNumber(name: string, default: number?): number
@@ -855,8 +849,7 @@ local lastSkillLevelUp = -math.huge -- os.clock() of the last one
 local function showSkillLevelUp(skill: SkillName, newLevel: number, levelsGained: number)
 	local lines = {}
 	for _, stat: StatName in Config.SKILL_STATS[skill] do
-		local gain = levelsGained * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
-		table.insert(lines, `+{formatStat(gain)}% {Config.STAT_LABELS[stat] or stat}`)
+		table.insert(lines, ItemText.bonus(stat, levelsGained * Config.STAT_PER_SKILL_LEVEL[stat]))
 	end
 	lastSkillLevelUp = os.clock()
 	UiSounds.play("SkillLevelUp")

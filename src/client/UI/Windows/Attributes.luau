@@ -4,7 +4,8 @@
 -- One row per attribute with its points, what they add and the stats they
 -- raise. - and + try points out: every number shows what it would become.
 -- Confirm spends them (the SpendAP remote; CharacterLevelService checks).
--- What a point does is in Config.CLASS_ATTRIBUTES.
+-- What a point does is in Config.CLASS_ATTRIBUTES. Strength also shows what
+-- you hit for, and Intelligence your mana bar.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +13,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ItemText = require(script.Parent.Parent.ItemText)
+local PlayerStats = require(script.Parent.Parent.PlayerStats)
 local Popup = require(script.Parent.Parent.Popup)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
@@ -38,12 +41,13 @@ type Row = {
 }
 
 type Effect = { stat: StatName, each: number }
+type Adding = { [StatName]: number }
 
 local ROW_HEIGHT = 80
-local STAT_LEFT = 400
-local STAT_WIDTH = 230
--- Stats one attribute can raise, side by side.
-local STAT_COLUMNS = 2
+local STAT_LEFT = 410
+local STAT_WIDTH = 170
+-- Numbers beside an attribute.
+local STAT_COLUMNS = 3
 -- Seconds between points while + or - is held down.
 local HOLD_EVERY = 0.12
 -- Seconds to wait for the server's answer before Confirm works again.
@@ -58,7 +62,7 @@ local SHORT: { [AttributeName]: string } = {
 }
 
 local COLORS: { [AttributeName]: Color3 } = {
-	Strength = Theme.STAT_COLORS.Damage,
+	Strength = Theme.STAT_COLORS.Strength,
 	Vitality = Theme.STAT_COLORS.Health,
 	Agility = Theme.STAT_COLORS.Speed,
 	Intelligence = Theme.STAT_COLORS.Intelligence,
@@ -74,38 +78,48 @@ local function getNumber(name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
-local function format(value: number): string
-	return if math.abs(value - math.round(value)) < 0.05
-		then tostring(math.round(value))
-		else string.format("%.1f", value)
-end
-
-local function points(attribute: AttributeName): number
-	return getNumber(`AP_{attribute}`)
-end
+local points = PlayerStats.points
 
 -- What a point in it adds for the player's class, in the stats' order.
 local function effectsOf(attribute: AttributeName): { Effect }
 	local class = player:GetAttribute("CharacterClass")
-	local byAttribute = (Config.CLASS_ATTRIBUTES :: any)[class or "Warrior"]
+	local byStat = (Config.CLASS_ATTRIBUTES :: any)[class or "Warrior"][attribute]
 	local effects: { Effect } = {}
 	for _, stat: StatName in Config.STATS do
-		local each: number? = byAttribute[attribute][stat]
-		if each then
-			table.insert(effects, { stat = stat, each = each })
+		if byStat[stat] then
+			table.insert(effects, { stat = stat, each = byStat[stat] })
 		end
 	end
 	return effects
 end
 
--- The stat as it is now, and with `percent` more on it (see StatMath).
-local function statValues(stat: StatName, percent: number): (string, string)
-	local now = getNumber(`Stat_{stat}`)
-	if Config.POINT_STATS[stat] then
-		return `{format(now)}%`, `{format(now + percent)}%`
+type Shown = { name: string, now: string, after: string }
+
+-- The numbers beside an attribute: the stats it raises, as they are and with
+-- everything being tried out, then what they come to.
+local function shownFor(attribute: AttributeName, adding: Adding): { Shown }
+	local shown: { Shown } = {}
+	for _, effect in effectsOf(attribute) do
+		local stat: StatName = effect.stat
+		local now = PlayerStats.get(stat)
+		table.insert(shown, {
+			name = ItemText.stat(stat),
+			now = ItemText.value(stat, now),
+			after = ItemText.value(stat, now + (adding[stat] or 0)),
+		})
 	end
-	local current = math.max(1, getNumber(`StatPct_{stat}`))
-	return format(now), format(now * (current + percent) / current)
+	local total: ((Adding?) -> number)? = if attribute == "Strength"
+		then PlayerStats.totalDamage
+		elseif attribute == "Intelligence" then PlayerStats.totalMana
+		else nil
+	if total then
+		table.insert(shown, {
+			name = if attribute == "Strength" then "Total Damage" else "Total Mana",
+			now = ItemText.number(total(nil)),
+			after = ItemText.number(total(adding)),
+		})
+	end
+	return shown
 end
 
 -- `onChange` runs whenever points are tried out or taken back.
@@ -278,6 +292,15 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 			drop() -- they were spent or taken some other way
 		end
 
+		-- What everything tried out adds to each stat: two attributes can
+		-- raise the same one.
+		local adding: Adding = {}
+		for _, attribute: AttributeName in Config.ATTRIBUTES do
+			for _, effect in effectsOf(attribute) do
+				adding[effect.stat] = (adding[effect.stat] or 0) + trying[attribute] * effect.each
+			end
+		end
+
 		local rest = left()
 		for _, attribute: AttributeName in Config.ATTRIBUTES do
 			local row = rows[attribute]
@@ -290,21 +313,19 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 			light(row.more, rest > 0)
 
 			local bonuses = {}
-			local effects = effectsOf(attribute)
+			for _, effect in effectsOf(attribute) do
+				table.insert(bonuses, ItemText.bonus(effect.stat, total * effect.each))
+			end
+			local shown = shownFor(attribute, adding)
 			for column, text in row.stats do
-				local effect = effects[column]
-				if effect then
-					local label = Config.STAT_LABELS[effect.stat] or effect.stat
-					table.insert(bonuses, `+{format(total * effect.each)}% {label}`)
-					local now, after = statValues(effect.stat, extra * effect.each)
-					text.name.Text = label:upper()
-					text.value.Text = if extra > 0
-						then `{now} <font color="#{Theme.DIM:ToHex()}">›</font> <font color="#{hex}">{after}</font>`
-						else now
-				else
-					text.name.Text = ""
-					text.value.Text = ""
-				end
+				local stat = shown[column]
+				text.name.Text = if stat then stat.name:upper() else ""
+				text.value.Text = if stat == nil
+					then ""
+					elseif
+						extra > 0
+					then `{stat.now} <font color="#{Theme.DIM:ToHex()}">›</font> <font color="#{hex}">{stat.after}</font>`
+					else stat.now
 			end
 			row.bonus.Text = table.concat(bonuses, ", ")
 			row.bonus.TextColor3 = if extra > 0 then COLORS[attribute] else Theme.MUTED

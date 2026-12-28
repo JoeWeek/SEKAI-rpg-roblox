@@ -17,6 +17,8 @@ local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
+local ItemText = require(script.Parent.Parent.ItemText)
+local PlayerStats = require(script.Parent.Parent.PlayerStats)
 local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Parent.Widgets)
 local Attributes = require(script.Parent.Attributes)
@@ -65,17 +67,6 @@ local function formatNumber(value: number): string
 	local text = tostring(math.floor(value))
 	local formatted = text:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	return (formatted:gsub("^,", ""))
-end
-
-local function formatStat(value: number): string
-	if value == math.floor(value) then
-		return tostring(value)
-	end
-	return string.format("%.1f", value)
-end
-
-local function percent(value: number): string
-	return `{formatStat(value)}%`
 end
 
 local function nextUnlock(level: number): (string?, number)
@@ -190,13 +181,13 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	statsBox.Position = UDim2.fromOffset(0, CHARACTER_HEIGHT + 16)
 	statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, BODY_HEIGHT - CHARACTER_HEIGHT - 16)
 	Widgets.padding(statsContent, 18, 18)
-	-- Seven rows: 24 (title) + 7 * 32 + 7 * 8 (gaps) = 304 of the 314 there.
-	Widgets.list(statsContent, Enum.FillDirection.Vertical, 8)
+	-- Nine rows: 24 (title) + 9 * 27 + 9 * 5 (gaps) = 312 of the 314 there.
+	Widgets.list(statsContent, Enum.FillDirection.Vertical, 5)
 	Widgets.titleRule(statsContent, "Stats", 0)
 	local statValues: { [string]: TextLabel } = {}
-	local statPcts: { [string]: TextLabel } = {}
+	local statTotals: { [string]: TextLabel } = {}
 	for index, stat: StatName in Config.STATS do
-		local row = WindowParts.row(statsContent, 32, index)
+		local row = WindowParts.row(statsContent, 27, index)
 		local dot = Widgets.diamond(row, 7, Theme.STAT_COLORS[stat])
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
 		dot.Position = UDim2.new(0, 16, 0.5, 0)
@@ -205,18 +196,18 @@ function Profile.build(parent: Instance, close: () -> ()): View
 		name.AnchorPoint = Vector2.new(0, 0.5)
 		name.Position = UDim2.new(0, 28, 0.5, 0)
 		name.Size = UDim2.fromOffset(120, 18)
-		local pct = Widgets.label(row, "", 12, Theme.MUTED)
-		pct.AnchorPoint = Vector2.new(1, 0.5)
-		pct.Position = UDim2.new(1, -76, 0.5, 0)
-		pct.Size = UDim2.fromOffset(80, 16)
-		pct.TextXAlignment = Enum.TextXAlignment.Right
+		local total = Widgets.label(row, "", 12, Theme.MUTED)
+		total.AnchorPoint = Vector2.new(1, 0.5)
+		total.Position = UDim2.new(1, -76, 0.5, 0)
+		total.Size = UDim2.fromOffset(100, 16)
+		total.TextXAlignment = Enum.TextXAlignment.Right
 		local value = Widgets.label(row, "", 17, Theme.TEXT, Theme.FONT_HEAVY)
 		value.AnchorPoint = Vector2.new(1, 0.5)
 		value.Position = UDim2.new(1, -12, 0.5, 0)
 		value.Size = UDim2.fromOffset(60, 20)
 		value.TextXAlignment = Enum.TextXAlignment.Right
 		statValues[stat] = value
-		statPcts[stat] = pct
+		statTotals[stat] = total
 	end
 
 	local skillsBox, skillsContent = Widgets.panel(skillsPage, "Skills", true)
@@ -244,7 +235,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 		initial.Size = UDim2.fromScale(1, 1)
 		initial.TextXAlignment = Enum.TextXAlignment.Center
 
-		-- "COMBAT  +35% Damage" on one line.
+		-- "COMBAT  +35% Strength" on one line.
 		local nameLine = Widgets.make("Frame", {
 			Name = "NameLine",
 			Position = UDim2.fromOffset(76, 10),
@@ -320,17 +311,10 @@ function Profile.build(parent: Instance, close: () -> ()): View
 			else "Everything is unlocked"
 
 		for _, stat: StatName in Config.STATS do
-			local value = getNumber(`Stat_{stat}`)
-			if Config.POINT_STATS[stat] then
-				-- Already a %: no stat% beside it.
-				statValues[stat].Text = percent(value)
-				statPcts[stat].Text = ""
-			else
-				statValues[stat].Text = formatStat(value)
-				local pct = getNumber(`StatPct_{stat}`)
-				statPcts[stat].Text = if pct > 0 then percent(pct) else ""
-			end
+			statValues[stat].Text = ItemText.value(stat, PlayerStats.get(stat))
 		end
+		statTotals.Damage.Text = `Total {ItemText.number(PlayerStats.totalDamage())}`
+		statTotals.Mana.Text = `Total {ItemText.number(PlayerStats.totalMana())}`
 
 		for _, skill: SkillName in Config.SKILLS do
 			local row = skillRows[skill]
@@ -338,8 +322,10 @@ function Profile.build(parent: Instance, close: () -> ()): View
 			row.level.Text = `LV {level}`
 			local bonuses = {}
 			for _, stat: StatName in Config.SKILL_STATS[skill] do
-				local gain = level * Config.STAT_PERCENT_PER_SKILL_LEVEL[stat]
-				table.insert(bonuses, `+{percent(gain)} {Config.STAT_LABELS[stat] or stat}`)
+				table.insert(
+					bonuses,
+					ItemText.bonus(stat, level * Config.STAT_PER_SKILL_LEVEL[stat])
+				)
 			end
 			row.bonus.Text = table.concat(bonuses, ", ")
 			row.xp.Text = if skillNeeded > 0

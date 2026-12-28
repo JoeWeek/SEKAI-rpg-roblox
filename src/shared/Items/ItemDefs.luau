@@ -80,6 +80,7 @@ local function add(row: ItemTypes.ItemRow, source: string)
 	local name = row.name
 	local weaponId: string? = nil
 	local class: Types.ClassName? = nil
+	local stats: { [Types.StatName]: number }? = row.stats
 	if row.kind == "Weapon" then
 		local weapon = Weapons.get(row.id)
 		assert(weapon, `ItemDefs: weapon {row.id} isn't in the Weapons catalog`)
@@ -87,6 +88,12 @@ local function add(row: ItemTypes.ItemRow, source: string)
 		slot = "Weapon"
 		weaponId = weapon.id
 		class = weapon.class
+		local all: { [Types.StatName]: number } = if stats then table.clone(stats) else {}
+		all["Damage" :: Types.StatName] = weapon.damage
+		stats = all
+	end
+	if stats then
+		table.freeze(stats)
 	end
 	assert(name, `ItemDefs: {row.id} needs a name`)
 	assert(not isGear or slot ~= nil, `ItemDefs: {row.id} is gear, so it needs a slot`)
@@ -104,8 +111,7 @@ local function add(row: ItemTypes.ItemRow, source: string)
 		stack = math.max(1, math.floor(stack)),
 		sellable = row.sellable ~= false,
 		slot = slot,
-		stats = row.stats,
-		bonus = row.bonus,
+		stats = stats,
 		requires = row.requires,
 		tool = row.tool,
 		toolPower = row.toolPower or 1,
@@ -206,12 +212,6 @@ end
 -- True for things that can go on the hotbar (consumables and tools).
 function ItemDefs.canHotbar(def: ItemDef): boolean
 	return def.kind == "Consumable" or def.kind == "Tool"
-end
-
--- The weapon's damage, for weapons.
-function ItemDefs.damage(def: ItemDef): number?
-	local weapon = if def.weapon then Weapons.get(def.weapon) else nil
-	return if weapon then weapon.damage else nil
 end
 
 table.freeze(ItemDefs)

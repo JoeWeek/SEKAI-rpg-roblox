@@ -11,20 +11,22 @@ local CombatMath = {}
 -- Damage randomness: +/- 5%.
 CombatMath.DAMAGE_VARIANCE = 0.05
 
--- Fraction of damage that gets through `defense`. 100 Defense halves damage.
+-- Fraction of damage that gets through `defense` (%): hits are divided by
+-- 100% + Defense, so Health lasts that much longer. 100% Defense halves
+-- every hit.
 function CombatMath.defenseMultiplier(defense: number): number
 	return 100 / (100 + math.max(defense, 0))
 end
 
 -- Damage of one hit. `roll` is a random number in [0, 1] (server picks it).
 function CombatMath.hitDamage(
-	damageStat: number,
+	damage: number, -- the attacker's total (StatMath.totalDamage)
 	multiplier: number,
 	defense: number,
 	roll: number
 ): number
 	local variance = 1 + (roll * 2 - 1) * CombatMath.DAMAGE_VARIANCE
-	local amount = damageStat * multiplier * variance * CombatMath.defenseMultiplier(defense)
+	local amount = damage * multiplier * variance * CombatMath.defenseMultiplier(defense)
 	return math.max(1, math.floor(amount + 0.5))
 end
 
