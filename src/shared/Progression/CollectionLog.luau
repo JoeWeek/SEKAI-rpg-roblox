@@ -44,7 +44,16 @@ local PAGES: { Page } = {
 		id = "Forge",
 		name = "The Forge",
 		level = 3,
-		items = { "CopperSword", "CopperPickaxe", "CopperAxe", "CopperSickle" },
+		items = {
+			"CopperSword",
+			"CopperPickaxe",
+			"CopperAxe",
+			"CopperSickle",
+			"CopperRing",
+			"WoodenBuckler",
+			"SteelLongsword",
+			"IronHelm",
+		},
 	},
 	{
 		id = "Castle",

@@ -8,6 +8,8 @@
 --   popup.open(anchorPart)   shows it; it closes by itself if you walk
 --                            more than `reach` studs from anchorPart, die,
 --                            or press the close key (G / Backspace)
+--   popup.openWhenClear(part)  the same, once whatever has the screen now is
+--                            gone (the talk that led here is still closing)
 --   popup.close()
 --   popup.onClosed = function() ... end
 --
@@ -37,6 +39,7 @@ export type Popup = {
 	reach: number,
 	onClosed: (() -> ())?,
 	open: (anchor: BasePart?) -> (),
+	openWhenClear: (anchor: BasePart?) -> (),
 	close: () -> (),
 	isOpen: () -> boolean,
 }
@@ -48,6 +51,7 @@ local Popup = {}
 local TITLE_HEIGHT = WindowParts.HEADER_HEIGHT
 local GAP = 10
 local MARGIN = 60
+local CLEAR_WAIT = 3 -- seconds openWhenClear waits before giving up
 
 function Popup.new(name: string, size: Vector2, title: string): Popup
 	local gui = Widgets.make("ScreenGui", {
@@ -177,6 +181,30 @@ function Popup.new(name: string, size: Vector2, title: string): Popup
 		end
 	end
 
+	local waiting = 0
+	local function openWhenClear(at: BasePart?)
+		waiting += 1
+		if HudEvents.openWindow == nil or HudEvents.openWindow == name then
+			open(at)
+			return
+		end
+		local ticket = waiting
+		local stopWaiting: () -> ()
+		stopWaiting = HudEvents.windowChanged:connect(function(window)
+			if window == nil then
+				stopWaiting()
+				-- Deferred, so everyone else hears that the last window
+				-- closed before they hear that this one opened.
+				task.defer(function()
+					if ticket == waiting then
+						open(at)
+					end
+				end)
+			end
+		end)
+		task.delay(CLEAR_WAIT, stopWaiting)
+	end
+
 	popup = {
 		gui = gui,
 		root = root,
@@ -184,6 +212,7 @@ function Popup.new(name: string, size: Vector2, title: string): Popup
 		reach = Config.INTERACT.DISTANCE + 8,
 		onClosed = nil,
 		open = open,
+		openWhenClear = openWhenClear,
 		close = close,
 		isOpen = function()
 			return shown

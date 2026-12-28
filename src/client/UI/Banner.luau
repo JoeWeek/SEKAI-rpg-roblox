@@ -170,7 +170,6 @@ function Banner.show(news: News)
 	task.spawn(function()
 		while #waiting > 0 do
 			if HudEvents.openWindow ~= nil then
-				HudEvents.windowChanged:wait()
 				task.wait(0.3)
 				continue
 			end

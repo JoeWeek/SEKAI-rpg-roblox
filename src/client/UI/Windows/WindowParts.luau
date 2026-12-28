@@ -182,6 +182,46 @@ function WindowParts.fillHeader(header: Header, level: number)
 		`{if typeof(class) == "string" then class else "Adventurer"} · Lv {level}`
 end
 
+-- A coin: the mark in front of every amount of money.
+function WindowParts.coin(parent: Instance, size: number): Frame
+	local coin = Widgets.make("Frame", {
+		Name = "Coin",
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Parent = parent,
+	})
+	Widgets.corner(coin, size // 2)
+	Widgets.gradient(coin, Color3.fromHex("#e6bd63"), Color3.fromHex("#9a6a24"))
+	Widgets.stroke(coin, Color3.fromHex("#5c3d14"), 1, 0)
+	return coin
+end
+
+-- The coins your character has, kept up to date.
+function WindowParts.purse(parent: Instance): Frame
+	local purse = Widgets.make("Frame", {
+		Name = "Coins",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 24),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	Widgets.list(purse, Enum.FillDirection.Horizontal, 7, nil, Enum.VerticalAlignment.Center)
+	Widgets.padding(purse, 6, 0)
+	WindowParts.coin(purse, 16).LayoutOrder = 1
+	local label = Widgets.label(purse, "0", 18, Theme.TEXT, Theme.FONT_BOLD)
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(0, 22)
+	label.LayoutOrder = 2
+	local player = Players.LocalPlayer
+	local function show()
+		local coins = player:GetAttribute("Coins")
+		label.Text = Widgets.commas(if typeof(coins) == "number" then coins else 0)
+	end
+	player:GetAttributeChangedSignal("Coins"):Connect(show)
+	show()
+	return purse
+end
+
 -- "◆ TITLE ◆" plate.
 function WindowParts.titlePlate(parent: Instance, text: string): Frame
 	local box, content = Widgets.panel(parent, "TitlePlate", true)

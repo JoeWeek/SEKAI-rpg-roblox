@@ -150,6 +150,20 @@ function IconShapes.loaf(crust: Color3): Look
 	}
 end
 
+-- A clay mug of tea.
+function IconShapes.mug(tea: Color3): Look
+	local clay = Color3.fromRGB(150, 104, 74)
+	return {
+		upright(0.95, 0.9, Vector3.new(0, -0.05, 0), clay, Enum.Material.Slate),
+		upright(0.12, 1, Vector3.new(0, 0.4, 0), clay:Lerp(Color3.new(1, 1, 1), 0.15)),
+		upright(0.06, 0.8, Vector3.new(0, 0.46, 0), tea, Enum.Material.Glass),
+		-- The handle.
+		part(Vector3.new(0.34, 0.12, 0.16), Vector3.new(0.56, 0.2, 0), clay, Enum.Material.Slate),
+		part(Vector3.new(0.34, 0.12, 0.16), Vector3.new(0.56, -0.25, 0), clay, Enum.Material.Slate),
+		part(Vector3.new(0.12, 0.56, 0.16), Vector3.new(0.72, -0.03, 0), clay, Enum.Material.Slate),
+	}
+end
+
 -- A sprig: two leaves on a stem.
 function IconShapes.sprig(color: Color3): Look
 	return {

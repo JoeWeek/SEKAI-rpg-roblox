@@ -38,6 +38,7 @@
 --   /give <item> [count]   put an item in your bag, by id or name, e.g.
 --                          /give iron sword, /give potion 20. No item lists
 --                          every item id
+--   /coins <amount>        add coins, e.g. /coins 500
 --   /items                 one of every item (a stack of each stackable
 --                          one), to see the Inventory full
 --   /clearbag              empty your bag (worn gear stays on)
@@ -69,6 +70,7 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local Landmarks = require(ReplicatedStorage.Shared.World.Landmarks)
 local CastellanService = require(script.Parent.CastellanService)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
+local CoinService = require(script.Parent.CoinService)
 local DiscoveryService = require(script.Parent.DiscoveryService)
 local DungeonService = require(script.Parent.DungeonService)
 local EquipmentService = require(script.Parent.EquipmentService)
@@ -411,6 +413,15 @@ commands.give = function(player, args)
 	end
 end
 
+commands.coins = function(player, args)
+	local amount = parseNumber(args[2])
+	if amount == nil or not CoinService.add(player, amount) then
+		say(player, "usage: /coins <amount>")
+		return
+	end
+	say(player, `+{math.floor(amount)} coins (now {CoinService.get(player)})`)
+end
+
 -- How many of each stackable item /items hands out.
 local SAMPLE_COUNTS: { [string]: number } = {
 	Consumable = 12,
@@ -548,7 +559,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /party, /chest, /give, /items, /clearbag, /cleardrops, /quest, /find, /log"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /party, /chest, /give, /coins, /items, /clearbag, /cleardrops, /quest, /find, /log"
 	)
 end
 

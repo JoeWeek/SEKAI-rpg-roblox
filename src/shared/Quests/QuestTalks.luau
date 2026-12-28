@@ -51,7 +51,7 @@ local TALKS: { [string]: QuestTalk } = {
 		declined = "Take your time. The ghosts won't.",
 		active = "The Smith first. Then John at the quarry, for copper and coal. Go on.",
 		done = {
-			"Look at that! Ten copper, five coal, and not a single complaint. You're hired! I'm joking. Mostly.",
+			"Look at that! Eight copper, four coal, and not a single complaint. You're hired! I'm joking. Mostly.",
 		},
 	},
 
@@ -59,15 +59,15 @@ local TALKS: { [string]: QuestTalk } = {
 	FireAndTimber = {
 		offer = {
 			"Now, raw ore makes a lousy sword. See the furnace, just west of here? Two copper and a coal go in, a shiny bar comes out.",
-			"The Smith wants five bars, and wood for the grip. Oliver in the west woods can sort you out with an axe.",
+			"The Smith wants four bars, and wood for the grip. Oliver in the west woods can sort you out with an axe.",
 		},
 		yes = "On it.",
 		accepted = "Splendid! And if a few more rocks happen to break on your way out, well, I won't stop you.",
 		no = "Maybe later.",
 		declined = "Of course, of course. Rest up. The rocks and I will be right here.",
-		active = "Five copper bars from the furnace, then wood from Oliver out west. Easy! For you, I mean.",
+		active = "Four copper bars from the furnace, then wood from Oliver out west. Easy! For you, I mean.",
 		done = {
-			"Five bars. Clean ones. And good oak.",
+			"Four bars. Clean ones. And good oak.",
 			"John had you do his digging, didn't he. Hm. It made you stronger. Don't tell him I said that.",
 		},
 	},
@@ -76,7 +76,7 @@ local TALKS: { [string]: QuestTalk } = {
 	TheCopperSword = {
 		offer = {
 			"You're carrying everything a copper sword needs. I could make it for you. I won't. Your hands, your sword.",
-			"Five bars, two logs. Work my forge and you walk out with a blade that's yours.",
+			"Four bars, two logs. Work my forge and you walk out with a blade that's yours.",
 		},
 		yes = "Let's do it.",
 		accepted = "Good. Strike while it's hot, and don't rush the edge. Then show Tyson.",

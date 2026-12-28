@@ -96,14 +96,14 @@ local LIST: { Quest } = {
 			{
 				kind = "Gain",
 				ids = { "CopperOre" },
-				count = 10,
+				count = 8,
 				text = "Mine copper ore",
 				where = "CopperRocks",
 			},
 			{
 				kind = "Gain",
 				ids = { "Coal" },
-				count = 5,
+				count = 4,
 				text = "Mine coal",
 				where = "CopperRocks",
 			},
@@ -123,7 +123,7 @@ local LIST: { Quest } = {
 			{
 				kind = "Gain",
 				ids = { "CopperBar" },
-				count = 5,
+				count = 4,
 				text = "Smelt copper bars",
 				where = "Furnace",
 			},
@@ -152,7 +152,7 @@ local LIST: { Quest } = {
 		turnIn = "CombatTrainer",
 		requires = { "FireAndTimber" },
 		level = 2,
-		summary = "Five bars, two logs and your own two hands. Forge your first real sword at the Smith.",
+		summary = "Four bars, two logs and your own two hands. Forge your first real sword at the Smith.",
 		objectives = {
 			{
 				kind = "Have",

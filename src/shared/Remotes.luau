@@ -17,6 +17,11 @@
 --   Notice         server -> owner   (text)          a short message on screen
 --   FurnaceRequest client -> server  (kind, ...)     see SmeltingService
 --   FurnaceEvent   server -> owner   (kind, ...)     open the Furnace window, progress
+--   ForgeRequest   client -> server  (kind, ...)     see ForgeService
+--   ForgeEvent     server -> owner   (kind, ...)     open the Forge window, progress
+--   StoreRequest   client -> server  (kind, itemId, count)  buy or sell; see StoreService
+--   StoreEvent     server -> owner   (kind, ...)     open the store, a trade went through
+--   UseItem        both ways         eat or drink an item; see ConsumableService
 --   FishingRequest client -> server  (kind, ...)     cast, hook, reel; see FishingService
 --   FishingEvent   server -> clients (kind, ...)     bobbers, bites, catches
 --   QuestBoardEvent server -> owner  (board)         open the quest board up close
@@ -48,6 +53,11 @@ export type RemoteName =
 	| "Notice"
 	| "FurnaceRequest"
 	| "FurnaceEvent"
+	| "ForgeRequest"
+	| "ForgeEvent"
+	| "StoreRequest"
+	| "StoreEvent"
+	| "UseItem"
 	| "FishingRequest"
 	| "FishingEvent"
 	| "QuestBoardEvent"

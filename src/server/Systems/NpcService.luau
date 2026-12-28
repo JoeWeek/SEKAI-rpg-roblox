@@ -372,6 +372,12 @@ function NpcService.getModel(id: string): Model?
 	return models[id]
 end
 
+-- That NPC's root part, if it's in the world: where to measure reach from.
+function NpcService.rootOf(id: string): BasePart?
+	local model = models[id]
+	return if model then rootOf(model) else nil
+end
+
 -- True if the player's character has learned `lesson` from an NPC.
 function NpcService.knows(player: Player, lesson: string): boolean
 	local character = PlayerDataService.getActiveCharacter(player)
