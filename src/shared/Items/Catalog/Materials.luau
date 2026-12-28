@@ -23,7 +23,7 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Iron Ore",
 		kind = "Material",
 		rarity = "Uncommon",
-		note = "Smelt two with two lumps of coal into an iron bar.",
+		note = "Smelt two with a lump of coal into an iron bar.",
 		icon = IconShapes.ore(Color3.fromRGB(150, 110, 95)),
 	},
 	{

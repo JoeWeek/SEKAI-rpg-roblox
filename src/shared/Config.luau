@@ -59,14 +59,16 @@ table.freeze(CLASSES)
 -- added to it (POINT_STATS add their bonus on instead). Damage's flat value
 -- comes from the weapon held (this one is only used with no weapon);
 -- Health also gets CHAR_HP_PER_LEVEL per character level. Speed is the walk
--- speed (Roblox's default is 16; SEKAI walks 1.5x faster).
+-- speed (Roblox's default is 16; SEKAI walks 1.5x faster). Intelligence is
+-- the size of the mana bar. No flat value may be 0, or the % from its skill
+-- would do nothing.
 local CLASS_BASE_STATS: { [ClassName]: Types.Stats } = {
 	Warrior = {
 		Damage = 10,
 		Health = 100,
-		Defense = 0,
+		Defense = 10,
 		Speed = 24,
-		Intelligence = 0,
+		Intelligence = 100,
 		CritChance = 5,
 		CritDamage = 50,
 	},
@@ -81,7 +83,7 @@ local STAT_PERCENT_PER_SKILL_LEVEL: { [StatName]: number } = {
 	Health = 2.5, -- from Farming
 	Defense = 2.5, -- from Mining; each Defense point cuts damage taken (see CombatMath)
 	Speed = 2.5, -- from Foraging; WalkSpeed, so Foraging 100 = 24 * 3.5 = 84
-	Intelligence = 2.5, -- from Artisanry (provisional, no effect yet)
+	Intelligence = 2.5, -- from Artisanry (provisional); the biggest mana bar
 	CritDamage = 2.5, -- from Fishing; Fishing 100 = 50 + 250 = 300% extra on a crit
 	CritChance = 0.2, -- from Fishing; Fishing 100 = 5 + 20 = 25% of hits crit
 }
@@ -128,8 +130,9 @@ local UNLOCK_LEVELS: { [Types.Feature]: number } = {
 }
 table.freeze(UNLOCK_LEVELS)
 
--- Stamina and mana. Max values are flat for now (gear or levels may raise
--- them later).
+-- Stamina and mana. The mana bar's size is the Intelligence stat (see
+-- CLASS_BASE_STATS), so Artisanry makes it bigger. What each ability costs
+-- is its manaCost in Combat/WarriorKit.
 local VITALS = {
 	MAX_STAMINA = 100,
 	STAMINA_REGEN = 25, -- per second, once STAMINA_REGEN_DELAY has passed
@@ -138,8 +141,8 @@ local VITALS = {
 	-- Run dry and you can't sprint again until stamina is back up to this.
 	SPRINT_RESTART_STAMINA = 20,
 	DODGE_STAMINA_COST = 25,
-	MAX_MANA = 100,
-	MANA_REGEN = 4, -- per second
+	MAX_MANA = 100, -- until the character's stats are worked out
+	MANA_REGEN = 6, -- per second: a new character's empty bar fills in 17 s
 }
 table.freeze(VITALS)
 
@@ -242,6 +245,10 @@ table.freeze(TOOL_TIERS)
 --           stage ("Mature" when it can be chopped); Client TreeController
 --           draws them. Some trees start the server part-grown.
 --
+-- XP is balanced by time, not by node: steady work at any skill's first
+-- resources pays roughly 13,000 to 20,000 XP an hour, so skill level 10
+-- takes about an hour. Crops fall in one quick cut, so each pays little.
+--
 -- In the place, a node is a Model with the CollectionService tag
 -- "GatherNode" and a NodeType attribute naming one of these.
 export type GatherNodeType = {
@@ -300,7 +307,7 @@ local FRUIT_TREE_CHOP: ChopSpec = {
 	tier = 2,
 	hits = 4,
 	skill = "Foraging",
-	xp = 12,
+	xp = 24,
 	item = "Logs",
 	amount = { 1, 2 },
 	stages = TREE_STAGES,
@@ -315,10 +322,10 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Mining",
 		tier = 1,
 		hits = 3,
-		xp = 15,
+		xp = 25,
 		item = "CopperOre",
 		amount = { 1, 2 },
-		regrow = 60,
+		regrow = 30,
 		parts = "Ore",
 	},
 	CoalRock = {
@@ -327,10 +334,10 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Mining",
 		tier = 0,
 		hits = 3,
-		xp = 12,
+		xp = 20,
 		item = "Coal",
 		amount = { 1, 3 },
-		regrow = 60,
+		regrow = 30,
 		parts = "Ore",
 		vanish = true,
 	},
@@ -342,10 +349,10 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Mining",
 		tier = 2,
 		hits = 4,
-		xp = 30,
+		xp = 45,
 		item = "IronOre",
 		amount = { 1, 2 },
-		regrow = 75,
+		regrow = 40,
 		parts = "Ore",
 	},
 	Wheat = {
@@ -354,7 +361,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Farming",
 		tier = 2,
 		hits = 1,
-		xp = 8,
+		xp = 5,
 		item = "Wheat",
 		amount = { 1, 2 },
 		regrow = 45,
@@ -368,7 +375,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Farming",
 		tier = 1,
 		hits = 1,
-		xp = 10,
+		xp = 4,
 		item = "Corn",
 		amount = { 1, 2 },
 		regrow = 45,
@@ -382,7 +389,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Foraging",
 		tier = 0,
 		hits = 2,
-		xp = 8,
+		xp = 12,
 		item = "Berries",
 		amount = { 2, 4 },
 		regrow = 40,
@@ -394,7 +401,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Farming",
 		tier = 0,
 		hits = 2,
-		xp = 10,
+		xp = 12,
 		item = "Apple",
 		amount = { 1, 3 },
 		regrow = 60,
@@ -409,7 +416,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Foraging",
 		tier = 1,
 		hits = 4,
-		xp = 14,
+		xp = 26,
 		item = "Logs",
 		amount = { 1, 3 },
 		regrow = 0,
@@ -422,7 +429,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Foraging",
 		tier = 2,
 		hits = 7,
-		xp = 30,
+		xp = 50,
 		item = "Logs",
 		amount = { 3, 5 },
 		regrow = 0,
@@ -436,7 +443,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Foraging",
 		tier = 0,
 		hits = 1,
-		xp = 6,
+		xp = 15,
 		item = "Blackberries",
 		amount = { 2, 4 },
 		regrow = 120,
@@ -449,7 +456,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Foraging",
 		tier = 0,
 		hits = 1,
-		xp = 10,
+		xp = 25,
 		item = "Elderberries",
 		amount = { 2, 3 },
 		regrow = 150,
@@ -462,7 +469,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		skill = "Foraging",
 		tier = 0,
 		hits = 1,
-		xp = 8,
+		xp = 15,
 		item = "WildPlum",
 		amount = { 1, 3 },
 		regrow = 120,
@@ -601,11 +608,11 @@ export type FishType = {
 }
 
 local FISH: { FishType } = {
-	{ item = "Perch", weight = 50, xp = 10, speed = 0.45, dart = 0.35, pull = 1.15 },
-	{ item = "BrookTrout", weight = 25, xp = 14, speed = 0.7, dart = 0.6, pull = 1 },
-	{ item = "SilverPike", weight = 15, xp = 22, speed = 1.0, dart = 1.1, pull = 0.95 },
-	{ item = "MossbackCarp", weight = 7, xp = 34, speed = 0.6, dart = 0.5, pull = 0.6 },
-	{ item = "GhostfinEel", weight = 3, xp = 60, speed = 1.35, dart = 1.8, pull = 0.85 },
+	{ item = "Perch", weight = 50, xp = 45, speed = 0.45, dart = 0.35, pull = 1.15 },
+	{ item = "BrookTrout", weight = 25, xp = 60, speed = 0.7, dart = 0.6, pull = 1 },
+	{ item = "SilverPike", weight = 15, xp = 100, speed = 1.0, dart = 1.1, pull = 0.95 },
+	{ item = "MossbackCarp", weight = 7, xp = 150, speed = 0.6, dart = 0.5, pull = 0.6 },
+	{ item = "GhostfinEel", weight = 3, xp = 300, speed = 1.35, dart = 1.8, pull = 0.85 },
 }
 for _, fish in FISH do
 	table.freeze(fish)
@@ -707,7 +714,7 @@ local Config = {
 	LOCOMOTION_ANIMATIONS = LOCOMOTION_ANIMATIONS,
 
 	-- Stamina and mana (VitalsService). Both refill on their own. Stamina
-	-- pays for sprinting and dodging; nothing spends mana yet.
+	-- pays for sprinting and dodging, mana for abilities.
 	VITALS = VITALS,
 
 	-- Bag size, stacking and dropped items.

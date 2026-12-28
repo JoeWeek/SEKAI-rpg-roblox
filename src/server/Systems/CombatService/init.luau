@@ -15,7 +15,9 @@
 --
 -- The client never sends a target or a damage number, so it can't fake one.
 --
--- Dodging costs stamina (VitalsService); with too little it does nothing.
+-- Dodging costs stamina and abilities cost mana (VitalsService, and each
+-- move's manaCost); with too little they do nothing. The Sword Throw pays
+-- when it's let go, so giving up on aiming one is free.
 --
 -- Attacks need the sword drawn (dodging doesn't). The client sends "Draw"
 -- when the draw animation reaches the hilt, and "Sheathe" to put it away;
@@ -388,6 +390,14 @@ local function releaseThrow(player: Player)
 		return
 	end
 	local move = WarriorKit.moveFor("Throw", 1)
+	-- (They had enough when they started aiming, and it only refills.)
+	if not VitalsService.trySpend(player, "Mana", move.manaCost) then
+		state.move = nil
+		state.moveToken = nil
+		state.busyUntil = now
+		fireOthers(player, "Action", player, "Cancel")
+		return
+	end
 	-- How far the wind-up got before the button was let go (it waits at
 	-- AIM_TIME while held).
 	local wound = math.clamp(now - since, 0, SwordThrow.AIM_TIME)
@@ -477,6 +487,11 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 	if action == "Ultimate" and state.ultCharge < WarriorKit.ULT_COST then
 		return
 	end
+	-- (A combo's swings are all free.)
+	local manaCost = WarriorKit.moveFor(action, 1).manaCost
+	if not VitalsService.has(player, "Mana", manaCost) then
+		return
+	end
 
 	-- Start exactly when the last move (and this action's cooldown) allow.
 	local startAt = math.max(now, freeAt, state.readyAt[action] or 0)
@@ -498,6 +513,7 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 		return
 	end
 
+	VitalsService.trySpend(player, "Mana", manaCost)
 	state.busyUntil = startAt + move.duration
 	state.readyAt[action] = startAt + move.cooldown
 	if action == "Light" then

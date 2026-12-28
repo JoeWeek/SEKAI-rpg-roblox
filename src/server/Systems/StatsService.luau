@@ -1,7 +1,8 @@
 --!strict
 -- StatsService: works out each player's stats (Damage, Health, Defense,
 -- Speed, Intelligence, Crit Chance, Crit Damage) and applies them:
---   Health -> Humanoid.MaxHealth, Speed -> Humanoid.WalkSpeed.
+--   Health -> Humanoid.MaxHealth, Speed -> Humanoid.WalkSpeed,
+--   Intelligence -> the size of the mana bar (VitalsService).
 -- Damage, Defense and the crit stats are read by combat through getStats().
 --
 -- Every stat = flat value * stat% / 100, with all % bonuses added into
@@ -27,6 +28,7 @@ local EquipmentService = require(script.Parent.EquipmentService)
 local InventoryService = require(script.Parent.InventoryService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
+local VitalsService = require(script.Parent.VitalsService)
 
 type Stats = Types.Stats
 type StatName = Types.StatName
@@ -74,6 +76,7 @@ local function recompute(player: Player, fullHeal: boolean)
 		player:SetAttribute(`StatPct_{stat}`, tidy((percent :: any)[stat]))
 	end
 	applyToHumanoid(player, stats, fullHeal)
+	VitalsService.setMaxMana(player, stats.Intelligence)
 end
 
 -- Current stats, or nil if the player hasn't loaded yet.
