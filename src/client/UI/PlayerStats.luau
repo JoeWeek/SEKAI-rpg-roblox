@@ -6,11 +6,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Types = require(ReplicatedStorage.Shared.Types)
-local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local StatMath = require(ReplicatedStorage.Shared.Progression.StatMath)
 
 type AttributeName = Types.AttributeName
-type ItemDef = ItemDefs.ItemDef
 type StatName = Types.StatName
 
 local player = Players.LocalPlayer
@@ -50,18 +48,12 @@ function PlayerStats.totalMana(more: { [StatName]: number }?): number
 	)
 end
 
--- What you'd hit for with `def` in place of `worn` (what's in its slot now).
-function PlayerStats.damageWith(def: ItemDef, worn: ItemDef?): number
-	local change: { [StatName]: number } = {}
-	if def.stats then
-		for stat: StatName, value in def.stats do
-			change[stat] = value
-		end
-	end
-	if worn and worn.stats then
-		for stat: StatName, value in worn.stats do
-			change[stat] = (change[stat] or 0) - value
-		end
+-- What you'd hit for with gear that gives `new` in place of gear that gives
+-- `worn` (what's in its slot now). See Enhance.stats for what gear gives.
+function PlayerStats.damageWith(new: { [StatName]: number }, worn: { [StatName]: number }): number
+	local change: { [StatName]: number } = table.clone(new)
+	for stat: StatName, value in worn do
+		change[stat] = (change[stat] or 0) - value
 	end
 	return PlayerStats.totalDamage(change)
 end

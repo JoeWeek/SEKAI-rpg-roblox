@@ -47,10 +47,12 @@ export type Stats = {
 }
 
 -- One pile of an item: `n` of item `id` (see Shared/Items/ItemDefs). Gear
--- never stacks, so it's always n = 1.
+-- never stacks, so it's always n = 1, and it can be enhanced: `plus` is its
+-- level, 1 to 10 (nil = +0; see Shared/Items/Enhance).
 export type ItemStack = {
 	id: string,
 	n: number,
+	plus: number?,
 }
 
 -- Where a character's items are (see Shared/Items/Bag). Saved as is, so

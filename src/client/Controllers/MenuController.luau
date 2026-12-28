@@ -53,6 +53,7 @@ for _, name in
 		"ControlsPage",
 		"CollectionLog",
 		"Attributes",
+		"EnhancePopup",
 		"Inventory",
 		"Profile",
 		"Skills",

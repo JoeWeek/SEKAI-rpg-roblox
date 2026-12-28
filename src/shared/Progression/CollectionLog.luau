@@ -80,6 +80,19 @@ local PAGES: { Page } = {
 			"GoldTrimSword",
 		},
 	},
+	{
+		id = "GhostTrinkets",
+		name = "Haunted Trinkets",
+		level = 8,
+		items = {
+			"RestlessBand",
+			"MournersRing",
+			"WispRing",
+			"WardensLocket",
+			"HollowEye",
+			"DriftersCharm",
+		},
+	},
 }
 
 local pageOf: { [string]: Page } = {}

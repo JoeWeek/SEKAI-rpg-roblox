@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Enhance = require(ReplicatedStorage.Shared.Items.Enhance)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -77,7 +78,7 @@ local function getFolder(): Folder
 end
 
 local function label(def: ItemDefs.ItemDef?, stack: Stack): string
-	local name = if def then def.name else stack.id
+	local name = if def then Enhance.name(def, stack.plus) else stack.id
 	return if stack.n > 1 then `{name} x{stack.n}` else name
 end
 
@@ -147,7 +148,7 @@ local function onTriggered(drop: Drop, player: Player)
 	then
 		return
 	end
-	local taken = (pickUp :: PickUp)(player, { id = drop.stack.id, n = drop.stack.n })
+	local taken = (pickUp :: PickUp)(player, table.clone(drop.stack))
 	if taken <= 0 then
 		return
 	end
@@ -226,7 +227,7 @@ local function place(owner: Player, stack: Stack, near: Vector3, ignore: { Insta
 	local dropped: Drop = {
 		model = model,
 		prompt = prompt,
-		stack = { id = stack.id, n = stack.n },
+		stack = table.clone(stack),
 		ownerId = owner.UserId,
 		characterId = characterIdOf(owner),
 		publicAt = now + Config.ITEMS.DROP_PRIVATE_TIME,

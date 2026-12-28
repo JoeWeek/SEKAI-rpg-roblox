@@ -149,10 +149,8 @@ end
 -- damage. They land where it died, and for the first minute only their
 -- owner sees them.
 local function dropItems(state: MobState)
-	local drops = state.def.drops
-	if drops == nil then
-		return
-	end
+	local drops: { MobTypes.Drop } = state.def.drops or {}
+	local treasure = state.def.treasure
 	local ground = state.root.Position - Vector3.new(0, state.rootOffset.Y, 0)
 	for player, amount in state.damageBy do
 		if earned(state, player, amount) then
@@ -161,6 +159,10 @@ local function dropItems(state: MobState)
 					local count = random:NextInteger(drop.min, drop.max)
 					InventoryService.dropAt(player, drop.item, count, ground)
 				end
+			end
+			if treasure and random:NextNumber() < treasure.chance then
+				local item = treasure.items[random:NextInteger(1, #treasure.items)]
+				InventoryService.dropAt(player, item, 1, ground)
 			end
 		end
 	end

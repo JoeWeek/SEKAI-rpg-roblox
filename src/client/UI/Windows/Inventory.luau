@@ -11,8 +11,11 @@
 --     bag -> hotbar 2-0   bind a consumable or tool to that key
 --     hotbar -> hotbar    swap two keys; hotbar -> anywhere else clears it
 --     anything -> outside the window   drop it on the ground
---   Click (or right-click) an item for a small menu: Equip / Unequip, Use,
---   Add to hotbar / Remove from hotbar, Drop one, Drop all.
+--   Click (or right-click) an item for a small menu: Enhance, Equip /
+--   Unequip, Use, Add to hotbar / Remove from hotbar, Drop one, Drop all.
+--
+-- Enhance opens a box of its own over the window (EnhancePopup). Gear shows
+-- how far it's enhanced ("+3") in the corner of its slot.
 --
 -- Hover any item for its tooltip: stats, how it compares with what you
 -- wear, what it needs, and what's in the stack.
@@ -31,6 +34,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Bag = require(ReplicatedStorage.Shared.Items.Bag)
+local Enhance = require(ReplicatedStorage.Shared.Items.Enhance)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local Consumables = require(script.Parent.Parent.Consumables)
@@ -43,6 +47,7 @@ local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
 local Widgets = require(script.Parent.Parent.Widgets)
+local EnhancePopup = require(script.Parent.EnhancePopup)
 local WindowParts = require(script.Parent.WindowParts)
 
 type StatName = Types.StatName
@@ -175,6 +180,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	local drag: Drag? = nil
 	local filter: ItemDefs.ItemKind? = nil
 	local menu: WindowParts.ContextMenu
+	local popup = EnhancePopup.build(root)
 
 	-- Builds the inside of a slot: the 3D icon, a gem for items with no
 	-- look, and the stack count.
@@ -455,38 +461,39 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 
 	-- Tooltips ------------------------------------------------------------------
 
-	local function compareLines(def: ItemDef, lines: { TooltipLine })
+	local function compareLines(def: ItemDef, plus: number, lines: { TooltipLine })
 		local slotName = def.slot
 		if slotName == nil then
 			return
 		end
 		local worn = Items.data().equipped[slotName]
 		local wornDef = if worn then ItemDefs.get(worn.id) else nil
-		if wornDef == nil then
+		if worn == nil or wornDef == nil then
 			table.insert(lines, { text = "Nothing worn there yet", color = Theme.DIM, size = 12 })
 			return
 		end
-		if wornDef.id == def.id then
+		local wornPlus = worn.plus or 0
+		if wornDef.id == def.id and wornPlus == plus then
 			return
 		end
+		local newStats = Enhance.stats(def, plus)
+		local wornStats = Enhance.stats(wornDef, wornPlus)
+		local wornName = Enhance.name(wornDef, wornPlus)
 		local any = false
 		for _, stat: StatName in Config.STATS do
-			local new = if def.stats then def.stats[stat] or 0 else 0
-			local old = if wornDef.stats then wornDef.stats[stat] or 0 else 0
+			local new = newStats[stat] or 0
+			local old = wornStats[stat] or 0
 			if new ~= old then
 				any = true
 				table.insert(lines, {
-					text = `{ItemText.bonus(stat, new - old)} vs {wornDef.name}`,
+					text = `{ItemText.bonus(stat, new - old)} vs {wornName}`,
 					color = if new > old then Theme.GOOD else Theme.BAD,
 					size = 12,
 				})
 			end
 		end
 		if not any then
-			table.insert(
-				lines,
-				{ text = `Same stats as {wornDef.name}`, color = Theme.DIM, size = 12 }
-			)
+			table.insert(lines, { text = `Same stats as {wornName}`, color = Theme.DIM, size = 12 })
 		end
 	end
 
@@ -503,21 +510,26 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			})
 			return
 		end
+		local plus = stack.plus or 0
 		local kind = ItemDefs.KIND_LABELS[def.kind] or def.kind
 		local slotName = def.slot
 		local where = if slotName and def.kind ~= "Weapon"
 			then ` · {ItemDefs.SLOT_LABELS[slotName]}`
 			else ""
 		local lines: { TooltipLine } = {
-			{ text = def.name, color = rarityColor(def), size = 15, title = true },
+			{ text = Enhance.name(def, plus), color = rarityColor(def), size = 15, title = true },
 			{ text = `{def.rarity} {kind}{where}`, color = Theme.MUTED, size = 12 },
 		}
-		for _, text in ItemText.effects(def) do
+		for _, text in ItemText.effects(def, plus) do
 			table.insert(lines, { text = text, color = Theme.TEXT, size = 14 })
 		end
 		if def.weapon then
 			local worn = Items.data().equipped.Weapon
-			local total = PlayerStats.damageWith(def, if worn then ItemDefs.get(worn.id) else nil)
+			local wornDef = if worn then ItemDefs.get(worn.id) else nil
+			local total = PlayerStats.damageWith(
+				Enhance.stats(def, plus),
+				if worn and wornDef then Enhance.stats(wornDef, worn.plus) else {}
+			)
 			table.insert(lines, {
 				text = `Hits for {ItemText.number(total)} with your bonuses`,
 				color = Theme.MUTED,
@@ -525,7 +537,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			})
 		end
 		if spot.kind ~= "equip" and not (spot.kind == "hotbar" and spot.index == 1) then
-			compareLines(def, lines)
+			compareLines(def, plus, lines)
 		end
 		local need = def.requires
 		if need then
@@ -618,6 +630,17 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		end
 	end
 
+	-- What the corner of a slot says: how far gear is enhanced, or how many
+	-- there are.
+	local function cornerText(stack: Stack?): string?
+		if stack == nil then
+			return nil
+		elseif stack.plus then
+			return `+{stack.plus}`
+		end
+		return if stack.n ~= 1 then tostring(stack.n) else nil
+	end
+
 	local function matches(stack: Stack?): boolean
 		if filter == nil or stack == nil then
 			return true
@@ -648,7 +671,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			local slot = shown[index]
 			cell.spot.index = slot or free
 			local stack = if slot then Bag.get(data, slot) else nil
-			drawCell(cell, stack, false, if stack and stack.n > 1 then tostring(stack.n) else nil)
+			drawCell(cell, stack, false, cornerText(stack))
 			local key = cell.key
 			if key then
 				local hotbarSlot = if stack then Hotbar.slotOf(stack.id) else nil
@@ -664,15 +687,14 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			if stack then
 				worn += 1
 			end
-			drawCell(cell, stack, false, nil)
+			drawCell(cell, stack, false, cornerText(stack))
 		end
 		filledLabel.Text = `{worn} of {#ItemDefs.EQUIP_SLOTS} slots`
 
-		for slot, cell in hotbarCells do
+		for _, cell in hotbarCells do
 			local stack = stackAt(cell.spot)
 			local empty = stack ~= nil and stack.n <= 0
-			local countText = if stack and slot > 1 and stack.n ~= 1 then tostring(stack.n) else nil
-			drawCell(cell, stack, empty, countText)
+			drawCell(cell, stack, empty, cornerText(stack))
 		end
 		local current = drag
 		paintTargets(if current and current.ghost then cellAt(pointer()) else nil)
@@ -709,7 +731,18 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			return
 		end
 		local def = ItemDefs.get(stack.id)
+		local plus = stack.plus or 0
 		local options: { WindowParts.MenuOption } = {}
+		if def and Enhance.can(def) and spot.kind ~= "hotbar" then
+			local worn = spot.kind == "equip"
+			table.insert(options, {
+				label = "Enhance",
+				run = function()
+					popup.open(def.id, plus, worn)
+				end,
+				blocked = if plus >= Enhance.MAX then "Max level" else nil,
+			})
+		end
 		if spot.kind == "hotbar" then
 			table.insert(options, {
 				label = "Remove from hotbar",
@@ -800,7 +833,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		end
 		tooltip.hide()
 		UiSounds.play("Hover")
-		menu.open(if def then def.name else stack.id, rarityColor(def), options, at)
+		local title = if def then Enhance.name(def, plus) else stack.id
+		menu.open(title, rarityColor(def), options, at)
 	end
 
 	-- Dragging --------------------------------------------------------------------
@@ -941,7 +975,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	for _, cell in cells do
 		local spot = cell.spot
 		cell.button.MouseEnter:Connect(function()
-			if drag ~= nil or menu.isOpen() then
+			if drag ~= nil or menu.isOpen() or popup.isOpen() then
 				return
 			end
 			cell.button.BackgroundColor3 = Theme.SLOT_HOVER
@@ -955,7 +989,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			tooltip.hide()
 		end)
 		cell.button.InputBegan:Connect(function(input)
-			if not isPress(input) or drag ~= nil then
+			if not isPress(input) or drag ~= nil or popup.isOpen() then
 				return
 			end
 			local stack = stackAt(spot)
@@ -965,13 +999,13 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			drag = {
 				-- A copy: a bag cell's slot can change while you drag.
 				from = { kind = spot.kind, index = spot.index },
-				stack = { id = stack.id, n = stack.n },
+				stack = table.clone(stack),
 				start = pointer(input),
 				ghost = nil,
 			}
 		end)
 		cell.button.MouseButton2Click:Connect(function()
-			if drag == nil then
+			if drag == nil and not popup.isOpen() then
 				openMenu(spot, pointer())
 			end
 		end)
@@ -999,6 +1033,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		refresh = refresh,
 		closed = function()
 			endDrag()
+			popup.close()
 			menu.close()
 			tooltip.hide()
 		end,

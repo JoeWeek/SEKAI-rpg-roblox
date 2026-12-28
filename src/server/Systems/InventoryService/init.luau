@@ -24,6 +24,7 @@
 --                                             a player (what a mob drops)
 --   changed, equippedChanged, heldChanged     Signal<Player>
 --   given                                     Signal<Player, itemId, count>
+--   enhanced                                  Signal<Player, itemId, plus>
 --
 -- Clients ask through the InventoryRequest remote: (seq, action, ...).
 --   "Sync"                          send me my inventory
@@ -36,10 +37,16 @@
 --   "SwapHotbar", a, b              swap two hotbar keys
 --   "Hold", hotbarSlot              take the tool on that key in hand, or
 --                                   put it away if it's already in hand
+--   "Enhance", itemId, plus, worn   take a piece of gear from +plus to the
+--                                   next level, for its Enhance.cost. By
+--                                   item and level, not slot: the bag can
+--                                   shift before the server hears of it, and
+--                                   pressing twice can't pay twice
 -- After any request the owner gets the whole inventory back through
 -- InventorySync: { bag, equipped, hotbar, held, ack = last seq handled,
--- notice = a line to show if something didn't work }. The client shows its
--- own moves straight away and takes the server's word when that arrives.
+-- notice = a line to show if something didn't work, enhanced = { id, plus }
+-- if a piece of gear just reached that level }. The client shows its own
+-- moves straight away and takes the server's word when that arrives.
 --
 -- Player attribute "HeldItem": id of the tool in hand (nil = none).
 
@@ -50,8 +57,10 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Bag = require(ReplicatedStorage.Shared.Items.Bag)
+local Enhance = require(ReplicatedStorage.Shared.Items.Enhance)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
+local CoinService = require(script.Parent.CoinService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 local HeldTool = require(script.HeldTool)
@@ -81,10 +90,14 @@ InventoryService.heldChanged = Signal.new() :: Signal.Signal<Player>
 -- from the ground, so dropping it again and again can't fill a quest.
 InventoryService.given = Signal.new() :: Signal.Signal<Player, string, number>
 
+-- (player, itemId, plus) Fires when a player enhances a piece of gear.
+InventoryService.enhanced = Signal.new() :: Signal.Signal<Player, string, number>
+
 local syncRemote: RemoteEvent
 local acks: { [Player]: number } = {}
 local syncQueued: { [Player]: boolean } = {}
 local notices: { [Player]: string } = {}
+local justEnhanced: { [Player]: { id: string, plus: number } } = {}
 local held: { [Player]: string } = {}
 
 local function dataFor(player: Player): CharacterData?
@@ -107,6 +120,8 @@ local function queueSync(player: Player)
 		end
 		local notice = notices[player]
 		notices[player] = nil
+		local enhanced = justEnhanced[player]
+		justEnhanced[player] = nil
 		syncRemote:FireClient(player, {
 			bag = data.bag,
 			equipped = data.equipped,
@@ -114,6 +129,7 @@ local function queueSync(player: Player)
 			held = held[player],
 			ack = acks[player] or 0,
 			notice = notice,
+			enhanced = enhanced,
 		})
 	end)
 end
@@ -383,6 +399,19 @@ function InventoryService.equipItem(player: Player, itemId: string): (boolean, s
 	return true, nil
 end
 
+-- Dev command /enhance: everything the player wears to +`plus`, for free.
+function InventoryService.setWornPlus(player: Player, plus: number)
+	local data = dataFor(player)
+	if data == nil then
+		return
+	end
+	local level = Enhance.clean(plus)
+	for _, stack in data.equipped do
+		stack.plus = if level > 0 then level else nil
+	end
+	afterChange(player, data, true)
+end
+
 -- Requests ---------------------------------------------------------------------
 
 local function isWhole(value: unknown): boolean
@@ -454,7 +483,7 @@ HANDLERS.DropBag = function(player, data, from, count)
 		return { changed = false }
 	end
 	if not WorldDrops.spawn(player, taken, character) then
-		Bag.addPartial(data, taken.id, taken.n) -- couldn't drop: put it back
+		Bag.addStack(data, taken) -- couldn't drop: put it back
 		return { changed = false }
 	end
 	return { changed = true }
@@ -513,6 +542,35 @@ HANDLERS.Hold = function(player, data, slot)
 	return { changed = false }
 end
 
+HANDLERS.Enhance = function(player, data, itemId, plus, worn)
+	local def = if typeof(itemId) == "string" then ItemDefs.get(itemId) else nil
+	if def == nil or not isWhole(plus) then
+		return { changed = false }
+	end
+	local stack = Bag.findGear(data, def.id, plus, worn == true)
+	local cost = Enhance.cost(def, plus)
+	if stack == nil or cost == nil then
+		return { changed = false }
+	end
+	if Bag.count(data, cost.item) < cost.count then
+		local material = ItemDefs.get(cost.item)
+		return {
+			changed = false,
+			notice = `You need more {if material then material.name else cost.item}.`,
+		}
+	end
+	if not CoinService.spend(player, cost.coins) then
+		return { changed = false, notice = "You need more coins." }
+	end
+	Bag.remove(data, cost.item, cost.count)
+	local to = plus + 1
+	stack.plus = to
+	justEnhanced[player] = { id = def.id, plus = to }
+	SkillsService.grantXp(player, "Artisanry", cost.xp)
+	InventoryService.enhanced:fire(player, def.id, to)
+	return { changed = true, equipped = worn == true }
+end
+
 local function onRequest(player: Player, seq: unknown, action: unknown, ...: any)
 	if isWhole(seq) then
 		acks[player] = seq :: number
@@ -548,7 +606,7 @@ local function pickUp(player: Player, stack: Types.ItemStack): number
 	if data == nil then
 		return 0
 	end
-	local added = Bag.addPartial(data, stack.id, stack.n)
+	local added = Bag.addStack(data, stack)
 	if added <= 0 then
 		notify(player, "Your bag is full.")
 		return 0
@@ -589,6 +647,7 @@ function InventoryService.start()
 		acks[player] = nil
 		syncQueued[player] = nil
 		notices[player] = nil
+		justEnhanced[player] = nil
 		held[player] = nil
 	end)
 end

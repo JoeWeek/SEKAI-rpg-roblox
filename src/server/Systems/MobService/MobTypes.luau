@@ -73,9 +73,22 @@ export type MobType = {
 	walk: Walk?, -- moves about; needs a `template` with a jointed rig
 	strike: MobStrike?, -- what a mob that walks attacks with
 	drops: { Drop }?,
+	-- One more roll, for one of these items (each as likely).
+	treasure: { chance: number, items: { string } }?,
 	-- Bosses also pay character XP (BossKill, and BossFirstKill once) to
 	-- everyone who damaged them. Regular mobs (nil) give none.
 	boss: { id: string, level: number }?,
+}
+
+-- What new players hope an Elite Ghost leaves behind: a first ring or
+-- amulet, each good for a different stat (Items/Catalog/Accessories).
+local GHOST_ACCESSORIES = {
+	"RestlessBand",
+	"MournersRing",
+	"WispRing",
+	"WardensLocket",
+	"HollowEye",
+	"DriftersCharm",
 }
 
 local MobTypes: { [string]: MobType } = {
@@ -173,6 +186,7 @@ local MobTypes: { [string]: MobType } = {
 			{ item = "Leather", chance = 1, min = 2, max = 3 },
 			{ item = "KiteShield", chance = 0.03, min = 1, max = 1 },
 		},
+		treasure = { chance = 0.08, items = GHOST_ACCESSORIES },
 	},
 }
 

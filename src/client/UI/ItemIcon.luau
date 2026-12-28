@@ -8,6 +8,9 @@
 -- Each draws a copy of the real model, so whatever the player holds or
 -- wears is what shows. None updates by itself: call again when the model
 -- changes.
+--
+-- The viewport's camera ends up with its Focus on the item's middle, so a
+-- window can turn it round the item.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -109,6 +112,7 @@ function ItemIcon.weapon(viewport: ViewportFrame, source: Model): boolean
 	end
 	local distance = radius / math.sin(math.rad(ICON_FOV / 2)) * 0.8
 	camera.CFrame = CFrame.lookAt(center + Vector3.new(0, 0, distance), center)
+	camera.Focus = CFrame.new(center)
 	clone.Parent = viewport
 	return true
 end
@@ -147,6 +151,7 @@ function ItemIcon.item(viewport: ViewportFrame, def: ItemDefs.ItemDef): boolean
 	local radius = math.max(size.Magnitude / 2, 0.3)
 	local distance = radius / math.sin(math.rad(ICON_FOV / 2)) * 0.9
 	camera.CFrame = CFrame.lookAt(box.Position + Vector3.new(0, 0, distance), box.Position)
+	camera.Focus = CFrame.new(box.Position)
 	model.Parent = viewport
 	return true
 end

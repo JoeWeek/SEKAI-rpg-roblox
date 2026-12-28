@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Enhance = require(ReplicatedStorage.Shared.Items.Enhance)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 
 type ItemDef = ItemDefs.ItemDef
@@ -13,7 +14,7 @@ type StatName = Types.StatName
 
 local ItemText = {}
 
--- 5 -> "5", 5.25 -> "5.3"
+-- A total, to one decimal: 5 -> "5", 5.25 -> "5.3"
 function ItemText.number(value: number): string
 	local rounded = math.round(value * 10) / 10
 	return if rounded == math.round(rounded)
@@ -32,9 +33,10 @@ function ItemText.stat(stat: StatName): string
 	return Config.STAT_LABELS[stat] or stat
 end
 
--- A stat's value: "15" (Damage), "10%" (Strength).
+-- A stat's value: "15" (Damage), "10%" (Strength), "15.75" (to two
+-- decimals, or one level of enhancing small gear wouldn't show).
 function ItemText.value(stat: StatName, value: number): string
-	local number = ItemText.number(value)
+	local number = tostring(math.round(value * 100) / 100)
 	return if Config.PERCENT_STATS[stat] then `{number}%` else number
 end
 
@@ -45,11 +47,12 @@ function ItemText.bonus(stat: StatName, value: number): string
 end
 
 -- What it gives, a line each: "+15 Damage", "+10% Strength",
--- "Restores 50 health".
-function ItemText.effects(def: ItemDef): { string }
+-- "Restores 50 health". `plus` is how far it's enhanced.
+function ItemText.effects(def: ItemDef, plus: number?): { string }
 	local lines: { string } = {}
+	local stats = Enhance.stats(def, plus)
 	for _, stat: StatName in Config.STATS do
-		local value = if def.stats then def.stats[stat] else nil
+		local value = stats[stat]
 		if value then
 			table.insert(lines, ItemText.bonus(stat, value))
 		end
