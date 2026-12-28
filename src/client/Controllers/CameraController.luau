@@ -33,16 +33,16 @@ local CROSSHAIRS = {
 
 -- The chevron, centred on the mouse: each arm runs 45 degrees down from
 -- the tip, ARM_SPAN to the side.
-local ARM_SPAN = 13
-local LINE = 2.25 -- white line thickness
+local ARM_SPAN = 10
+local LINE = 2 -- white line thickness
 local WHITE = Color3.new(1, 1, 1)
 local SHADOW = Color3.new(0, 0, 0)
 -- Shadow layers under the line, faintest first: extra thickness,
 -- transparency. Stacked, they fade out like a soft drop shadow.
 local SHADOW_LAYERS: { { extra: number, transparency: number } } = {
-	{ extra = 6.5, transparency = 0.9 },
-	{ extra = 4.5, transparency = 0.75 },
-	{ extra = 2, transparency = 0.5 },
+	{ extra = 5, transparency = 0.9 },
+	{ extra = 3.5, transparency = 0.75 },
+	{ extra = 1.5, transparency = 0.5 },
 }
 
 local player = Players.LocalPlayer
