@@ -22,8 +22,10 @@
 --   /mobs off | on         take the castle's ghosts away, or bring them back
 --   /mob <type>            spawn one mob in front of you, e.g. /mob elite ghost
 --                          (it doesn't come back once it dies)
---   /boss [off]            go to the Castellan's arena (it's built far from the
---                          map); off brings you back and removes it
+--   /dungeon [room] [off]  go into the castle dungeon (it's built far from the
+--                          map). A room number skips ahead: 1 stair, 2 hall,
+--                          3 bridge, 4 court, 5 boss. off brings you back
+--   /boss [off]            straight to the Castellan, same as /dungeon 5
 --   /boss <percent>        set his health, e.g. /boss 31 to see the last phase
 --   /boss <attack>         his next attack, e.g. /boss hook. Names: cleave,
 --                          hook, slam, ward, whirl, fire
@@ -54,6 +56,7 @@ local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local CastellanService = require(script.Parent.CastellanService)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
+local DungeonService = require(script.Parent.DungeonService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local InventoryService = require(script.Parent.InventoryService)
 local WorldDrops = require(script.Parent.InventoryService.WorldDrops)
@@ -305,14 +308,28 @@ commands.mob = function(player, args)
 	end
 end
 
+commands.dungeon = function(player, args)
+	local option = (args[2] or ""):lower()
+	local room = parseNumber(args[2])
+	if option == "off" then
+		DungeonService.leave(player)
+		say(player, "back from the dungeon")
+	elseif option == "" or (room and room >= 1 and room <= 5) then
+		say(player, "going into the dungeon (/dungeon off brings you back)")
+		DungeonService.enter(player, if room then math.floor(room) else nil)
+	else
+		say(player, "usage: /dungeon, /dungeon <1 to 5>, /dungeon off")
+	end
+end
+
 commands.boss = function(player, args)
 	local option = (args[2] or ""):lower()
 	if option == "" then
-		say(player, "going to the Castellan's arena (/boss off brings you back)")
-		CastellanService.enter(player)
+		say(player, "going to the Castellan (/boss off brings you back)")
+		DungeonService.enter(player, 5)
 	elseif option == "off" then
-		CastellanService.leave(player)
-		say(player, "back from the arena")
+		DungeonService.leave(player)
+		say(player, "back from the dungeon")
 	else
 		local percent = parseNumber(args[2])
 		local ok = if percent

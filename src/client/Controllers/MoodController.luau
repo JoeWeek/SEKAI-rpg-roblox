@@ -3,7 +3,8 @@
 --
 -- The light set in Lighting (sun, ambient, haze, colour) is the open world's
 -- look, tuned by hand in Studio. Some places have their own mood on top of it:
--- the mine's caves go dark and lamp-lit, the castle goes dim, hazy and red.
+-- the mine's caves go dark and lamp-lit, the castle goes dim, hazy and red,
+-- and the dungeon under it is firelight and cold moonlight.
 -- Each mood has invisible boxes in the world, tagged with its `tag`. As the
 -- camera goes into one, the light eases from the world's look to the mood's,
 -- and back again on the way out. Display only, on this client.
@@ -95,6 +96,29 @@ local MOODS: { { name: string, mood: Mood } } = {
 				offset = 0,
 				color = Color3.fromRGB(20, 20, 24),
 				decay = Color3.fromRGB(14, 14, 18),
+			},
+		},
+	},
+	{
+		-- (DungeonController also makes it night in there.)
+		name = "Dungeon",
+		mood = {
+			tag = "DungeonZone",
+			seconds = 0.6,
+			depth = 0,
+			look = {
+				brightness = 1.4,
+				sun = Color3.fromRGB(120, 140, 200),
+				ambient = Color3.fromRGB(70, 72, 92),
+				outdoor = Color3.fromRGB(70, 74, 100),
+				exposure = 0.1,
+				density = 0.3,
+				haze = 0.6,
+				glare = 0,
+				offset = 0,
+				color = Color3.fromRGB(38, 40, 58),
+				decay = Color3.fromRGB(20, 20, 32),
+				saturation = -0.05,
 			},
 		},
 	},

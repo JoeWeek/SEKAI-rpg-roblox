@@ -1,22 +1,19 @@
 --!strict
 -- CastellanService: the summit dungeon's boss, Castellan Morvane.
 --
--- For now he lives in a plain grey arena built far from the map the first
--- time someone goes there (/boss in Studio, see DevCommands), and nothing in
--- the live game leads to it. The dungeon will put him in his throne hall.
+-- DungeonService builds his throne hall (Arena) at the end of the dungeon
+-- and calls open() to put him in it. In Studio, /boss takes you there.
 --
 --   Brain     which attack comes next (pure, no game objects)
 --   Fight     one fight: runs the attacks, decides every hit
 --   Mover     moves him (server-owned physics, so it looks smooth)
 --   Timeline  when each attack's events land, read from the animations
 --   Rig       stand-in models until the finished ones exist
---   Arena     the grey arena and its pillars
+--   Arena     the throne hall and its pillars
 --
 -- The numbers are in Shared/Combat/Castellan; what clients draw is in
--- Client/Controllers/BossController. While you're in the arena, dying brings
--- you back to its entrance.
+-- Client/Controllers/BossController.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Castellan = require(ReplicatedStorage.Shared.Combat.Castellan)
@@ -27,17 +24,13 @@ local Fight = require(script.Fight)
 local Rig = require(script.Rig)
 local Timeline = require(script.Timeline)
 
-local ARENA_AT = Vector3.new(-6000, 400, -6000) -- far from everything on the map
 local COMBAT_XP = 600 -- shared by the damage each player did
 local BODY_TIME = 5 -- seconds before his body is cleared away
 
 local CastellanService = {}
 
 local bossEvent: RemoteEvent
-local arena: Arena.Arena? = nil
 local fight: Fight.Fight? = nil
--- Players in the arena, and where they came from.
-local visitors: { [Player]: CFrame } = {}
 
 local function send(player: Player?, kind: string, ...: any)
 	if player then
@@ -47,77 +40,23 @@ local function send(player: Player?, kind: string, ...: any)
 	end
 end
 
-local function placeCharacter(player: Player, at: CFrame)
-	local character = player.Character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if character == nil or root == nil or not root:IsA("BasePart") then
-		return
-	end
-	-- Load that part of the world for them first (it may be far away).
-	pcall(function()
-		player:RequestStreamAroundAsync(at.Position, 5)
-	end)
-	if character.Parent then
-		character:PivotTo(at)
-		root.AssemblyLinearVelocity = Vector3.zero
-	end
+-- Puts him in `arena`, kneeling until someone comes close.
+function CastellanService.open(arena: Arena.Arena)
+	CastellanService.close()
+	fight = Fight.new(arena, send)
 end
 
-local function goToEntrance(player: Player)
-	local current = arena
-	if current then
-		placeCharacter(player, current.entrance * CFrame.new(0, 4, 0))
-	end
-end
-
-local function closeArena()
+-- Ends the fight and takes him away.
+function CastellanService.close()
 	if fight then
 		fight.destroy()
 		fight = nil
 	end
-	if arena then
-		arena.destroy()
-		arena = nil
-	end
 end
 
--- Takes `player` to the arena, building it (or a new fight in it, if the
--- last one was won) as needed. Yields.
-function CastellanService.enter(player: Player)
-	local character = player.Character
-	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if root == nil or not root:IsA("BasePart") then
-		return
-	end
-	if not visitors[player] then
-		visitors[player] = root.CFrame
-	end
-	local current = arena
-	if current == nil then
-		current = Arena.build(ARENA_AT)
-		arena = current
-	end
-	if fight and fight.isOver() then
-		fight.destroy()
-		fight = nil
-	end
-	if fight == nil then
-		fight = Fight.new(current :: Arena.Arena, send)
-	end
-	goToEntrance(player)
-end
-
--- Brings `player` back to where they were. The arena goes once it's empty.
-function CastellanService.leave(player: Player)
-	local back = visitors[player]
-	if not back then
-		return
-	end
-	visitors[player] = nil
-	placeCharacter(player, back)
-	if next(visitors) == nil then
-		closeArena()
-	end
+-- Whether he's been beaten (and nobody has opened a new fight since).
+function CastellanService.isBeaten(): boolean
+	return fight ~= nil and fight.isOver()
 end
 
 -- Testing: his health as a share of full. False if there's no fight.
@@ -207,33 +146,8 @@ function CastellanService.init()
 	})
 end
 
-local function watch(player: Player)
-	player.CharacterAdded:Connect(function(character)
-		if not visitors[player] then
-			return
-		end
-		character:WaitForChild("HumanoidRootPart", 10)
-		task.wait(0.5) -- after Roblox has put them at their spawn point
-		if visitors[player] and player.Character == character then
-			goToEntrance(player)
-		end
-	end)
-end
-
 function CastellanService.start()
 	task.spawn(Timeline.load)
-	Players.PlayerAdded:Connect(watch)
-	for _, player in Players:GetPlayers() do
-		watch(player)
-	end
-	Players.PlayerRemoving:Connect(function(player)
-		if visitors[player] then
-			visitors[player] = nil
-			if next(visitors) == nil then
-				closeArena()
-			end
-		end
-	end)
 end
 
 return CastellanService

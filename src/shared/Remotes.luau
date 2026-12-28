@@ -21,6 +21,7 @@
 --   FishingEvent   server -> clients (kind, ...)     bobbers, bites, catches
 --   QuestBoardEvent server -> owner  (board)         open the quest board up close
 --   BossEvent      server -> clients (kind, model, ...)  see Shared/Combat/Castellan
+--   DungeonEvent   server -> clients (kind, ...)     shoves, falls, the great fire; see DungeonService
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -44,6 +45,7 @@ export type RemoteName =
 	| "FishingEvent"
 	| "QuestBoardEvent"
 	| "BossEvent"
+	| "DungeonEvent"
 
 local FOLDER_NAME = "Remotes"
 
