@@ -267,7 +267,7 @@ table.freeze(TOOL_TIERS)
 --   regrowMax  if set, each regrow takes a random time between `regrow`
 --           and this
 --   vanish  true: when it breaks the WHOLE node goes (every part, not just
---           `parts`) and stops colliding until it grows back (coal rocks)
+--           `parts`) and stops colliding until it grows back (every ore rock)
 --   youngAt crops: share of the regrow time after which a young, unripe
 --           plant shows where it was cut (the node's "Young" attribute;
 --           Client CropController draws it). It can't be harvested until
@@ -368,6 +368,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		amount = { 1, 2 },
 		regrow = 30,
 		parts = "Ore",
+		vanish = true,
 	},
 	CoalRock = {
 		label = "Coal Rock",
@@ -395,6 +396,7 @@ local GATHER_NODES: { [string]: GatherNodeType } = {
 		amount = { 1, 2 },
 		regrow = 40,
 		parts = "Ore",
+		vanish = true,
 	},
 	Wheat = {
 		label = "Wheat",

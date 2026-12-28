@@ -146,7 +146,7 @@ local function distanceTo(state: NodeState, position: Vector3): number
 	return (localPoint - nearest).Magnitude
 end
 
--- `vanish` nodes (coal rocks): the whole rock goes when it breaks, so it
+-- `vanish` nodes (ore rocks): the whole rock goes when it breaks, so it
 -- stops being in the way, and comes back solid when it grows back.
 local function setSolid(state: NodeState, solid: boolean)
 	local collide = state.collide
