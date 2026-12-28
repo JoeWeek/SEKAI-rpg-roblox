@@ -8,7 +8,7 @@
 --   row.set("8 each", "Can make 4", Theme.GOOD); row.choose(true)
 --   local heading = ItemPanes.heading(detail)      icon, name, two lines
 --   ItemPanes.line(parent, itemId, "3 / 6", color, order)
---   local stepper = ItemPanes.stepper(detail, "All", function(step) end)
+--   local stepper = ItemPanes.stepper(detail, "Max", function(step) end)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

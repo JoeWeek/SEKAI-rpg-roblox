@@ -455,11 +455,11 @@ local function buildWindowsGui()
 	Widgets.corner(toast, Theme.RADIUS)
 	Widgets.stroke(toast, Theme.SILVER, 1, 0.55)
 	Widgets.brackets(toast)
-	Widgets.padding(toast, 22, 0)
 	local toastText = Widgets.label(toast, "", 15, Theme.TITLE, Theme.FONT_TITLE)
 	toastText.Name = "Text"
 	toastText.AutomaticSize = Enum.AutomaticSize.X
 	toastText.Size = UDim2.fromScale(0, 1)
+	Widgets.padding(toastText, 22, 0) -- (on the box it would push the brackets in)
 
 	windowsGui.Parent = player:WaitForChild("PlayerGui")
 	toastGui.Parent = player:WaitForChild("PlayerGui")

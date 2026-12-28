@@ -663,16 +663,21 @@ local SOUNDS: { [string]: Def } = {
 	-- Potions and tea; bread.
 	Drink = {
 		bus = "World",
-		clips = { c(9114172109), c(9114172114), c(9114171960), c(9114171955) },
+		clips = {
+			c(9114172109, nil, nil, 5),
+			c(9114172114, nil, nil, 1.8),
+			c(9114171960, nil, nil, 4.2),
+			c(9114171955, nil, nil, 2.8),
+		},
 		volume = 0.5,
 		pitch = { 0.97, 1.05 },
 		range = { 10, 50 },
 	},
 	Eat = {
 		bus = "World",
-		clips = { c(9114225182), c(9114225125) },
+		clips = { c(9114224859, 0.76, 1.4, 3.6) }, -- one good crunch
 		volume = 0.5,
-		pitch = { 0.97, 1.05 },
+		pitch = { 0.86, 0.96 },
 		range = { 10, 50 },
 	},
 

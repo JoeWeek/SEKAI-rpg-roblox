@@ -220,7 +220,7 @@ local function build()
 	note.TextWrapped = true
 	note.TextYAlignment = Enum.TextYAlignment.Top
 
-	stepper = ItemPanes.stepper(detail, "All", function(step)
+	stepper = ItemPanes.stepper(detail, "Max", function(step)
 		local id = selected
 		if id then
 			amount = if step == "Most" then mostOf(id) else amount + step :: number
