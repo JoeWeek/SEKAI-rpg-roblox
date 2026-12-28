@@ -31,6 +31,9 @@ export type SpawnOptions = {
 	respawn: boolean?, -- false: gone for good once it dies (default true)
 	healthScale: number?, -- times the type's maxHealth (default 1)
 	leash: number?, -- how far it may go from where it spawned (mobs that walk)
+	-- Mobs that walk: goes for anyone it can see, from any part of the room,
+	-- and doesn't give up (the dungeon's waves).
+	hunts: boolean?,
 }
 
 type MobState = {
@@ -57,6 +60,8 @@ local TURN_DOT = math.cos(math.rad(6))
 local FADE = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 -- A swing reaches this far above and below the mob's middle.
 local STRIKE_HEIGHT = 9
+-- How far a mob spawned with `hunts` notices players.
+local HUNT_RANGE = 120
 -- Share of a mob's health you must have dealt for a roll at its drops.
 local DROP_SHARE = 0.05
 
@@ -344,6 +349,12 @@ function MobService.spawn(
 	if walk and real then
 		root:SetNetworkOwner(nil)
 		local strike = def.strike
+		if opts.hunts then
+			walk = table.clone(walk)
+			walk.detect = HUNT_RANGE
+			walk.lose = HUNT_RANGE * 2
+			walk.leash = HUNT_RANGE * 2
+		end
 		state.walker = Walker.new({
 			model = model,
 			humanoid = humanoid,

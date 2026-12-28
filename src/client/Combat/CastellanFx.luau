@@ -15,9 +15,9 @@ local Workspace = game:GetService("Workspace")
 
 local Castellan = require(ReplicatedStorage.Shared.Combat.Castellan)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
-local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
 local ChainDrawer = require(script.Parent.ChainDrawer)
 local Fx = require(script.Parent.Fx)
+local Shove = require(script.Parent.Shove)
 local SlamFx = require(script.Parent.SlamFx)
 local SwingFx = require(script.Parent.SwingFx)
 local Telegraph = require(script.Parent.Telegraph)
@@ -273,9 +273,9 @@ local function topple(at: Vector3)
 			chunk.CFrame = CFrame.new(
 				at + out * radius * random:NextNumber(0, 0.7) + UP * (layer * 2.9 + 1.5)
 			) * CFrame.Angles(random:NextNumber(0, 0.5), angle, random:NextNumber(0, 0.5))
-			local shade = random:NextInteger(120, 152)
-			chunk.Color = Color3.fromRGB(shade, shade, shade + 4)
-			chunk.Material = Enum.Material.Concrete
+			local shade = random:NextInteger(84, 128)
+			chunk.Color = Color3.fromRGB(shade, shade - 4, shade)
+			chunk.Material = Enum.Material.Slate
 			chunk.CanTouch = false
 			chunk.CanQuery = false
 			-- Light, and clear of players, so falling stone never traps one.
@@ -585,7 +585,6 @@ local function show(model: Model): Show
 
 	-- Chain Hook ---------------------------------------------------------------------
 
-	local hauls = 0 -- counts them, so an old one can't free you from a new one
 	local caught: { distance: number, at: number }? = nil
 	local freedAt: number? = nil
 	local lastThrow: Castellan.HookThrow? = nil
@@ -668,38 +667,9 @@ local function show(model: Model): Show
 		end)
 	end
 
-	-- Moves your character across the ground to `goal`, whatever you press.
-	local function haulMe(goal: Vector3, seconds: number)
-		local character = player.Character
-		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		if root == nil or not root:IsA("BasePart") then
-			return
-		end
-		local attachment = root:FindFirstChild("RootAttachment")
-		if attachment == nil or not attachment:IsA("Attachment") then
-			return
-		end
-		local pull = Instance.new("LinearVelocity")
-		pull.Attachment0 = attachment
-		pull.RelativeTo = Enum.ActuatorRelativeTo.World
-		pull.ForceLimitMode = Enum.ForceLimitMode.PerAxis
-		pull.MaxAxesForce = Vector3.new(1e5, 0, 1e5)
-		pull.VectorVelocity = Castellan.flat(goal - root.Position) / seconds
-		pull.Parent = root
-		hauls += 1
-		local mine = hauls
-		MoveSpeed.set("Hauled", 0)
-		task.delay(seconds, function()
-			pull:Destroy()
-			if hauls == mine then
-				MoveSpeed.set("Hauled", nil)
-			end
-		end)
-	end
-
 	-- You've been hooked: hauled to right in front of him.
 	local function dragMe(throw: Castellan.HookThrow)
-		haulMe(throw.from + throw.facing * Castellan.HOOK.PULL_TO, Castellan.HOOK.PULL_TIME)
+		Shove.to(throw.from + throw.facing * Castellan.HOOK.PULL_TO, Castellan.HOOK.PULL_TIME)
 	end
 
 	-- The slam caught you: thrown back out from under him.
@@ -715,7 +685,7 @@ local function show(model: Model): Show
 			local away = if out.Magnitude > 0.5
 				then out.Unit
 				else -Castellan.flat(root.CFrame.LookVector).Unit
-			haulMe(from + away * Castellan.SLAM.KNOCK_TO, Castellan.SLAM.KNOCK_TIME)
+			Shove.to(from + away * Castellan.SLAM.KNOCK_TO, Castellan.SLAM.KNOCK_TIME)
 		end
 	end
 
