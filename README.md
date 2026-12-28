@@ -120,7 +120,7 @@ To make it, once:
 
 After a change to the code, publish both places: open each one with Rojo connected, then **File › Publish**. The dungeon's place keeps its own copy of ServerStorage › Mobs (the ghosts) and ReplicatedStorage › PlaceAssets (the item models), so copy those over too when they change.
 
-Teleports can't be tried from Studio. Test the trip in the Roblox app after publishing both places.
+In Studio the gate always leads to the dungeon in the same server, so test the trip itself in the Roblox app after publishing both places.
 
 ## Weapons
 

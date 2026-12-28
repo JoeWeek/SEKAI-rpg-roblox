@@ -648,7 +648,7 @@ function ChestFx.open(model: Model, loot: Loot)
 	local you = heart() or (home * Vector3.new(0, 0, 12))
 	local towards = (you - home.Position) * Vector3.new(1, 0, 1)
 	towards = if towards.Magnitude > 0.5 then towards.Unit else home.ZVector
-	local across = Vector3.yAxis:Cross(towards)
+	local across = Vector3.new(towards.Z, 0, -towards.X)
 	for index, item in loot.items do
 		task.delay(FIRST_ITEM + (index - 1) * NEXT_ITEM, function()
 			local side = (index - (count + 1) / 2) * ITEM_GAP
