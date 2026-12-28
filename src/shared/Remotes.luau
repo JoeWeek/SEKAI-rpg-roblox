@@ -24,6 +24,8 @@
 --   DungeonEvent   server -> clients (kind, ...)     the gate, trips, the fire, chests; see DungeonService
 --   PartyRequest   client -> server  (kind, ...)     dungeon parties; see DungeonService/Party
 --   PartyEvent     server -> owner   (kind, ...)     your party, the gate's window, invitations
+--   MenuRequest    client -> server  (kind, ...)     the main menu; see CharacterSelectService
+--   MenuEvent      server -> owner   (kind, ...)     your characters, what was refused
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -50,6 +52,8 @@ export type RemoteName =
 	| "DungeonEvent"
 	| "PartyRequest"
 	| "PartyEvent"
+	| "MenuRequest"
+	| "MenuEvent"
 
 local FOLDER_NAME = "Remotes"
 

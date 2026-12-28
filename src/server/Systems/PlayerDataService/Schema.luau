@@ -8,6 +8,13 @@
 --   * Renaming, moving or reinterpreting a field: bump CURRENT_VERSION and
 --     add MIGRATIONS[oldVersion] that upgrades old saves. Never edit a
 --     migration once it has shipped.
+--
+-- Servers with older code can load a save that newer code wrote: old servers
+-- stay up for a while after an update, and the dungeon is a second place
+-- that's published by itself. So nothing here may drop what it doesn't know:
+--   * fields, skills and items it doesn't know are kept as they are
+--   * what it can't hold at all (a class, gear slot or bag slot it doesn't
+--     have) makes it refuse the save (canHold), like a newer version does
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -103,15 +110,26 @@ local function cleanFlags(value: unknown): { [string]: boolean }
 	return result
 end
 
-function Schema.deepCopy<T>(value: T): T
-	if typeof(value) ~= "table" then
-		return value
+-- A copy of `value` that DataStores will take, and the paths of what had to
+-- be left out: numbers that aren't finite, and anything that isn't plain
+-- data. reconcile() puts the default back on the next load.
+function Schema.savableCopy<T>(value: T): (T, { string })
+	local dropped: { string } = {}
+	local function copy(from: any, path: string): any
+		local kind = typeof(from)
+		if kind == "table" then
+			local result = {}
+			for key, child in from :: { [any]: any } do
+				result[key] = copy(child, `{path}.{key}`)
+			end
+			return result
+		elseif kind == "string" or kind == "boolean" or isFiniteNumber(from) then
+			return from
+		end
+		table.insert(dropped, path)
+		return nil
 	end
-	local copy = {}
-	for key, child in value :: { [any]: any } do
-		copy[key] = Schema.deepCopy(child)
-	end
-	return (copy :: any) :: T
+	return copy(value, "profile"), dropped
 end
 
 function Schema.newCharacter(
@@ -189,8 +207,49 @@ function Schema.migrate(data: any): (any?, string?)
 	return data, nil
 end
 
+-- Whether this server has room for everything in a (migrated) profile. If
+-- not, newer code saved it and this server must leave it alone.
+function Schema.canHold(data: any): boolean
+	if typeof(data.characters) ~= "table" then
+		return true
+	end
+	for _, raw in data.characters do
+		if typeof(raw) ~= "table" then
+			continue
+		end
+		if typeof(raw.class) == "string" and not table.find(Config.CLASSES, raw.class) then
+			return false
+		end
+		if typeof(raw.equipped) == "table" then
+			for slot in raw.equipped :: { [any]: any } do
+				if not Bag.isEquipSlot(slot) then
+					return false
+				end
+			end
+		end
+		if typeof(raw.bag) == "table" then
+			for key in raw.bag :: { [any]: any } do
+				if not Bag.isBagSlot(tonumber(key)) then
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
+
+-- Copies the entries of `raw` that `known` doesn't have (saved by newer code).
+local function keepUnknown(known: { [any]: any }, raw: { [any]: any })
+	for key, value in raw do
+		if typeof(key) == "string" and known[key] == nil then
+			known[key] = value
+		end
+	end
+end
+
 -- Repairs a (migrated) profile in place: fills missing fields with defaults
--- and drops malformed values, so the rest of the game can trust the shape.
+-- and replaces malformed values, so the rest of the game can trust the shape.
+-- Fields it doesn't know stay.
 function Schema.reconcile(data: any, now: number): AccountProfile
 	data.createdAt = cleanCount(data.createdAt, now)
 	data.extraCharacterSlots = cleanCount(data.extraCharacterSlots, 0)
@@ -240,6 +299,9 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 				character.activityCounts = cleanItemMap(raw.activityCounts)
 				character.npcMet = cleanFlags(raw.npcMet)
 				character.lessons = cleanFlags(raw.lessons)
+				keepUnknown(character.skillXp, rawXp)
+				keepUnknown(character.skillLevelsPaid, rawPaid)
+				keepUnknown(character :: any, raw)
 				table.insert(characters, character)
 			end
 		end

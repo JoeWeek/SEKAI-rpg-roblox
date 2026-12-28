@@ -6,11 +6,12 @@
 --               comes later)
 --   Controls    every key; click one to change it (UI/Keybinds, kept for
 --               this session like the settings)
---   Characters  switching characters (coming)
+--   Main menu   leaves the world, to switch characters (MainMenuController)
 --   Map         the world map (coming)
 
 local ContextActionService = game:GetService("ContextActionService")
 
+local HudEvents = require(script.Parent.Parent.HudEvents)
 local Keybinds = require(script.Parent.Parent.Keybinds)
 local Settings = require(script.Parent.Parent.Settings)
 local Theme = require(script.Parent.Parent.Theme)
@@ -30,10 +31,10 @@ local NAV_WIDTH = 210
 local SECTIONS = {
 	{ id = "Settings", label = "Settings" },
 	{ id = "Controls", label = "Controls" },
-	{ id = "Characters", label = "Characters" },
+	{ id = "MainMenu", label = "Main menu" },
 	{ id = "Map", label = "Map" },
 }
-local COMING_SOON = { Characters = true, Map = true }
+local COMING_SOON = { Map = true }
 
 -- The Controls page. `action` rows can be changed (Keybinds); `fixed` ones
 -- can't. `format` wraps the key, e.g. "F / RMB".
@@ -129,6 +130,11 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	local nav: WindowParts.Tabs
 	local function show(id: string)
 		if COMING_SOON[id] then
+			return
+		end
+		if id == "MainMenu" then
+			close()
+			HudEvents.toMainMenu:fire()
 			return
 		end
 		stopListening()
