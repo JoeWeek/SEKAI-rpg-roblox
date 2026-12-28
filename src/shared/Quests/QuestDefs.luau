@@ -64,7 +64,7 @@ local LIST: { Quest } = {
 				ids = { "YardDummy" },
 				count = 3,
 				text = "Beat training dummies",
-				where = "Yard",
+				where = "Dummies",
 			},
 		},
 		coins = 25,

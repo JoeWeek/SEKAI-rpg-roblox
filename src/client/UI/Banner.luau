@@ -158,6 +158,13 @@ local function present(news: News)
 	group:Destroy()
 end
 
+local function setShowing(showing: boolean)
+	if HudEvents.showingBanner ~= showing then
+		HudEvents.showingBanner = showing
+		HudEvents.bannerChanged:fire()
+	end
+end
+
 function Banner.show(news: News)
 	if #waiting >= MAX_WAITING then
 		table.remove(waiting, 1)
@@ -170,15 +177,18 @@ function Banner.show(news: News)
 	task.spawn(function()
 		while #waiting > 0 do
 			if HudEvents.openWindow ~= nil then
+				setShowing(false)
 				task.wait(0.3)
 				continue
 			end
 			local nextUp = table.remove(waiting, 1)
 			if nextUp then
+				setShowing(true)
 				present(nextUp)
 				task.wait(GAP)
 			end
 		end
+		setShowing(false)
 		running = false
 	end)
 end

@@ -5,6 +5,8 @@
 -- open, and inside the dungeon.
 --
 --   Waypoint.start()
+--   Waypoint.onScreen()   where on the screen it is, or nil while it's hidden
+--                         or waiting at the edge
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +22,7 @@ local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 
 local ABOVE = Vector3.new(0, 7, 0) -- studs over the spot
+local FLAT = Vector3.new(1, 0, 1)
 -- How far from the screen's edges it stops: clear of the HUD.
 local EDGE = { left = 90, right = 90, top = 110, bottom = 200 }
 local ARROW_OUT = 24 -- pixels from the diamond to its arrow
@@ -35,6 +38,7 @@ local arrow: Frame
 local pointArrow: (number) -> ()
 local target: Vector3? = nil
 local arrived = 0
+local shownAt: Vector2? = nil
 
 local function refreshTarget()
 	local quests = QuestState.data()
@@ -52,6 +56,7 @@ local function onMap(position: Vector3): boolean
 end
 
 local function update()
+	shownAt = nil
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -89,10 +94,13 @@ local function update()
 		and spot.Y <= high.Y
 	if not inside then
 		-- Along the line from the middle to it, stopped at the edge. Behind
-		-- the camera the picture is mirrored, so turn it round.
+		-- the camera there's no such line: there it's which way to turn, with
+		-- straight behind you at the bottom.
 		local away = spot - middle
 		if seen.Z <= 0 then
-			away = -away
+			local view = camera.CFrame
+			local ahead = view.LookVector * FLAT
+			away = Vector2.new(offset:Dot(view.RightVector), -offset:Dot(ahead.Unit))
 		end
 		if away.Magnitude < 1 then
 			away = Vector2.new(0, 1)
@@ -107,11 +115,16 @@ local function update()
 		arrow.Position = UDim2.new(0.5, direction.X * ARROW_OUT, 0.5, direction.Y * ARROW_OUT)
 		pointArrow(math.deg(math.atan2(direction.X, -direction.Y)))
 	end
+	shownAt = if inside then spot else nil
 	arrow.Visible = not inside
 	distance.Visible = inside
 	distance.Text = `{math.floor(offset.Magnitude + 0.5)} m`
 	marker.Position = UDim2.fromOffset(spot.X, spot.Y)
 	marker.Visible = true
+end
+
+function Waypoint.onScreen(): Vector2?
+	return shownAt
 end
 
 function Waypoint.start()

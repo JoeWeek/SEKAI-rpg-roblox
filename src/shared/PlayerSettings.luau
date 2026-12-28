@@ -45,6 +45,7 @@ local VALUES: { [string]: Rule } = {
 	musicVolume = { default = 0.8 },
 	showXpPopups = { default = true },
 	showDamageNumbers = { default = true },
+	showPlaceMarkers = { default = true },
 	cameraShake = { default = 1 },
 
 	shadows = {

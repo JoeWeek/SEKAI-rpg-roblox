@@ -773,6 +773,9 @@ local NPC_ANIMATIONS = {
 	SMITH_HAMMER_ID = "",
 	-- Standing idle for every NPC (Roblox's own R15 idle until then).
 	IDLE_ID = "rbxassetid://507766666",
+	-- The idle while someone talks to them: Roblox's calm one, which keeps
+	-- their eyes on you (the one above looks around).
+	TALK_ID = "rbxassetid://507766388",
 }
 table.freeze(NPC_ANIMATIONS)
 

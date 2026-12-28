@@ -1,7 +1,7 @@
 --!strict
 -- The Menu window (Tab): settings and other odds and ends.
 --
---   Settings    sound volumes, XP popups and damage numbers
+--   Settings    sound volumes, XP popups, damage numbers, place markers
 --   Graphics    presets, shadows, effects, brightness... (GraphicsPage)
 --   Controls    every key; click one to change it (ControlsPage)
 --   Main menu   leaves the world, to switch characters (MainMenuController);
@@ -134,6 +134,7 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	Widgets.titleRule(settingsPage, "Display", 7)
 	SettingRows.toggle(settingsPage, 8, "Show XP popups", "showXpPopups")
 	SettingRows.toggle(settingsPage, 9, "Show damage numbers", "showDamageNumbers")
+	SettingRows.toggle(settingsPage, 10, "Show place markers", "showPlaceMarkers")
 
 	GraphicsPage.build(page("Graphics", 6))
 	stopListening = ControlsPage.build(page("Controls"))

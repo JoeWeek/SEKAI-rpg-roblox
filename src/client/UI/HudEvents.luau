@@ -29,6 +29,11 @@ local HudEvents = {
 	openWindow = nil :: string?,
 	-- (window or nil) Fires when a window opens or the last one closes.
 	windowChanged = Signal.new() :: Signal.Signal<string?>,
+
+	-- Whether big news (UI/Banner) is on the screen right now. Your own name
+	-- hides behind it, since they're in the same place.
+	showingBanner = false,
+	bannerChanged = Signal.new() :: Signal.Signal<>,
 }
 
 return HudEvents

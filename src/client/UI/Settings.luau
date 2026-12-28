@@ -26,6 +26,7 @@ export type Values = {
 	musicVolume: number, -- 0..1, the background songs
 	showXpPopups: boolean,
 	showDamageNumbers: boolean,
+	showPlaceMarkers: boolean, -- the coins over places you've unlocked
 	cameraShake: number, -- 0..1, how hard blows shake the screen
 
 	-- Graphics: a phone or tablet keeps its own, apart from the computer's.
@@ -48,6 +49,7 @@ export type Key =
 	| "musicVolume"
 	| "showXpPopups"
 	| "showDamageNumbers"
+	| "showPlaceMarkers"
 	| "cameraShake"
 	| "shadows"
 	| "effects"
