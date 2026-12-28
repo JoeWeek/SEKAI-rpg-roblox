@@ -20,6 +20,7 @@ local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 
 local ABOVE = Vector3.new(0, 7, 0) -- studs over the spot
+local FLAT = Vector3.new(1, 0, 1)
 -- How far from the screen's edges it stops: clear of the HUD.
 local EDGE = { left = 90, right = 90, top = 110, bottom = 200 }
 local ARROW_OUT = 24 -- pixels from the diamond to its arrow
@@ -89,10 +90,13 @@ local function update()
 		and spot.Y <= high.Y
 	if not inside then
 		-- Along the line from the middle to it, stopped at the edge. Behind
-		-- the camera the picture is mirrored, so turn it round.
+		-- the camera there's no such line: there it's which way to turn, with
+		-- straight behind you at the bottom.
 		local away = spot - middle
 		if seen.Z <= 0 then
-			away = -away
+			local view = camera.CFrame
+			local ahead = view.LookVector * FLAT
+			away = Vector2.new(offset:Dot(view.RightVector), -offset:Dot(ahead.Unit))
 		end
 		if away.Magnitude < 1 then
 			away = Vector2.new(0, 1)

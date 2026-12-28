@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
+local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 
 type Tag = {
 	gui: BillboardGui,
@@ -60,8 +61,11 @@ end
 
 local function applyLevel(player: Player, tag: Tag)
 	local level = levelOf(player)
-	-- (Nobody's name floats through the main menu's view.)
-	tag.gui.Enabled = level ~= nil and localPlayer:GetAttribute("InMenu") ~= true
+	-- (Nobody's name floats through the main menu's view, nor yours behind a
+	-- banner.)
+	tag.gui.Enabled = level ~= nil
+		and localPlayer:GetAttribute("InMenu") ~= true
+		and not (player == localPlayer and HudEvents.showingBanner)
 	if level == nil then
 		return
 	end
@@ -223,6 +227,13 @@ function LevelTagController.start()
 	localPlayer:GetAttributeChangedSignal("InMenu"):Connect(function()
 		for player, tag in tags do
 			applyLevel(player, tag)
+		end
+	end)
+
+	HudEvents.bannerChanged:connect(function()
+		local mine = tags[localPlayer]
+		if mine then
+			applyLevel(localPlayer, mine)
 		end
 	end)
 

@@ -300,10 +300,11 @@ local function addPrompt(model: Model, npc: NpcDef)
 	end)
 end
 
-local function playIdle(model: Model)
+-- A looped animation for an NPC, not playing yet.
+local function loadLoop(model: Model, id: string, priority: Enum.AnimationPriority): AnimationTrack?
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if humanoid == nil then
-		return
+	if humanoid == nil or id == "" then
+		return nil
 	end
 	local animator = humanoid:FindFirstChildOfClass("Animator")
 	if animator == nil then
@@ -311,18 +312,22 @@ local function playIdle(model: Model)
 		made.Parent = humanoid
 		animator = made
 	end
-	local id = Config.NPC_ANIMATIONS.IDLE_ID
-	if id == "" or animator == nil then
-		return
-	end
 	local animation = Instance.new("Animation")
 	animation.AnimationId = id
 	local ok, track = pcall(function()
 		return (animator :: Animator):LoadAnimation(animation)
 	end)
-	if ok and track then
-		track.Looped = true
-		track.Priority = Enum.AnimationPriority.Idle
+	if not ok then
+		return nil
+	end
+	track.Looped = true
+	track.Priority = priority
+	return track
+end
+
+local function playIdle(model: Model)
+	local track = loadLoop(model, Config.NPC_ANIMATIONS.IDLE_ID, Enum.AnimationPriority.Idle)
+	if track then
 		track:Play()
 		-- start each at its own point in the loop, so a crowd (the market
 		-- folk) doesn't breathe in step
@@ -338,6 +343,22 @@ local function playIdle(model: Model)
 			end
 		end)
 	end
+end
+
+-- While someone talks to them they stand calmly and look at whoever it is.
+local function calmWhileTalking(model: Model)
+	local calm = loadLoop(model, Config.NPC_ANIMATIONS.TALK_ID, Enum.AnimationPriority.Movement)
+	if calm == nil then
+		return
+	end
+	model:GetAttributeChangedSignal("Talking"):Connect(function()
+		local talking = talkingCount(model) > 0
+		if talking and not calm.IsPlaying then
+			calm:Play(0.35)
+		elseif not talking and calm.IsPlaying then
+			calm:Stop(0.5)
+		end
+	end)
 end
 
 local function setup(model: Instance)
@@ -365,6 +386,7 @@ local function setup(model: Instance)
 	-- T-pose, so without it his arms would stick out. His work loop
 	-- (Client/Controllers/NpcAnimController) swings the arm on top.
 	playIdle(model)
+	calmWhileTalking(model)
 end
 
 -- The NPC model for an id, if it's in the world.
