@@ -183,7 +183,6 @@ function ItemPanes.heading(detail: Frame): Heading
 	name.TextTruncate = Enum.TextTruncate.AtEnd
 	local effect = Widgets.label(text, "", 14, Theme.TEXT, Theme.FONT_BOLD)
 	effect.LayoutOrder = 2
-	effect.AutomaticSize = Enum.AutomaticSize.Y
 	local info = Widgets.label(text, "", 13, Theme.MUTED)
 	info.LayoutOrder = 3
 	local shown = ""
@@ -198,7 +197,7 @@ function ItemPanes.heading(detail: Frame): Heading
 				name.TextColor3 = if def and def.rarity ~= "Common"
 					then Theme.RARITY_COLORS[def.rarity]
 					else Theme.TITLE
-				effect.Text = if def then ItemText.summary(def) else ""
+				effect.Text = if def then table.concat(ItemText.effects(def), " · ") else ""
 				effect.Visible = effect.Text ~= ""
 			end
 			info.Text = infoText

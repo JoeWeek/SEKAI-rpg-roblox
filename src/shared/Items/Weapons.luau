@@ -59,19 +59,14 @@ export type SheathLook = {
 	trim: Color3,
 }
 
-export type Scaling = { [Types.AttributeName]: Types.ScalingRating }
-
 export type Weapon = {
 	id: string,
 	displayName: string,
 	class: Types.ClassName, -- only this class can hold it
-	-- Base damage. The holder's ability points raise it by its ratings, and
-	-- then the usual % bonuses do (see StatMath).
+	-- Base damage: the item's flat Damage (ItemDefs puts it in its stats).
+	-- What else a weapon gives, like its Strength, is in its row in
+	-- Catalog/Weapons.
 	damage: number,
-	-- How well it uses each attribute (Config.SCALING). One not listed adds
-	-- nothing. Any class's weapon can use any attribute: swords are best with
-	-- Strength and second best with Dexterity; a bow would be the reverse.
-	scaling: Scaling,
 	parts: { WeaponPart }, -- must include one named "Handle"
 	trail: WeaponTrail?,
 	-- Where the Handle sits relative to the grip part in the hand. Leave
@@ -101,7 +96,6 @@ local function modelled(spec: {
 	id: string,
 	displayName: string,
 	damage: number,
-	scaling: Scaling,
 	handle: Look,
 	guard: Look,
 	blade: Look,
@@ -124,7 +118,6 @@ local function modelled(spec: {
 		displayName = spec.displayName,
 		class = "Warrior",
 		damage = spec.damage,
-		scaling = spec.scaling,
 		parts = {
 			part("Handle", spec.handle),
 			part("Guard", spec.guard),
@@ -148,7 +141,6 @@ local CATALOG: { [string]: Weapon } = {
 		displayName = "Knight's Blade",
 		class = "Warrior",
 		damage = 18,
-		scaling = { Strength = "B", Dexterity = "C" },
 		parts = {
 			{
 				name = "Handle",
@@ -214,7 +206,6 @@ local CATALOG: { [string]: Weapon } = {
 		id = "TrainingSword",
 		displayName = "Training Stick",
 		damage = 10,
-		scaling = { Strength = "B", Dexterity = "C" },
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -243,7 +234,6 @@ local CATALOG: { [string]: Weapon } = {
 		id = "CopperSword",
 		displayName = "Copper Sword",
 		damage = 15,
-		scaling = { Strength = "A", Dexterity = "C" },
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
@@ -273,7 +263,6 @@ local CATALOG: { [string]: Weapon } = {
 		id = "SteelLongsword",
 		displayName = "Iron Sword",
 		damage = 22,
-		scaling = { Strength = "A", Dexterity = "C" },
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -303,7 +292,6 @@ local CATALOG: { [string]: Weapon } = {
 		id = "GoldTrimSword",
 		displayName = "Sir Lupus' Broadsword",
 		damage = 32,
-		scaling = { Strength = "A", Dexterity = "C" },
 		handle = {
 			size = Vector3.new(0.22, 1, 0.22),
 			y = 0,
@@ -333,7 +321,6 @@ local CATALOG: { [string]: Weapon } = {
 		id = "AzureSword",
 		displayName = "Duchess Lyra's Claymore",
 		damage = 45,
-		scaling = { Strength = "S", Dexterity = "C" },
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
@@ -363,7 +350,6 @@ local CATALOG: { [string]: Weapon } = {
 		id = "GoldenSword",
 		displayName = "Orion's Blade",
 		damage = 60,
-		scaling = { Strength = "S", Dexterity = "C" },
 		handle = {
 			size = Vector3.new(0.2, 1, 0.2),
 			y = 0,
@@ -396,8 +382,6 @@ for id, weapon in CATALOG do
 	end
 	assert(weapon.id == id, `Weapons: entry {id} has id {weapon.id}`)
 	assert(hasHandle, `Weapons: {id} needs a part named Handle`)
-	assert(next(weapon.scaling), `Weapons: {id} needs a scaling rating`)
-	table.freeze(weapon.scaling)
 	table.freeze(weapon)
 end
 table.freeze(CATALOG)

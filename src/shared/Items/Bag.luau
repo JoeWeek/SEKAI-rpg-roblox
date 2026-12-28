@@ -381,28 +381,18 @@ function Bag.freeHotbarSlot(data: Data): number?
 	return nil
 end
 
--- What worn gear adds to each stat: flat points and % (added to stat%).
--- The weapon's damage isn't in here; it replaces the class's base Damage
--- (see StatMath).
-function Bag.gearTotals(data: Data): ({ [string]: number }, { [string]: number })
-	local flat: { [string]: number } = {}
-	local percent: { [string]: number } = {}
+-- What worn gear adds to each stat, the weapon included.
+function Bag.gearTotals(data: Data): { [string]: number }
+	local totals: { [string]: number } = {}
 	for _, stack in data.equipped do
 		local def = ItemDefs.get(stack.id)
-		if def then
-			if def.stats then
-				for stat, value in def.stats do
-					flat[stat] = (flat[stat] or 0) + value
-				end
-			end
-			if def.bonus then
-				for stat, value in def.bonus do
-					percent[stat] = (percent[stat] or 0) + value
-				end
+		if def and def.stats then
+			for stat, value in def.stats do
+				totals[stat] = (totals[stat] or 0) + value
 			end
 		end
 	end
-	return flat, percent
+	return totals
 end
 
 -- A deep copy (the client keeps one to show moves before the server

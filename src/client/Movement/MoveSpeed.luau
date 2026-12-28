@@ -1,10 +1,10 @@
 --!strict
 -- MoveSpeed: the one place the client sets Humanoid.WalkSpeed.
 --
---   WalkSpeed = Speed stat * every multiplier set here
+--   WalkSpeed = Config.WALK_SPEED * (100% + Speed) * every multiplier set here
 --
 -- The Speed stat comes from the server (StatsService publishes it as the
--- Stat_Speed attribute: flat * stat% / 100, so Foraging raises it). Sprint
+-- Stat_Speed attribute, so Foraging and Agility raise it). Sprint
 -- and combat each set a multiplier under their own name instead of writing
 -- WalkSpeed themselves, so they stack: sprinting into Light3's slow gives
 -- Speed * sprint * 0.6, and the Sword Throw's 0 keeps you planted whatever
@@ -14,8 +14,9 @@
 -- server's own WalkSpeed writes (stat changes, respawns).
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DEFAULT_SPEED = 24 -- until the server publishes Stat_Speed (the Warrior's base)
+local StatMath = require(ReplicatedStorage.Shared.Progression.StatMath)
 
 local player = Players.LocalPlayer
 local multipliers: { [string]: number } = {}
@@ -25,7 +26,7 @@ local MoveSpeed = {}
 -- Walking speed from the Speed stat alone.
 function MoveSpeed.base(): number
 	local speed = player:GetAttribute("Stat_Speed")
-	return if typeof(speed) == "number" then speed else DEFAULT_SPEED
+	return StatMath.walkSpeed(if typeof(speed) == "number" then speed else 0)
 end
 
 -- Walking speed with every multiplier applied.

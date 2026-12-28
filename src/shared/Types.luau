@@ -2,26 +2,25 @@
 -- Shared type definitions. Anything that crosses the client/server boundary
 -- (saved data shape, remote payloads) is typed here so both sides agree.
 
--- The six skills. Each skill level adds a % to its linked stat. Character
+-- The six skills. Each skill level adds to its linked stat. Character
 -- level is a separate progression (see Shared/Progression/CharLevel).
 export type SkillName = "Combat" | "Farming" | "Mining" | "Foraging" | "Artisanry" | "Fishing"
 
--- Stats that skill levels feed into. CritChance and CritDamage are
--- percentages already (see Config.POINT_STATS).
+-- A character's stats. Damage, Health and Mana are flat numbers; the rest
+-- are percentages (see Config.PERCENT_STATS and StatMath).
 export type StatName =
 	"Damage"
+	| "Strength"
 	| "Health"
 	| "Defense"
-	| "Speed"
+	| "Mana"
 	| "Intelligence"
+	| "Speed"
 	| "CritChance"
 	| "CritDamage"
 
 -- What ability points (AP) are spent on (see Config.CLASS_ATTRIBUTES).
 export type AttributeName = "Strength" | "Vitality" | "Agility" | "Intelligence" | "Dexterity"
-
--- How well a weapon uses an attribute, best first (see Config.SCALING).
-export type ScalingRating = "S" | "A" | "B" | "C" | "D"
 
 export type ClassName = "Warrior"
 
@@ -35,13 +34,14 @@ export type Feature =
 	| "WorldBosses"
 	| "HardModeDungeons"
 
--- A character's stats (final values, or the % that multiplies each).
 export type Stats = {
 	Damage: number,
+	Strength: number,
 	Health: number,
 	Defense: number,
-	Speed: number,
+	Mana: number,
 	Intelligence: number,
+	Speed: number,
 	CritChance: number,
 	CritDamage: number,
 }

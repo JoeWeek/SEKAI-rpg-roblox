@@ -38,10 +38,10 @@ local Hotbar = require(script.Parent.Parent.Hotbar)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
 local Items = require(script.Parent.Parent.Items)
 local ItemText = require(script.Parent.Parent.ItemText)
+local PlayerStats = require(script.Parent.Parent.PlayerStats)
 local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
-local WeaponPower = require(script.Parent.Parent.WeaponPower)
 local Widgets = require(script.Parent.Parent.Widgets)
 local WindowParts = require(script.Parent.WindowParts)
 
@@ -126,19 +126,7 @@ local function getNumber(name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
-local formatStat = ItemText.number
-local signed = ItemText.signed
 local statLabel = ItemText.stat
-
--- The skill that raises each stat ("Damage" -> "Combat").
-local function skillFor(stat: StatName): SkillName?
-	for _, skill: SkillName in Config.SKILLS do
-		if table.find(Config.SKILL_STATS[skill], stat) then
-			return skill
-		end
-	end
-	return nil
-end
 
 local function rarityColor(def: ItemDef?): Color3
 	return if def then Theme.RARITY_COLORS[def.rarity] or Theme.TEXT else Theme.DIM
@@ -154,28 +142,6 @@ local function equipProblem(def: ItemDef): string?
 		return `Needs {need.skill} {need.level}`
 	end
 	return nil
-end
-
--- Every stat an item adds when worn: flat points and %. A weapon counts what
--- it does with your ability points, so two with other ratings compare right.
-local function gearStats(def: ItemDef): ({ [string]: number }, { [string]: number })
-	local flat: { [string]: number } = {}
-	local percent: { [string]: number } = {}
-	local weapon = ItemDefs.weapon(def)
-	if weapon then
-		flat.Damage = WeaponPower.damage(weapon)
-	end
-	if def.stats then
-		for stat, value in def.stats do
-			flat[stat] = (flat[stat] or 0) + value
-		end
-	end
-	if def.bonus then
-		for stat, value in def.bonus do
-			percent[stat] = (percent[stat] or 0) + value
-		end
-	end
-	return flat, percent
 end
 
 local function isPress(input: InputObject): boolean
@@ -340,31 +306,24 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	local statsBox, stats = Widgets.panel(root, "Stats")
 	statsBox.Position = UDim2.fromOffset(0, BODY_TOP + EQUIP_HEIGHT + 16)
 	statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, HEIGHT - BODY_TOP - EQUIP_HEIGHT - 16)
-	-- Seven stats in two columns: 4 rows * 31 + 3 * 4 = 136, the room there.
+	-- Nine stats, three to a row: 3 * 41 + 2 * 6 = 135 of the 136 there.
 	Widgets.padding(stats, 14, 12)
 	Widgets.make("UIGridLayout", {
-		CellSize = UDim2.new(0.5, -4, 0, 31),
-		CellPadding = UDim2.fromOffset(8, 4),
+		CellSize = UDim2.new(1 / 3, -4, 0, 41),
+		CellPadding = UDim2.fromOffset(6, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = stats,
 	})
 	local statValues: { [string]: TextLabel } = {}
-	local statSources: { [string]: TextLabel } = {}
 	for index, stat: StatName in Config.STATS do
-		local tile = WindowParts.row(stats, 31, index)
-		local name = Widgets.label(tile, statLabel(stat), 12, Theme.TEXT, Theme.FONT_BOLD)
-		name.Position = UDim2.fromOffset(10, 2)
-		name.Size = UDim2.new(1, -66, 0, 15)
-		local source = Widgets.label(tile, "", 10, Theme.MUTED)
-		source.Position = UDim2.fromOffset(10, 16)
-		source.Size = UDim2.new(1, -66, 0, 12)
+		local tile = WindowParts.row(stats, 41, index)
+		local name = Widgets.label(tile, statLabel(stat), 12, Theme.MUTED, Theme.FONT_BOLD)
+		name.Position = UDim2.fromOffset(10, 4)
+		name.Size = UDim2.new(1, -14, 0, 15)
 		local value = Widgets.label(tile, "0", 16, Theme.TEXT, Theme.FONT_HEAVY)
-		value.AnchorPoint = Vector2.new(1, 0.5)
-		value.Position = UDim2.new(1, -10, 0.5, 0)
-		value.Size = UDim2.fromOffset(60, 20)
-		value.TextXAlignment = Enum.TextXAlignment.Right
+		value.Position = UDim2.fromOffset(10, 19)
+		value.Size = UDim2.new(1, -14, 0, 19)
 		statValues[stat] = value
-		statSources[stat] = source
 	end
 
 	-- Right: the bag.
@@ -510,25 +469,15 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		if wornDef.id == def.id then
 			return
 		end
-		local flatA, pctA = gearStats(def)
-		local flatB, pctB = gearStats(wornDef)
 		local any = false
 		for _, stat: StatName in Config.STATS do
-			local flat = math.round(((flatA[stat] or 0) - (flatB[stat] or 0)) * 10) / 10
-			local pct = (pctA[stat] or 0) - (pctB[stat] or 0)
-			if flat ~= 0 then
+			local new = if def.stats then def.stats[stat] or 0 else 0
+			local old = if wornDef.stats then wornDef.stats[stat] or 0 else 0
+			if new ~= old then
 				any = true
 				table.insert(lines, {
-					text = `{signed(flat)} {statLabel(stat)} vs {wornDef.name}`,
-					color = if flat > 0 then Theme.GOOD else Theme.BAD,
-					size = 12,
-				})
-			end
-			if pct ~= 0 then
-				any = true
-				table.insert(lines, {
-					text = `{signed(pct)}% {statLabel(stat)} vs {wornDef.name}`,
-					color = if pct > 0 then Theme.GOOD else Theme.BAD,
+					text = `{ItemText.bonus(stat, new - old)} vs {wornDef.name}`,
+					color = if new > old then Theme.GOOD else Theme.BAD,
 					size = 12,
 				})
 			end
@@ -566,10 +515,11 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		for _, text in ItemText.effects(def) do
 			table.insert(lines, { text = text, color = Theme.TEXT, size = 14 })
 		end
-		local weapon = ItemDefs.weapon(def)
-		if weapon then
+		if def.weapon then
+			local worn = Items.data().equipped.Weapon
+			local total = PlayerStats.damageWith(def, if worn then ItemDefs.get(worn.id) else nil)
 			table.insert(lines, {
-				text = `Hits for {formatStat(WeaponPower.damage(weapon))} with your bonuses`,
+				text = `Hits for {ItemText.number(total)} with your bonuses`,
 				color = Theme.MUTED,
 				size = 12,
 			})
@@ -1040,12 +990,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		refreshItems()
 		refreshAvatar()
 		for _, stat: StatName in Config.STATS do
-			local value = formatStat(getNumber(`Stat_{stat}`))
-			statValues[stat].Text = if Config.POINT_STATS[stat] then `{value}%` else value
-			local skill = skillFor(stat)
-			statSources[stat].Text = if skill
-				then `{skill} Lv {SkillMath.levelFromXp(getNumber(`Xp_{skill}`))}`
-				else ""
+			statValues[stat].Text = ItemText.value(stat, PlayerStats.get(stat))
 		end
 	end
 

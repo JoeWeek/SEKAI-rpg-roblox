@@ -50,10 +50,12 @@ Theme.SKILL_COLORS = {
 } :: { [string]: Color3 }
 
 Theme.STAT_COLORS = {
-	Damage = Theme.SKILL_COLORS.Combat,
+	Damage = Color3.fromHex("#e8a08f"), -- a lighter Combat red
+	Strength = Theme.SKILL_COLORS.Combat,
 	Health = Theme.SKILL_COLORS.Farming,
 	Defense = Theme.SKILL_COLORS.Mining,
 	Speed = Theme.SKILL_COLORS.Foraging,
+	Mana = Color3.fromHex("#6f8ff0"),
 	Intelligence = Theme.SKILL_COLORS.Artisanry,
 	CritDamage = Theme.SKILL_COLORS.Fishing,
 	CritChance = Color3.fromHex("#8fd4cd"), -- a lighter Fishing teal

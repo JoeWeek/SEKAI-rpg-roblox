@@ -1,6 +1,5 @@
 --!strict
--- Off-hand items, rings and amulets. Rings and amulets give % bonuses
--- (added to stat%, see StatMath) rather than flat stats.
+-- Off-hand items, rings and amulets.
 
 local IconShapes = require(script.Parent.Parent.IconShapes)
 local ItemTypes = require(script.Parent.Parent.ItemTypes)
@@ -39,7 +38,7 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Accessory",
 		rarity = "Uncommon",
 		slot = "Ring",
-		bonus = { Damage = 5 },
+		stats = { Strength = 5 },
 		note = "A plain band that warms on the finger.",
 		icon = IconShapes.ring(COPPER, Color3.fromRGB(220, 80, 70)),
 	},
@@ -50,7 +49,7 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Accessory",
 		rarity = "Rare",
 		slot = "Ring",
-		bonus = { Damage = 6, Health = 6 },
+		stats = { Strength = 6, Health = 10 },
 		note = "Forged from the Castellan's own chain, broken open at last.",
 		icon = IconShapes.shackleRing(),
 	},
@@ -60,7 +59,7 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Accessory",
 		rarity = "Epic",
 		slot = "Ring",
-		bonus = { Health = 10, Intelligence = 10 },
+		stats = { Health = 25, Intelligence = 10 },
 		note = "The stone glows under a full moon.",
 		icon = IconShapes.ring(SILVER, Color3.fromRGB(170, 200, 255)),
 	},
@@ -70,7 +69,7 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Accessory",
 		rarity = "Rare",
 		slot = "Amulet",
-		bonus = { Damage = 8 },
+		stats = { Strength = 8 },
 		note = "A fang from the forest's grey wolves.",
 		icon = IconShapes.amulet(SILVER, Color3.fromRGB(235, 230, 215)),
 	},
@@ -80,7 +79,7 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Accessory",
 		rarity = "Legendary",
 		slot = "Amulet",
-		bonus = { Damage = 15, Speed = 5 },
+		stats = { Strength = 15, Speed = 5 },
 		note = "A shard of a fallen star on a golden chain.",
 		icon = IconShapes.amulet(GOLD, Color3.fromRGB(150, 200, 255)),
 	},

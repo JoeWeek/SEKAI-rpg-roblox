@@ -56,6 +56,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SwordThrow = require(ReplicatedStorage.Shared.Combat.SwordThrow)
 local WarriorKit = require(ReplicatedStorage.Shared.Combat.WarriorKit)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local StatMath = require(ReplicatedStorage.Shared.Progression.StatMath)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local EquipmentService = require(script.Parent.EquipmentService)
 local MobService = require(script.Parent.MobService)
@@ -182,10 +183,11 @@ local function damageTargets(player: Player, targets: { Model }, move: Move)
 		return
 	end
 	local multiplier = WarriorKit.multiplierAt(move, abilityLevel(player, move))
+	local damage = StatMath.totalDamage(stats)
 	local hits = 0
 	for _, target in targets do
 		local amount = CombatMath.hitDamage(
-			stats.Damage,
+			damage,
 			multiplier,
 			MobService.getDefense(target),
 			random:NextNumber()
