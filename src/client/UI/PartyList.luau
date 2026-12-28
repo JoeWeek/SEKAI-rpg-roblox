@@ -463,7 +463,7 @@ function PartyList.new(parent: Instance, send: (kind: string, ...any) -> ()): Pa
 		local button = make("TextButton", {
 			Name = option.id,
 			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.new(0, 0, 1, 0),
+			Size = UDim2.fromScale(0, 1),
 			BackgroundTransparency = 1,
 			AutoButtonColor = false,
 			Text = option.label,
@@ -477,7 +477,7 @@ function PartyList.new(parent: Instance, send: (kind: string, ...any) -> ()): Pa
 			Name = "Under",
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 1),
-			Size = UDim2.new(0, 0, 0, 2),
+			Size = UDim2.fromOffset(0, 2),
 			BackgroundColor3 = Theme.ACCENT,
 			BorderSizePixel = 0,
 			ZIndex = 2,
