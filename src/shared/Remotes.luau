@@ -20,6 +20,7 @@
 --   FishingRequest client -> server  (kind, ...)     cast, hook, reel; see FishingService
 --   FishingEvent   server -> clients (kind, ...)     bobbers, bites, catches
 --   QuestBoardEvent server -> owner  (board)         open the quest board up close
+--   BossEvent      server -> clients (kind, model, ...)  see Shared/Combat/Castellan
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -42,6 +43,7 @@ export type RemoteName =
 	| "FishingRequest"
 	| "FishingEvent"
 	| "QuestBoardEvent"
+	| "BossEvent"
 
 local FOLDER_NAME = "Remotes"
 

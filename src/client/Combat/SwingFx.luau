@@ -825,6 +825,37 @@ local function addRing(frame: CFrame, now: number, style: RingStyle)
 	end)
 end
 
+-- A crescent of wind like the round swings', for other big blades and
+-- chains. `frame`: Z along the axis the blade turned about (the swing runs
+-- from X towards Y), X pointing at where the blade ended up. `size` scales
+-- how thick the wind is.
+function SwingFx.crescent(
+	frame: CFrame,
+	radius: number,
+	span: number, -- degrees
+	size: number,
+	life: number
+)
+	local bands: { Band } = {}
+	for _, band in ARC_BANDS do
+		local width: Points = {}
+		for _, point in band.width do
+			table.insert(width, { point[1], point[2] * size })
+		end
+		local copy = table.clone(band)
+		copy.offset = band.offset * size
+		copy.width = width
+		table.insert(bands, copy)
+	end
+	local style = table.clone(ARC_RING)
+	style.radius = radius
+	style.span = span
+	style.life = life
+	style.hold = life * 0.4
+	style.bands = bands
+	addRing(frame, os.clock(), style)
+end
+
 -- The round swings' circle of wind, round the arc the blade swept.
 local function showArcWind(swing: Swing, now: number)
 	local root = findRoot(swing.character)

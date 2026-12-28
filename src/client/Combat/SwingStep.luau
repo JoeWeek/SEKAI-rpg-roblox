@@ -321,9 +321,15 @@ end
 
 -- How far a mob's body reaches out from its middle towards `from` (a flat
 -- direction from the mob), going by its bounding box: a wide brute seen
--- from the side reaches further than seen from the front.
+-- from the side reaches further than seen from the front. A mob with long
+-- weapons or a cape has a part named Hitbox round just its body instead, so
+-- you don't stop short at the tip of its blade.
 local function bodyRadius(mob: Model, from: Vector3): number
 	local box, size = mob:GetBoundingBox()
+	local hitbox = mob:FindFirstChild("Hitbox")
+	if hitbox and hitbox:IsA("BasePart") then
+		box, size = hitbox.CFrame, hitbox.Size
+	end
 	-- Where a line out of the middle along `from` leaves the box: at the
 	-- first of its faces it reaches.
 	local reach = math.huge

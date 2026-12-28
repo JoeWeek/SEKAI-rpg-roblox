@@ -18,4 +18,10 @@ VfxPack.WIND_GUST = "rbxassetid://12685367098"
 -- "vfx pack" Line2: a long thin speed line.
 VfxPack.SPEED_LINE = "rbxassetid://9986395843"
 
+-- The flame of the summit's fire pillars: a 4x4 flipbook of a flame, a thin
+-- tongue of fire, and a soft round glow. All white, so any colour works.
+VfxPack.FLAME = "rbxassetid://11534281007"
+VfxPack.FLAME_SPIKE = "rbxassetid://7451697448"
+VfxPack.GLOW = "rbxassetid://4509687978"
+
 return table.freeze(VfxPack)

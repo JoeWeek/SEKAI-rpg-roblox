@@ -427,6 +427,12 @@ local function onCombatRequest(player: Player, rawAction: unknown)
 	end
 end
 
+-- Whether an attack landing on `player` right now would miss because they're
+-- dodging (i-frames).
+function CombatService.isDodging(player: Player): boolean
+	return os.clock() < getState(player).invulnerableUntil
+end
+
 -- Damages a player from an enemy attack: dodging (i-frames) avoids it,
 -- Defense reduces it. Returns the damage taken.
 function CombatService.damagePlayer(player: Player, rawDamage: number, _source: Model?): number

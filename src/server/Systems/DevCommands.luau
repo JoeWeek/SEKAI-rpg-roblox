@@ -19,6 +19,11 @@
 --   /resetchar             character level 0, AP refunded, activities forgotten
 --   /arena [off]           spawn the practice mobs in front of you; off
 --                          removes them
+--   /boss [off]            go to the Castellan's arena (it's built far from the
+--                          map); off brings you back and removes it
+--   /boss <percent>        set his health, e.g. /boss 31 to see the last phase
+--   /boss <attack>         his next attack, e.g. /boss hook. Names: cleave,
+--                          hook, slam, ward, whirl, fire
 --   /give <item> [count]   put an item in your bag, by id or name, e.g.
 --                          /give iron sword, /give potion 20. No item lists
 --                          every item id
@@ -43,6 +48,7 @@ local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local CastellanService = require(script.Parent.CastellanService)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -253,6 +259,28 @@ commands.arena = function(player, args)
 	say(player, `spawned {count} practice mobs in front of you (/arena off removes them)`)
 end
 
+commands.boss = function(player, args)
+	local option = (args[2] or ""):lower()
+	if option == "" then
+		say(player, "going to the Castellan's arena (/boss off brings you back)")
+		CastellanService.enter(player)
+	elseif option == "off" then
+		CastellanService.leave(player)
+		say(player, "back from the arena")
+	else
+		local percent = parseNumber(args[2])
+		local ok = if percent
+			then CastellanService.setHealthShare(percent / 100)
+			else CastellanService.force(option)
+		say(
+			player,
+			if ok
+				then `boss: {option}`
+				else "usage: /boss, /boss off, /boss <percent>, /boss <cleave|hook|slam|ward|whirl|fire>"
+		)
+	end
+end
+
 commands.give = function(player, args)
 	-- The count is the last word if it's a number: /give health potion 5.
 	local words = table.clone(args)
@@ -388,7 +416,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /give, /items, /clearbag, /cleardrops"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /boss, /give, /items, /clearbag, /cleardrops"
 	)
 end
 

@@ -1,6 +1,7 @@
 --!strict
 -- Enemy definitions. Server only, so health and rewards can't be read or
--- changed by clients (they only see the Humanoid health bar).
+-- changed by clients (they only see the Humanoid health bar). Other systems
+-- can add their own types with MobService.register.
 
 export type MobAttack = {
 	damage: number, -- before the player's Defense
@@ -13,7 +14,13 @@ export type MobAttack = {
 
 export type MobType = {
 	displayName: string,
-	model: "Dummy" | "Brute",
+	model: ("Dummy" | "Brute")?, -- the placeholder MobBuilder makes
+	-- Makes the model instead (standing on groundCFrame). It needs what
+	-- MobBuilder's have: a Humanoid at maxHealth, a Head and a PrimaryPart.
+	build: ((groundCFrame: CFrame, displayName: string, maxHealth: number) -> Model)?,
+	-- Runs when it dies, instead of the body sinking and fading. The body is
+	-- removed after respawnTime either way.
+	died: ((model: Model) -> ())?,
 	maxHealth: number,
 	defense: number,
 	combatXp: number, -- shared between attackers by damage dealt

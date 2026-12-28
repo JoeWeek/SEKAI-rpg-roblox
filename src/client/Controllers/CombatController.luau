@@ -288,6 +288,13 @@ end
 -- Mobs we've played a death sound for (until they're back up).
 local deathPlayed: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+-- Mobs of stone or plate: hits ring on them, and they crumble.
+local HARD_MOBS: { [string]: boolean } = {
+	StoneBrute = true,
+	ShackleAnchor = true,
+	CastellanMorvane = true,
+}
+
 -- A hit landing on `target`: your own hurt, or the blade meeting what the
 -- target is made of. `big` is a heavy hit.
 local function hitSound(target: Model, big: boolean)
@@ -300,7 +307,7 @@ local function hitSound(target: Model, big: boolean)
 		return
 	end
 	local mobType = target:GetAttribute("MobType")
-	local name = if mobType == "StoneBrute"
+	local name = if HARD_MOBS[mobType :: any]
 		then "HitStone"
 		elseif mobType == "TrainingDummy" then "HitDummy"
 		else "HitFlesh"
@@ -322,7 +329,7 @@ local function deathSound(target: Model)
 				deathPlayed[target] = nil
 			elseif not deathPlayed[target] then
 				deathPlayed[target] = true
-				Fx.sound(if mobType == "StoneBrute" then "DeathStone" else "DeathDummy", at)
+				Fx.sound(if HARD_MOBS[mobType :: any] then "DeathStone" else "DeathDummy", at)
 			end
 		end)
 	end
