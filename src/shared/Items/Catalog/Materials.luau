@@ -123,6 +123,15 @@ local rows: { ItemTypes.ItemRow } = {
 		note = "Cold to the touch, and it won't hold still. Ghosts leave it behind.",
 		icon = IconShapes.ectoplasm(),
 	},
+	-- The castle dungeon's chest (DungeonService/Rewards).
+	{
+		id = "ShackleLink",
+		name = "Shackle Link",
+		kind = "Material",
+		rarity = "Uncommon",
+		note = "A link of the chains that held the castle's dead. The iron never warms.",
+		icon = IconShapes.shackleLink(),
+	},
 }
 
 return rows

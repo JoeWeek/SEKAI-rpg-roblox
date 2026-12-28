@@ -6,7 +6,6 @@
 -- gates follow the server's clock with the numbers in Shared/Dungeon/Keep,
 -- so everyone sees them in the same place.
 
-local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +19,7 @@ local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ambience = require(script.Parent.Parent.Audio.Ambience)
 local Fx = require(script.Parent.Parent.Combat.Fx)
+local Moving = require(script.Parent.Parent.Combat.Moving)
 local Shove = require(script.Parent.Parent.Combat.Shove)
 local SlamFx = require(script.Parent.Parent.Combat.SlamFx)
 local VfxPack = require(script.Parent.Parent.Combat.VfxPack)
@@ -33,14 +33,7 @@ local FALL_FADE = 0.7 -- seconds
 
 local player = Players.LocalPlayer
 
--- A model whose parts this client moves. Kept once seen, because a model that
--- streams out and back in is the same one.
-type Moving = {
-	model: Model,
-	home: CFrame, -- its pivot as the server built it
-	parts: { BasePart },
-	offsets: { CFrame }, -- of each part from `home`
-}
+type Moving = Moving.Moving
 
 type Blade = {
 	moving: Moving,
@@ -58,34 +51,8 @@ type Gate = {
 
 local DungeonController = {}
 
-local seen: { [Model]: Moving } = setmetatable({}, { __mode = "k" }) :: any
 local blades: { [Model]: Blade } = {}
 local gates: { [Model]: Gate } = {}
-
-local function movingOf(model: Model): Moving
-	local known = seen[model]
-	if known then
-		return known
-	end
-	local home = model:GetPivot()
-	local new: Moving = { model = model, home = home, parts = {}, offsets = {} }
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
-			table.insert(new.parts, part)
-			table.insert(new.offsets, home:ToObjectSpace(part.CFrame))
-		end
-	end
-	seen[model] = new
-	return new
-end
-
-local function moveTo(moving: Moving, pivot: CFrame)
-	local frames = table.create(#moving.parts)
-	for index, offset in moving.offsets do
-		frames[index] = pivot * offset
-	end
-	Workspace:BulkMoveTo(moving.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
-end
 
 -- Blades ---------------------------------------------------------------------------
 
@@ -119,7 +86,7 @@ local function addBlade(model: Model)
 	if typeof(period) ~= "number" or typeof(offset) ~= "number" then
 		return
 	end
-	local moving = movingOf(model)
+	local moving = Moving.of(model)
 	addTrail(moving)
 	blades[model] = { moving = moving, period = period, offset = offset, side = 0 }
 end
@@ -127,7 +94,7 @@ end
 local function swing(blade: Blade, now: number, ears: Vector3)
 	local angle = Keep.bladeAngle(blade.period, blade.offset, now)
 	local pivot = blade.moving.home * CFrame.Angles(0, 0, angle)
-	moveTo(blade.moving, pivot)
+	Moving.to(blade.moving, pivot)
 	local side = if angle >= 0 then 1 else -1
 	if blade.side ~= 0 and side ~= blade.side then
 		local middle = (pivot * CFrame.new(0, -Keep.BLADE.LENGTH, 0)).Position
@@ -145,7 +112,7 @@ local CLANKS = 7 -- as many as gateLift has catches
 local function addGate(model: Model)
 	local lift = model:GetAttribute(Keep.ATTRIBUTES.LIFT)
 	if typeof(lift) == "number" then
-		gates[model] = { moving = movingOf(model), lift = lift, steps = 0, settled = false }
+		gates[model] = { moving = Moving.of(model), lift = lift, steps = 0, settled = false }
 	end
 end
 
@@ -163,7 +130,7 @@ local function raise(gate: Gate, now: number)
 		-- The chain takes its weight.
 		jolt = math.sin(since * 70) * 0.05
 	end
-	moveTo(gate.moving, home * CFrame.new(jolt, up * gate.lift, 0))
+	Moving.to(gate.moving, home * CFrame.new(jolt, up * gate.lift, 0))
 
 	local over = since > numbers.WAIT + numbers.TIME + 0.4
 	local step = math.floor(math.clamp((since - numbers.WAIT) / numbers.TIME, 0, 1) * CLANKS)
@@ -362,31 +329,11 @@ end
 
 -- Start ------------------------------------------------------------------------------
 
-local function track(tag: string, add: (Model) -> (), remove: (Model) -> ())
-	local function came(instance: Instance)
-		if not instance:IsA("Model") then
-			return
-		end
-		task.defer(function() -- once all of its parts are here
-			if instance:IsDescendantOf(Workspace) then
-				add(instance)
-			end
-		end)
-	end
-	CollectionService:GetInstanceAddedSignal(tag):Connect(came)
-	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(instance)
-		remove(instance :: Model)
-	end)
-	for _, instance in CollectionService:GetTagged(tag) do
-		came(instance)
-	end
-end
-
 function DungeonController.start()
-	track(Keep.TAGS.BLADE, addBlade, function(model)
+	Moving.track(Keep.TAGS.BLADE, addBlade, function(model)
 		blades[model] = nil
 	end)
-	track(Keep.TAGS.GATE, addGate, function(model)
+	Moving.track(Keep.TAGS.GATE, addGate, function(model)
 		gates[model] = nil
 	end)
 

@@ -43,6 +43,17 @@ local rows: { ItemTypes.ItemRow } = {
 		note = "A plain band that warms on the finger.",
 		icon = IconShapes.ring(COPPER, Color3.fromRGB(220, 80, 70)),
 	},
+	-- The castle dungeon's first clear (DungeonService/Rewards).
+	{
+		id = "ShacklebreakerRing",
+		name = "Shacklebreaker Ring",
+		kind = "Accessory",
+		rarity = "Rare",
+		slot = "Ring",
+		bonus = { Damage = 6, Health = 6 },
+		note = "Forged from the Castellan's own chain, broken open at last.",
+		icon = IconShapes.shackleRing(),
+	},
 	{
 		id = "MoonstoneRing",
 		name = "Moonstone Ring",

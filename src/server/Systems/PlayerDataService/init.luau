@@ -6,6 +6,7 @@
 -- module persists it:
 --   * on join: claim the session lock and load (kick if it can't load safely)
 --   * every Config.AUTOSAVE_INTERVAL seconds, staggered per player
+--   * whenever saveNow is called (before a teleport to another place)
 --   * on leave and on server shutdown (BindToClose): final save + release
 --
 -- One account (one DataStore key) holds every character slot. Each character
@@ -46,10 +47,10 @@ local IS_STUDIO = RunService:IsStudio()
 local RETRY_ATTEMPTS = 5
 -- A lock not refreshed for this long belongs to a dead server and may be taken.
 local LOCK_STALE_SECONDS = Config.AUTOSAVE_INTERVAL * 2.5
--- If another live server holds the lock (player just hopped servers), wait
--- this many times for it to finish its final save before giving up.
-local LOCK_WAIT_ATTEMPTS = 6
-local LOCK_WAIT_SECONDS = 3
+-- If another live server holds the lock (the player just came from it, say
+-- through the dungeon's gate), wait this long between tries for it to finish
+-- its final save. Quick at first: that save usually takes about a second.
+local LOCK_WAITS = { 1, 1, 2, 3, 4, 6, 8 }
 -- Roblox gives BindToClose about 30 seconds.
 local SHUTDOWN_TIMEOUT = if IS_STUDIO then 5 else 25
 local SIZE_WARNING_BYTES = 3_000_000 -- DataStore values max out around 4 MB
@@ -197,6 +198,25 @@ local function autosave(session: Session)
 	session.saving = false
 end
 
+-- Saves `player` right away and keeps the session. True once it's written.
+-- Yields, also for a save that's already running.
+function PlayerDataService.saveNow(player: Player): boolean
+	local session = sessions[player]
+	if session == nil then
+		return false
+	end
+	while session.saving do
+		task.wait()
+	end
+	if session.releasing then
+		return false
+	end
+	session.saving = true
+	local saved = writeSession(session, false)
+	session.saving = false
+	return saved
+end
+
 -- Final save + unlock. Safe to call more than once.
 local function releaseSession(session: Session)
 	if session.releasing then
@@ -274,7 +294,7 @@ local function loadPlayer(player: Player)
 	local outcome = "failed"
 	local profile: AccountProfile? = nil
 	local lock: SessionLock.Lock
-	for attempt = 1, LOCK_WAIT_ATTEMPTS do
+	for attempt = 1, #LOCK_WAITS + 1 do
 		if player.Parent ~= Players then
 			loading[player] = nil
 			return
@@ -289,8 +309,8 @@ local function loadPlayer(player: Player)
 		if outcome ~= "locked" then
 			break
 		end
-		if attempt < LOCK_WAIT_ATTEMPTS then
-			task.wait(LOCK_WAIT_SECONDS)
+		if attempt <= #LOCK_WAITS then
+			task.wait(LOCK_WAITS[attempt])
 		end
 	end
 	loading[player] = nil

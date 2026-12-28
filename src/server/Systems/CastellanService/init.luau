@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Castellan = require(ReplicatedStorage.Shared.Combat.Castellan)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Signal)
 local MobService = require(script.Parent.MobService)
 local Arena = require(script.Arena)
 local Fight = require(script.Fight)
@@ -28,6 +29,10 @@ local COMBAT_XP = 600 -- shared by the damage each player did
 local BODY_TIME = 5 -- seconds before his body is cleared away
 
 local CastellanService = {}
+
+-- Fires when he's beaten.
+CastellanService.beaten = Signal.new() :: Signal.Signal<()>
+CastellanService.BODY_TIME = BODY_TIME
 
 local bossEvent: RemoteEvent
 local fight: Fight.Fight? = nil
@@ -68,6 +73,15 @@ function CastellanService.setHealthShare(share: number): boolean
 	return true
 end
 
+-- Testing: beats him on the spot. False if there's no fight.
+function CastellanService.beat(): boolean
+	if fight == nil or fight.isOver() then
+		return false
+	end
+	MobService.setDamageTaken(fight.model, 1)
+	return MobService.damage(fight.model, math.huge) > 0
+end
+
 local SHORT_NAMES: { [string]: Castellan.AttackId } = {
 	cleave = "TwinCleave",
 	hook = "ChainHook",
@@ -97,6 +111,7 @@ function CastellanService.init()
 		died = function(model)
 			if fight and fight.model == model then
 				fight.died()
+				CastellanService.beaten:fire()
 			end
 		end,
 		maxHealth = Castellan.HEALTH,
