@@ -273,7 +273,7 @@ function CharacterLevelService.preview(
 		return 0, 0
 	end
 	local xp, _, count = worthTo(character, activity, def, options or {})
-	return math.floor(xp), math.max(0, def.fullPerDay - count)
+	return math.round(xp), math.max(0, def.fullPerDay - count)
 end
 
 -- Awards the XP for finishing `activity` (see Shared/Progression/Activities),
@@ -304,7 +304,8 @@ function CharacterLevelService.awardActivity(
 		end
 		character.activityCounts[id] = (character.activityCounts[id] or 0) + 1
 	end
-	return addXp(player, character, xp, activity)
+	-- To the nearest whole XP, the way the windows show it.
+	return addXp(player, character, math.round(xp), activity)
 end
 
 -- Sets character XP directly (testing tools, admin fixes). Server only.

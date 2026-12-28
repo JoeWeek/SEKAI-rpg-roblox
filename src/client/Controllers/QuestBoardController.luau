@@ -84,31 +84,38 @@ local takeButton: TextButton
 local reading: Note? = nil
 local onTake: (() -> ())? = nil
 
+-- A sheet of paper with a soft shadow under it. The shadow has to lie beside the
+-- paper, not in it: a frame's children always draw on top of the frame.
 local function parchment(parent: Instance, name: string, size: UDim2): Frame
-	local frame = make("Frame", {
+	local sheetFrame = make("Frame", {
 		Name = name,
 		Size = size,
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BorderSizePixel = 0,
+		BackgroundTransparency = 1,
 		Parent = parent,
 	})
-	Widgets.corner(frame, 2)
-	Widgets.gradient(frame, PARCHMENT_TOP, PARCHMENT_BOTTOM)
-	Widgets.stroke(frame, INK_SOFT, 1, 0.55)
-	-- a soft shadow under the paper
 	local shadow = make("Frame", {
 		Name = "Shadow",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 4, 0.5, 6),
+		Position = UDim2.fromOffset(4, 6),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.6,
 		BorderSizePixel = 0,
-		ZIndex = -1,
-		Parent = frame,
+		ZIndex = 1,
+		Parent = sheetFrame,
 	})
 	Widgets.corner(shadow, 3)
-	return frame
+	local paper = make("Frame", {
+		Name = "Paper",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		ZIndex = 2,
+		Parent = sheetFrame,
+	})
+	Widgets.corner(paper, 2)
+	Widgets.gradient(paper, PARCHMENT_TOP, PARCHMENT_BOTTOM)
+	Widgets.stroke(paper, INK_SOFT, 1, 0.55)
+	return sheetFrame
 end
 
 local function pin(parent: Instance)
@@ -142,8 +149,11 @@ local function charLevel(): number
 	return if typeof(level) == "number" then level else 0
 end
 
+-- What a note pays: as the server works it out, so less for quests far below
+-- the player's level.
 local function payText(activity: Activities.ActivityName, level: number, coins: number): string
 	local xp = CharLevel.rewardXp(Activities.baseFor(activity), level)
+		* CharLevel.outlevelMultiplier(charLevel(), level)
 	return `{Widgets.commas(xp)} XP, {Widgets.commas(coins)} coins`
 end
 

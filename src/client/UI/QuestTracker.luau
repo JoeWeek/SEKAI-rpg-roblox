@@ -3,10 +3,12 @@
 -- you're following, the others you're on, and today's jobs you took.
 --
 --   QuestTracker.start()   builds it and keeps it up to date (QuestState)
+--   QuestTracker.area()    where it is on the screen, or nil if it's empty
 --
 -- Hidden while a window is open or you're talking to someone. The dungeon's
 -- own place doesn't have it.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -203,6 +205,16 @@ end
 
 local function showOrHide()
 	gui.Enabled = player:GetAttribute("DataLoaded") == true and HudEvents.openWindow == nil
+end
+
+-- Its corner and size on the whole screen (the top bar included), so other
+-- things can keep clear of it. Nil while there's nothing in it.
+function QuestTracker.area(): (Vector2?, Vector2)
+	local size = if gui and gui.Enabled then list.AbsoluteSize else Vector2.zero
+	if size.Y < 1 then
+		return nil, size
+	end
+	return list.AbsolutePosition + GuiService:GetGuiInset(), size
 end
 
 function QuestTracker.start()

@@ -6,8 +6,9 @@
 -- They shrink and fade with distance, and go away once you're there, while a
 -- window is open, and with "Show place markers" off (Menu, Settings). Where
 -- two would overlap, only the nearer one shows; the quest marker
--- (UI/Waypoint) and the big news (UI/Banner) come before all of them. Behind
--- your own name only the coin shows, without its words.
+-- (UI/Waypoint), the quest list (UI/QuestTracker) and the big news
+-- (UI/Banner) come before all of them. Behind your own name only the coin
+-- shows, without its words.
 --
 --   PlaceMarkers.start()
 
@@ -21,6 +22,7 @@ local Landmarks = require(ReplicatedStorage.Shared.World.Landmarks)
 local PlaceMarks = require(ReplicatedStorage.Shared.World.PlaceMarks)
 local Discoveries = require(script.Parent.Discoveries)
 local HudEvents = require(script.Parent.HudEvents)
+local QuestTracker = require(script.Parent.QuestTracker)
 local Settings = require(script.Parent.Settings)
 local Theme = require(script.Parent.Theme)
 local Waypoint = require(script.Parent.Waypoint)
@@ -253,6 +255,11 @@ local function update(dt: number)
 	local quest = Waypoint.onScreen()
 	if quest then
 		keep(quest.X, quest.Y + 8 * hud, QUEST_BOX.X * hud, QUEST_BOX.Y * hud, true)
+	end
+	local corner, listSize = QuestTracker.area()
+	if corner then
+		local half = listSize / 2
+		keep(corner.X + half.X, corner.Y + half.Y, half.X, half.Y, true)
 	end
 	if HudEvents.showingBanner then
 		local y = screen.Y * BANNER_HEIGHT
