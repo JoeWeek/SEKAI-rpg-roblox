@@ -376,78 +376,16 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	countLabel.Size = UDim2.fromOffset(0, 16)
 	countLabel.LayoutOrder = 4
 
-	local chips = Widgets.make("Frame", {
-		Name = "Filters",
-		Position = UDim2.fromOffset(0, 36),
-		Size = UDim2.new(1, 0, 0, 36),
-		BackgroundTransparency = 1,
-		Parent = grid,
-	})
-	Widgets.list(chips, Enum.FillDirection.Horizontal, 6)
-	local chipButtons: { TextButton } = {}
 	local refreshItems: () -> ()
-	local selectedChip = 1
-	local hoveredChip: number? = nil
-	local chipStrokes: { UIStroke } = {}
-	-- The chosen filter is filled with the accent; the one under the mouse
-	-- lights up like a slot does.
-	local function paintChips()
-		for index, chip in chipButtons do
-			local on = index == selectedChip
-			local hovered = index == hoveredChip
-			chip.BackgroundColor3 = if on
-				then Theme.ACCENT
-				elseif hovered then Theme.SLOT_HOVER
-				else Color3.new(0, 0, 0)
-			chip.BackgroundTransparency = if on then 0 elseif hovered then 0.1 else 0.7
-			chip.TextColor3 = if on or hovered then Color3.new(1, 1, 1) else Theme.TEXT
-			local stroke = chipStrokes[index]
-			if stroke then
-				stroke.Color = if hovered then Theme.ACCENT else Theme.SILVER
-				stroke.Transparency = if hovered then 0 else 0.75
-			end
-		end
-	end
+	local filterLabels = {}
 	for index, info in FILTERS do
-		local chip = Widgets.make("TextButton", {
-			Name = info.label,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromOffset(0, 36),
-			AutoButtonColor = false,
-			Text = info.label,
-			TextSize = 13,
-			FontFace = Theme.FONT_BOLD,
-			LayoutOrder = index,
-			Parent = chips,
-		})
-		Widgets.corner(chip, 4)
-		chipStrokes[index] = Widgets.stroke(chip, Theme.SILVER, 1, 0.75)
-		Widgets.hoverBounce(chip)
-		Widgets.make("UIPadding", {
-			PaddingLeft = UDim.new(0, 14),
-			PaddingRight = UDim.new(0, 14),
-			Parent = chip,
-		})
-		chip.MouseEnter:Connect(function()
-			hoveredChip = index
-			paintChips()
-			UiSounds.play("Hover")
-		end)
-		chip.MouseLeave:Connect(function()
-			if hoveredChip == index then
-				hoveredChip = nil
-				paintChips()
-			end
-		end)
-		chip.Activated:Connect(function()
-			filter = info.kind
-			selectedChip = index
-			paintChips()
-			refreshItems()
-		end)
-		table.insert(chipButtons, chip)
+		filterLabels[index] = info.label
 	end
-	paintChips()
+	local chips = WindowParts.chips(grid, filterLabels, function(index)
+		filter = FILTERS[index].kind
+		refreshItems()
+	end)
+	chips.Position = UDim2.fromOffset(0, 36)
 
 	local cellsFrame = Widgets.make("Frame", {
 		Name = "Grid",
