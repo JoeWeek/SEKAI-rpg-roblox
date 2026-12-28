@@ -85,7 +85,7 @@ local SPOTS: { [string]: Spot } = {
 	ForagePaths = { at = Vector3.new(-430, 34, 220), radius = 70 },
 	Lake = { at = Vector3.new(-311, 8, 590), radius = 50 },
 	Ghosts = { at = Vector3.new(430, 90, 432), radius = 45 },
-	Dummies = { at = Vector3.new(-4, 7, 204), radius = 8 },
+	Dummies = { at = Vector3.new(-4, 11, 204), radius = 8 },
 	EliteGhosts = { at = Vector3.new(436, 90, 462), radius = 45 },
 }
 

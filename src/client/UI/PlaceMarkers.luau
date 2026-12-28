@@ -4,9 +4,10 @@
 -- and how far it is show when it's close by or when you look at it.
 --
 -- They shrink and fade with distance, and go away once you're there, while a
--- window or a banner is open, and with "Show place markers" off (Menu,
--- Settings). Where two would overlap, only the nearer one shows; the quest
--- marker (UI/Waypoint) comes before all of them.
+-- window is open, and with "Show place markers" off (Menu, Settings). Where
+-- two would overlap, only the nearer one shows; the quest marker
+-- (UI/Waypoint) and the big news (UI/Banner) come before all of them. Behind
+-- your own name only the coin shows, without its words.
 --
 --   PlaceMarkers.start()
 
@@ -25,18 +26,25 @@ local Theme = require(script.Parent.Theme)
 local Waypoint = require(script.Parent.Waypoint)
 local Widgets = require(script.Parent.Widgets)
 
-local COIN = 34 -- pixels across, close by
+local COIN = 38 -- pixels across, close by
 local ICON = 0.78 -- of the coin
 local NAME_WIDTH = 150 -- pixels
 -- Full size and strength up to the first distance, least from the second.
 local SHRINK_FROM, SHRINK_TO = 120, 700
-local LEAST_SIZE, LEAST_ALPHA = 0.68, 0.6
-local NAMED_WITHIN = 160 -- studs: the name always shows
+local LEAST_SIZE, LEAST_ALPHA = 0.74, 0.75
+local NAMED_WITHIN = 200 -- studs: the name always shows
 local LOOKED_AT = 110 -- pixels from the middle of the screen: so it does here
 local ARRIVE = 12 -- studs over which one fades as you walk up to it
 local FADE_SPEED = 7 -- per second
+-- Kept clear, half of each in pixels: the quest marker, your own name
+-- (LevelTagController), which is this far over you, and UI/Banner's text.
+local QUEST_BOX = Vector2.new(26, 28)
+local NAME_BOX = Vector2.new(38, 24)
+local NAME_UP = Vector3.new(0, 4.2, 0)
+local BANNER_BOX = Vector2.new(260, 64)
+local BANNER_HEIGHT = 0.36 -- of the screen
 
-type Box = { x0: number, y0: number, x1: number, y1: number }
+type Box = { x0: number, y0: number, x1: number, y1: number, coinsToo: boolean }
 type Marker = {
 	mark: PlaceMarks.Mark,
 	frame: Frame,
@@ -113,16 +121,19 @@ local function build(parent: Instance, mark: PlaceMarks.Mark): Marker
 		label.TextStrokeTransparency = 0.35
 		return label
 	end
-	line("Name", mark.name, 14, Theme.TITLE, Theme.FONT_TITLE)
+	line("Title", mark.name, 14, Theme.TITLE, Theme.FONT_TITLE)
 	local distance = line("Distance", "", 13, Theme.MUTED, Theme.FONT_BOLD)
 	distance.Position = UDim2.fromOffset(0, 16)
 
+	local setCoin, setName = Widgets.fader(coin), Widgets.fader(words)
+	setCoin(0)
+	setName(0)
 	return {
 		mark = mark,
 		frame = frame,
 		size = size,
-		setCoin = Widgets.fader(coin),
-		setName = Widgets.fader(words),
+		setCoin = setCoin,
+		setName = setName,
 		distance = distance,
 		unlocked = false,
 		alpha = 0,
@@ -144,16 +155,31 @@ local function refreshUnlocked()
 	end
 end
 
--- Takes a piece of the screen, `half` pixels each way from (x, y), if nothing
--- nearer has any of it.
-local function take(x: number, y: number, halfX: number, halfY: number): boolean
-	local x0, y0, x1, y1 = x - halfX, y - halfY, x + halfX, y + halfY
+local function keep(x: number, y: number, halfX: number, halfY: number, coinsToo: boolean)
+	table.insert(boxes, {
+		x0 = x - halfX,
+		y0 = y - halfY,
+		x1 = x + halfX,
+		y1 = y + halfY,
+		coinsToo = coinsToo,
+	})
+end
+
+-- Takes the piece of the screen `half` pixels each way from (x, y), for a
+-- coin or its words, if nothing before it has any of that.
+local function take(x: number, y: number, halfX: number, halfY: number, coin: boolean): boolean
 	for _, box in boxes do
-		if x0 < box.x1 and x1 > box.x0 and y0 < box.y1 and y1 > box.y0 then
+		if
+			x - halfX < box.x1
+			and x + halfX > box.x0
+			and y - halfY < box.y1
+			and y + halfY > box.y0
+			and (box.coinsToo or not coin)
+		then
 			return false
 		end
 	end
-	table.insert(boxes, { x0 = x0, y0 = y0, x1 = x1, y1 = y1 })
+	keep(x, y, halfX, halfY, true)
 	return true
 end
 
@@ -226,7 +252,16 @@ local function update(dt: number)
 	table.clear(boxes)
 	local quest = Waypoint.onScreen()
 	if quest then
-		take(quest.X, quest.Y + 8 * hud, 26 * hud, 28 * hud)
+		keep(quest.X, quest.Y + 8 * hud, QUEST_BOX.X * hud, QUEST_BOX.Y * hud, true)
+	end
+	if HudEvents.showingBanner then
+		local y = screen.Y * BANNER_HEIGHT
+		keep(screen.X / 2, y, BANNER_BOX.X * hud, BANNER_BOX.Y * hud, true)
+	else
+		local name = camera:WorldToViewportPoint(position + NAME_UP)
+		if name.Z > 0 then
+			keep(name.X, name.Y, NAME_BOX.X * hud, NAME_BOX.Y * hud, false)
+		end
 	end
 
 	for _, marker in markers do
@@ -236,10 +271,14 @@ local function update(dt: number)
 	table.sort(markers, nearestFirst)
 
 	for _, marker in markers do
-		local goal = if HudEvents.showingBanner then 0 else strength(marker, inVillage)
+		local goal = strength(marker, inVillage)
 		local seen = camera:WorldToViewportPoint(marker.mark.at)
-		if seen.Z <= 0 then
-			draw(marker, 0, 0) -- behind you
+		if
+			seen.Z <= 0 -- behind you
+			or math.abs(seen.X - screen.X / 2) > screen.X / 2 + COIN
+			or math.abs(seen.Y - screen.Y / 2) > screen.Y / 2 + COIN
+		then
+			draw(marker, 0, 0)
 			continue
 		end
 		local far = math.clamp((marker.flat - SHRINK_FROM) / (SHRINK_TO - SHRINK_FROM), 0, 1)
@@ -248,11 +287,11 @@ local function update(dt: number)
 		local nameGoal = 0
 		if goal > 0 then
 			local half = (COIN / 2 * size + 3) * hud
-			if take(seen.X, seen.Y, half, half) then
+			if take(seen.X, seen.Y, half, half, true) then
 				local aside = Vector2.new(seen.X - screen.X / 2, seen.Y - screen.Y / 2).Magnitude
 				if
 					(marker.flat < NAMED_WITHIN or aside < LOOKED_AT * hud)
-					and take(seen.X, seen.Y + (COIN / 2 + 19) * hud, 50 * hud, 15 * hud)
+					and take(seen.X, seen.Y + (COIN / 2 + 19) * hud, 50 * hud, 15 * hud, false)
 				then
 					nameGoal = 1
 				end
