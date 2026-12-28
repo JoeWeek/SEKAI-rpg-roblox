@@ -53,6 +53,7 @@ local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local EquipmentService = require(script.Parent.EquipmentService)
 local MobService = require(script.Parent.MobService)
+local Fighters = require(script.Parent.MobService.Fighters)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StatsService = require(script.Parent.StatsService)
 local VitalsService = require(script.Parent.VitalsService)
@@ -444,6 +445,7 @@ function CombatService.damagePlayer(player: Player, rawDamage: number, _source: 
 	if humanoid == nil or character == nil then
 		return 0
 	end
+	Fighters.mark(player)
 	local state = getState(player)
 	if os.clock() < state.invulnerableUntil then
 		combatEvent:FireAllClients("Dodged", character)

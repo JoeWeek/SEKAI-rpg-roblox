@@ -14,18 +14,27 @@
 -- all of them are dead, the next group (a new roll) comes after their
 -- respawnTime. Nothing appears right next to a player.
 --
+-- respawnTime is for one player fighting. The more players in the server are
+-- fighting (MobService/Fighters), the sooner everything is back: from 30
+-- seconds that makes 25 with two, 21 with three, 17 with five, 11 with ten.
+-- It follows them while a mob is still on its way.
+--
 -- The points are only markers for Studio: move, copy or delete them there.
 -- They're taken out of the running game.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
+local Fighters = require(script.Parent.MobService.Fighters)
 local MobService = require(script.Parent.MobService)
 
 local FOLDER = "MobSpawns"
 local GROUP = "World"
 local CLEAR_OF_PLAYERS = 20 -- studs
 local TRY_AGAIN = 4 -- seconds, when every free point has a player near it
+local FASTER = 0.2 -- each player fighting after the first adds this much speed
+local SHORTEST = 10 -- seconds: respawns never get faster than this
+local TICK = 0.5
 
 type Kind = {
 	mob: string,
@@ -42,6 +51,13 @@ type Area = {
 	eliteMax: number,
 }
 
+-- Something on its way back.
+type Respawn = {
+	base: number, -- seconds it takes with one player fighting
+	left: number, -- share of the wait still to go, 1 to 0
+	bring: () -> (),
+}
+
 local MobSpawner = {}
 
 local areas: { Area } = {}
@@ -50,6 +66,7 @@ local random = Random.new()
 -- don't happen.
 local round = 0
 local running = false
+local waiting: { Respawn } = {}
 
 local function numberOf(folder: Instance, name: string, default: number): number
 	local value = folder:GetAttribute(name)
@@ -129,20 +146,42 @@ local function spawnElites(area: Area)
 	end
 end
 
+-- How long a respawn takes with this many players fighting.
+function MobSpawner.respawnTime(base: number, fighters: number): number
+	local speed = 1 + FASTER * math.max(0, fighters - 1)
+	return math.max(math.min(base, SHORTEST), base / speed)
+end
+
+local function bringBack(typeName: string, bring: () -> ())
+	table.insert(waiting, { base = MobService.respawnTime(typeName), left = 1, bring = bring })
+end
+
+-- Moves every respawn along by `passed` seconds.
+local function advance(passed: number)
+	local fighters = Fighters.count()
+	for index = #waiting, 1, -1 do
+		local respawn = waiting[index]
+		respawn.left -= passed / MobSpawner.respawnTime(respawn.base, fighters)
+		if respawn.left <= 0 then
+			table.remove(waiting, index)
+			respawn.bring()
+		end
+	end
+end
+
 local function onDied(model: Model)
 	for _, area in areas do
-		local current = round
 		if area.mobs.used[model] then
 			area.mobs.used[model] = nil
-			task.delay(MobService.respawnTime(area.mobs.mob), spawnOne, area.mobs, current)
+			bringBack(area.mobs.mob, function()
+				spawnOne(area.mobs, round)
+			end)
 			return
 		elseif area.elites.used[model] then
 			area.elites.used[model] = nil
 			if next(area.elites.used) == nil then
-				task.delay(MobService.respawnTime(area.elites.mob), function()
-					if current == round then
-						spawnElites(area)
-					end
+				bringBack(area.elites.mob, function()
+					spawnElites(area)
 				end)
 			end
 			return
@@ -170,6 +209,7 @@ end
 function MobSpawner.clear(): number
 	running = false
 	round += 1
+	table.clear(waiting)
 	for _, area in areas do
 		table.clear(area.mobs.used)
 		table.clear(area.elites.used)
@@ -206,6 +246,10 @@ function MobSpawner.start()
 
 	MobService.mobDied:connect(onDied)
 	MobSpawner.fill()
+
+	while true do
+		advance(task.wait(TICK))
+	end
 end
 
 return MobSpawner
