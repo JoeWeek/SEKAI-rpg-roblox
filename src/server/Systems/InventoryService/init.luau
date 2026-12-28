@@ -21,6 +21,7 @@
 --   dropAt(player, itemId, count, at)         leave items on the ground for
 --                                             a player (what a mob drops)
 --   changed, equippedChanged, heldChanged     Signal<Player>
+--   given                                     Signal<Player, itemId, count>
 --
 -- Clients ask through the InventoryRequest remote: (seq, action, ...).
 --   "Sync"                          send me my inventory
@@ -72,6 +73,11 @@ InventoryService.changed = Signal.new() :: Signal.Signal<Player>
 InventoryService.equippedChanged = Signal.new() :: Signal.Signal<Player>
 -- (player) Fires when the tool in a player's hand changes.
 InventoryService.heldChanged = Signal.new() :: Signal.Signal<Player>
+
+-- (player, itemId, count) Fires when give() puts something in a bag:
+-- gathered, caught, made, bought or rewarded. Not for picking up something
+-- from the ground, so dropping it again and again can't fill a quest.
+InventoryService.given = Signal.new() :: Signal.Signal<Player, string, number>
 
 local syncRemote: RemoteEvent
 local acks: { [Player]: number } = {}
@@ -194,6 +200,7 @@ function InventoryService.give(player: Player, itemId: string, count: number?): 
 		end
 	end
 	afterChange(player, data)
+	InventoryService.given:fire(player, itemId, amount)
 	return true
 end
 

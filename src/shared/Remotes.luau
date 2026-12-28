@@ -20,6 +20,9 @@
 --   FishingRequest client -> server  (kind, ...)     cast, hook, reel; see FishingService
 --   FishingEvent   server -> clients (kind, ...)     bobbers, bites, catches
 --   QuestBoardEvent server -> owner  (board)         open the quest board up close
+--   QuestEvent     server -> owner   (kind, ...)     your quests and jobs; see QuestService
+--   QuestRequest   client -> server  (kind, ...)     take a job, track a quest
+--   DiscoveryEvent server -> owner   (kind, ...)     places found and the collection log; see DiscoveryService
 --   BossEvent      server -> clients (kind, model, ...)  see Shared/Combat/Castellan
 --   DungeonEvent   server -> clients (kind, ...)     the gate, trips, the fire, chests; see DungeonService
 --   PartyRequest   client -> server  (kind, ...)     dungeon parties; see DungeonService/Party
@@ -46,6 +49,9 @@ export type RemoteName =
 	| "FishingRequest"
 	| "FishingEvent"
 	| "QuestBoardEvent"
+	| "QuestEvent"
+	| "QuestRequest"
+	| "DiscoveryEvent"
 	| "BossEvent"
 	| "DungeonEvent"
 	| "PartyRequest"

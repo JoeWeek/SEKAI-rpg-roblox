@@ -71,6 +71,10 @@ MobService.folder = nil :: Folder?
 -- (model, typeName, group it was spawned with)
 MobService.mobDied = Signal.new() :: Signal.Signal<Model, string, string?>
 
+-- (player, typeName) Fires for each player who gets credit for a kill: the
+-- ones who did enough of the damage to earn drops.
+MobService.killed = Signal.new() :: Signal.Signal<Player, string>
+
 -- (model, attacker): a hit that did nothing because the mob takes no damage
 -- right now (setDamageTaken 0).
 MobService.damageBlocked = Signal.new() :: Signal.Signal<Model, Player?>
@@ -135,6 +139,11 @@ local function sinkJointed(state: MobState)
 	}):Play()
 end
 
+-- Whether `amount` of damage is enough for `player` to share in the kill.
+local function earned(state: MobState, player: Player, amount: number): boolean
+	return player.Parent == Players and amount >= state.humanoid.MaxHealth * DROP_SHARE
+end
+
 -- Rolls the mob's drops for each player who did at least DROP_SHARE of the
 -- damage. They land where it died, and for the first minute only their
 -- owner sees them.
@@ -145,7 +154,7 @@ local function dropItems(state: MobState)
 	end
 	local ground = state.root.Position - Vector3.new(0, state.rootOffset.Y, 0)
 	for player, amount in state.damageBy do
-		if player.Parent == Players and amount >= state.humanoid.MaxHealth * DROP_SHARE then
+		if earned(state, player, amount) then
 			for _, drop in drops do
 				if random:NextNumber() < drop.chance then
 					local count = random:NextInteger(drop.min, drop.max)
@@ -191,6 +200,11 @@ local function kill(state: MobState)
 	end
 
 	dropItems(state)
+	for player, amount in state.damageBy do
+		if earned(state, player, amount) then
+			MobService.killed:fire(player, state.typeName)
+		end
+	end
 
 	local died = state.def.died
 	if died then

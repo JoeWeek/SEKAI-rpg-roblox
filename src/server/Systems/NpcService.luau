@@ -1,27 +1,34 @@
 --!strict
 -- NpcService: the NPCs you can talk to (Shared/Npc/NpcDefs).
 --
--- Each NPC is a Model in Workspace.NPCs with an NpcId attribute. This
--- service gives it a Talk prompt (Config.INTERACT key), keeps it standing
--- with its idle animation, and runs conversations:
+-- Each NPC is a Model in Workspace.NPCs with an NpcId attribute (or simply
+-- named like an NpcDefs entry). This service gives it a Talk prompt
+-- (Config.INTERACT key), keeps it standing with its idle animation, and
+-- runs conversations:
 --
---   1. The prompt fires: the server picks the conversation ("first" until
---      you've met, "lost" if you've met but lost their gift, else "again")
---      and sends DialogueEvent ("open", npcId, key, npcModel). The NPC turns
+--   1. The prompt fires: the server picks what they talk about, as a list
+--      of segments (Quests/QuestLogic): their greeting the first time, a new
+--      tool if you lost theirs, any quest business (QuestService answers
+--      `questTalk`), or else small talk. NPCs with a `menu` (the Smith's
+--      forge, Flynn's store) end on it once you've met. It sends
+--      DialogueEvent ("open", npcId, segments, npcModel), and the NPC turns
 --      to face you.
---   2. The client shows the lines. When a line with an action shows, it
---      sends DialogueRequest ("action", name). The server only does it if
---      that conversation really has it, once, while you're close by.
---      "gift" hands over the NPC's gift (InventoryService), saves that you
---      met, and saves their lessons (CharacterData.npcMet, .lessons).
+--   2. The client shows the lines (Shared/Npc/Talk). When a line or an
+--      answer with an action comes up, it sends DialogueRequest ("action",
+--      name). The server only does it if that talk really has it, once,
+--      while you're close by. "gift" hands over the NPC's gift
+--      (InventoryService), saves that you met, and saves their lessons
+--      (CharacterData.npcMet, .lessons). Every other action goes out on
+--      NpcService.action for the system it belongs to.
 --   3. The client sends DialogueRequest ("close") at the end; the NPC turns
 --      back to its work.
 --
 -- The NPC model's attributes, for clients:
 --   Talking   how many players are talking to it right now (0 = working)
+-- and Workspace.NPCs has "At_<NpcId>" (a Vector3) for where each one stands,
+-- so quest markers know it even while the NPC isn't streamed in.
 --
--- A model with no NpcId at all is a character still waiting for its script
--- (no prompt; it just stands idle).
+-- Any other model in the folder (the market folk) just stands idle.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,17 +37,22 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Signal)
 local NpcDefs = require(ReplicatedStorage.Shared.Npc.NpcDefs)
+local Talk = require(ReplicatedStorage.Shared.Npc.Talk)
+local QuestLogic = require(ReplicatedStorage.Shared.Quests.QuestLogic)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local InventoryService = require(script.Parent.InventoryService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 type NpcDef = NpcDefs.NpcDef
+type Segment = QuestLogic.Segment
 
 type Session = {
 	npc: NpcDef,
 	model: Model,
-	key: NpcDefs.ConversationKey,
+	meeting: boolean, -- the first talk
+	actions: { [string]: boolean }, -- what this talk can do
 	done: { [string]: boolean },
 }
 
@@ -50,6 +62,18 @@ local TURN_TIME = 0.4
 
 local NpcService = {}
 
+-- (player, npcId, action) An answer or line with an action NpcService
+-- doesn't handle itself came up ("shop", "forge", "accept:<quest>",
+-- "turnin:<quest>"). Already checked: that talk has it, and the player is
+-- standing there.
+NpcService.action = Signal.new() :: Signal.Signal<Player, string, string>
+-- (player, npcId) A character has met an NPC for the first time.
+NpcService.met = Signal.new() :: Signal.Signal<Player, string>
+-- Set by QuestService: what an NPC has to say about quests. Kept as a hook
+-- to avoid a circular require.
+NpcService.questTalk = nil :: ((player: Player, npcId: string) -> { Segment })?
+
+local random = Random.new()
 local models: { [string]: Model } = {}
 local homes: { [Model]: CFrame } = {}
 local turnTweens: { [Model]: Tween } = {}
@@ -115,6 +139,22 @@ local function playerRoot(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- Saves that the player's character has met `npc` and learned from them.
+local function meet(player: Player, npc: NpcDef)
+	local character = PlayerDataService.getActiveCharacter(player)
+	if character == nil then
+		return
+	end
+	local new = not character.npcMet[npc.id]
+	character.npcMet[npc.id] = true
+	for _, lesson in npc.lessons do
+		character.lessons[lesson] = true
+	end
+	if new then
+		NpcService.met:fire(player, npc.id)
+	end
+end
+
 local function endSession(player: Player)
 	local session = sessions[player]
 	if session == nil then
@@ -131,38 +171,50 @@ local function endSession(player: Player)
 		end
 	end
 	-- NPCs without a gift count as met once you've heard them out.
-	if session.key == "first" and session.npc.gift == nil then
-		local character = PlayerDataService.getActiveCharacter(player)
-		if character then
-			character.npcMet[session.npc.id] = true
-			for _, lesson in session.npc.lessons do
-				character.lessons[lesson] = true
-			end
-		end
+	if session.meeting and session.npc.gift == nil and PlayerDataService.isLoaded(player) then
+		meet(player, session.npc)
 	end
+end
+
+-- Whether the player has nothing left to do `npc`'s work with: not their
+-- gift, nor any other tool of its kind.
+local function lostGift(player: Player, npc: NpcDef): boolean
+	if npc.gift == nil or InventoryService.count(player, npc.gift) > 0 then
+		return false
+	end
+	return npc.giftTool == nil or InventoryService.findTool(player, npc.giftTool) == nil
 end
 
 local function giveGift(player: Player, session: Session)
 	local npc = session.npc
-	local character = PlayerDataService.getActiveCharacter(player)
-	if character == nil then
-		return
-	end
 	local gift = npc.gift
-	if gift then
-		-- "lost" only gives a new one while you really have none.
-		if session.key == "lost" and InventoryService.count(player, gift) > 0 then
-			return
-		end
+	if gift and (session.meeting or lostGift(player, npc)) then
 		if not InventoryService.give(player, gift, 1) then
 			noticeRemote:FireClient(player, "Your bag is full. Make room, then talk to them again.")
 			return
 		end
 	end
-	character.npcMet[npc.id] = true
-	for _, lesson in npc.lessons do
-		character.lessons[lesson] = true
+	meet(player, npc)
+end
+
+-- What `npc` will say to the player now.
+local function planTalk(player: Player, npc: NpcDef, meeting: boolean): { Segment }
+	local segments: { Segment } = {}
+	if meeting then
+		table.insert(segments, { part = "first" })
+	elseif npc.lost and lostGift(player, npc) then
+		table.insert(segments, { part = "lost" })
 	end
+	local questTalk = NpcService.questTalk
+	if questTalk then
+		for _, segment in questTalk(player, npc.id) do
+			table.insert(segments, segment)
+		end
+	end
+	if #segments == 0 or (npc.menu and not meeting) then
+		table.insert(segments, { part = "again", pick = random:NextInteger(1, #npc.again) })
+	end
+	return segments
 end
 
 local function onPromptTriggered(player: Player, npc: NpcDef, model: Model)
@@ -173,19 +225,21 @@ local function onPromptTriggered(player: Player, npc: NpcDef, model: Model)
 	if character == nil then
 		return
 	end
-	local key: NpcDefs.ConversationKey = "again"
-	if not character.npcMet[npc.id] then
-		key = "first"
-	elseif npc.gift and InventoryService.count(player, npc.gift) == 0 then
-		key = "lost"
-	end
-	sessions[player] = { npc = npc, model = model, key = key, done = {} }
+	local meeting = not character.npcMet[npc.id]
+	local segments = planTalk(player, npc, meeting)
+	sessions[player] = {
+		npc = npc,
+		model = model,
+		meeting = meeting,
+		actions = Talk.actions(Talk.steps(npc.id, segments)),
+		done = {},
+	}
 	model:SetAttribute("Talking", talkingCount(model))
 	local root = playerRoot(player)
 	if root then
 		turnTo(model, facing(model, root.Position))
 	end
-	dialogueEvent:FireClient(player, "open", npc.id, key, model)
+	dialogueEvent:FireClient(player, "open", npc.id, segments, model)
 end
 
 local function onRequest(player: Player, kind: unknown, arg: unknown)
@@ -199,7 +253,7 @@ local function onRequest(player: Player, kind: unknown, arg: unknown)
 	if kind == "close" then
 		endSession(player)
 	elseif kind == "action" and typeof(arg) == "string" then
-		if session.done[arg] or not NpcDefs.hasAction(session.npc, session.key, arg) then
+		if session.done[arg] or not session.actions[arg] then
 			return
 		end
 		local root = playerRoot(player)
@@ -214,6 +268,8 @@ local function onRequest(player: Player, kind: unknown, arg: unknown)
 		session.done[arg] = true
 		if arg == "gift" then
 			giveGift(player, session)
+		else
+			NpcService.action:fire(player, session.npc.id, arg)
 		end
 	end
 end
@@ -289,20 +345,21 @@ local function setup(model: Instance)
 		return
 	end
 	local id = model:GetAttribute("NpcId")
-	if id == nil then
-		-- No NpcId yet: a character waiting for their script (the
-		-- Combat Trainer, the General Store owner). They just stand idle.
-		playIdle(model)
-		return
-	end
-	local npc = if typeof(id) == "string" then NpcDefs.get(id) else nil
+	local npc = NpcDefs.get(if typeof(id) == "string" then id else model.Name)
 	if npc == nil then
-		warn(`[NPC] {model:GetFullName()} has no valid NpcId attribute`)
+		if id ~= nil then
+			warn(`[NPC] {model:GetFullName()} has no valid NpcId attribute`)
+		end
+		playIdle(model)
 		return
 	end
 	models[npc.id] = model
 	homes[model] = model:GetPivot()
 	model:SetAttribute("Talking", 0)
+	local folder = model.Parent
+	if folder then
+		folder:SetAttribute(`At_{npc.id}`, model:GetPivot().Position)
+	end
 	addPrompt(model, npc)
 	-- Everyone idles, the Smith too: the generated NPC models rest in a
 	-- T-pose, so without it his arms would stick out. His work loop
@@ -348,8 +405,13 @@ function NpcService.start()
 			endSession(player)
 		end)
 	end
-	-- A character switch (/char) mid-talk ends the talk too.
+	-- A character switch (/char) mid-talk ends the talk too, without the new
+	-- character having met anyone.
 	PlayerDataService.activeCharacterChanged:connect(function(player)
+		local session = sessions[player]
+		if session then
+			session.meeting = false
+		end
 		endSession(player)
 	end)
 

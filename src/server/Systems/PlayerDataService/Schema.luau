@@ -103,6 +103,46 @@ local function cleanFlags(value: unknown): { [string]: boolean }
 	return result
 end
 
+local function newQuests(): Types.QuestData
+	return { active = {}, done = {}, tracked = "", jobDay = 0, jobs = {}, jobsDone = {} }
+end
+
+-- Quests taken, finished and tracked. Ids that no longer exist stay in the
+-- save (a removed quest may come back); QuestService skips them.
+local function cleanQuests(value: unknown): Types.QuestData
+	local result = newQuests()
+	if typeof(value) ~= "table" then
+		return result
+	end
+	local raw = value :: { [string]: any }
+	result.done = cleanFlags(raw.done)
+	if typeof(raw.active) == "table" then
+		for id, progress in raw.active :: { [any]: any } do
+			if typeof(id) == "string" and typeof(progress) == "table" then
+				local counts: { number } = {}
+				for _, count in ipairs(progress) do
+					table.insert(counts, cleanCount(count, 0))
+				end
+				result.active[id] = counts
+			end
+		end
+	end
+	if typeof(raw.tracked) == "string" then
+		result.tracked = raw.tracked
+	end
+	result.jobDay = cleanCount(raw.jobDay, 0)
+	-- Not cleanItemMap: a job just taken is at 0.
+	if typeof(raw.jobs) == "table" then
+		for id, count in raw.jobs :: { [any]: any } do
+			if typeof(id) == "string" then
+				result.jobs[id] = cleanCount(count, 0)
+			end
+		end
+	end
+	result.jobsDone = cleanFlags(raw.jobsDone)
+	return result
+end
+
 function Schema.deepCopy<T>(value: T): T
 	if typeof(value) ~= "table" then
 		return value
@@ -147,6 +187,8 @@ function Schema.newCharacter(
 		activityCounts = {},
 		npcMet = {},
 		lessons = {},
+		quests = newQuests(),
+		log = {},
 		coins = 0,
 		bag = {},
 		equipped = equipped,
@@ -240,6 +282,8 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 				character.activityCounts = cleanItemMap(raw.activityCounts)
 				character.npcMet = cleanFlags(raw.npcMet)
 				character.lessons = cleanFlags(raw.lessons)
+				character.quests = cleanQuests(raw.quests)
+				character.log = cleanFlags(raw.log)
 				table.insert(characters, character)
 			end
 		end

@@ -44,6 +44,12 @@
 --   /cleardrops            remove every dropped item lying around
 --   /regrow                grow every ore rock, crop, bush and tree back now
 --   /forgetnpcs            forget the NPCs you met and what they taught you
+--   /quest                 do everything the tracked quest asks for (then go
+--                          and hand it in); /quest turnin hands it in from
+--                          here, /quest reset forgets every quest and job
+--   /find [reset]          find every place on the map; reset forgets the
+--                          places and the collection log
+--   /log                   fill the collection log
 --   /hold [tool]           put a tool in your hand (given if you lack it),
 --                          e.g. /hold pickaxe; no tool puts it away
 
@@ -60,8 +66,10 @@ local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
 local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local Landmarks = require(ReplicatedStorage.Shared.World.Landmarks)
 local CastellanService = require(script.Parent.CastellanService)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
+local DiscoveryService = require(script.Parent.DiscoveryService)
 local DungeonService = require(script.Parent.DungeonService)
 local EquipmentService = require(script.Parent.EquipmentService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -73,6 +81,7 @@ local GatheringService = require(script.Parent.GatheringService)
 local MobService = require(script.Parent.MobService)
 local MobSpawner = require(script.Parent.MobSpawner)
 local NpcService = require(script.Parent.NpcService)
+local QuestService = require(script.Parent.QuestService)
 
 type Handler = (player: Player, args: { string }) -> ()
 
@@ -440,6 +449,35 @@ commands.regrow = function(player)
 	say(player, `regrew {depleted} of {total} gathering nodes`)
 end
 
+commands.quest = function(player, args)
+	local what = (args[2] or ""):lower()
+	if what == "reset" then
+		QuestService.forget(player)
+		say(player, "forgot every quest and job")
+	elseif what == "turnin" then
+		say(player, `handed in {QuestService.handInTracked(player) or "nothing"}`)
+	else
+		say(player, `did everything for {QuestService.finishTracked(player) or "nothing"}`)
+	end
+end
+
+commands.find = function(player, args)
+	if (args[2] or ""):lower() == "reset" then
+		DiscoveryService.forget(player)
+		say(player, "forgot every place and collection log entry")
+		return
+	end
+	for _, landmark in Landmarks.LIST do
+		DiscoveryService.find(player, landmark)
+	end
+	say(player, "found every place")
+end
+
+commands.log = function(player)
+	DiscoveryService.logEverything(player)
+	say(player, "filled the collection log")
+end
+
 commands.forgetnpcs = function(player)
 	NpcService.forget(player)
 	say(player, "forgot every NPC and lesson; talk to them again for their gifts")
@@ -510,7 +548,7 @@ function DevCommands.start()
 	end
 	print(
 		"[Dev] Studio test commands on: /xp, /level, /resetskills, /newchar, /char, /whoami, /weapon, "
-			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /party, /chest, /give, /items, /clearbag, /cleardrops"
+			.. "/charlevel, /charxp, /activity, /resetchar, /arena, /mobs, /mob, /dungeon, /boss, /gate, /party, /chest, /give, /items, /clearbag, /cleardrops, /quest, /find, /log"
 	)
 end
 

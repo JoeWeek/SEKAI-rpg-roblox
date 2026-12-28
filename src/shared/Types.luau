@@ -58,6 +58,19 @@ export type InventoryData = {
 	hotbar: { [string]: string },
 }
 
+-- A character's quests (see Shared/Quests/QuestLogic).
+export type QuestData = {
+	-- Quests taken: id -> how far each objective is, in order.
+	active: { [string]: { number } },
+	done: { [string]: boolean },
+	-- The quest the marker follows ("" = the story).
+	tracked: string,
+	-- The quest board's daily jobs, for day `jobDay` (UTC days since 1970).
+	jobDay: number,
+	jobs: { [string]: number }, -- taken today -> progress
+	jobsDone: { [string]: boolean },
+}
+
 -- One playable character. Each character progresses from zero and keeps
 -- its own coins, inventory and bank (nothing is shared between characters).
 --
@@ -86,6 +99,9 @@ export type CharacterData = {
 	npcMet: { [string]: boolean },
 	-- What NPCs have taught this character ("Mining", "Smelting"...).
 	lessons: { [string]: boolean },
+	quests: QuestData,
+	-- The collection log: items this character has ever had (id -> true).
+	log: { [string]: boolean },
 	coins: number,
 	-- What the character carries (see InventoryData).
 	bag: { [string]: ItemStack },
