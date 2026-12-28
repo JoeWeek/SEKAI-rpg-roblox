@@ -828,13 +828,14 @@ end
 -- A crescent of wind like the round swings', for other big blades and
 -- chains. `frame`: Z along the axis the blade turned about (the swing runs
 -- from X towards Y), X pointing at where the blade ended up. `size` scales
--- how thick the wind is.
+-- how thick the wind is. `tint` colours it (grey-white wind if left out).
 function SwingFx.crescent(
 	frame: CFrame,
 	radius: number,
 	span: number, -- degrees
 	size: number,
-	life: number
+	life: number,
+	tint: Color3?
 )
 	local bands: { Band } = {}
 	for _, band in ARC_BANDS do
@@ -845,6 +846,11 @@ function SwingFx.crescent(
 		local copy = table.clone(band)
 		copy.offset = band.offset * size
 		copy.width = width
+		if tint then
+			-- Full colour in the haze, close to white in the bright core.
+			copy.color = tint:Lerp(Color3.new(1, 1, 1), 0.6 * band.emission ^ 2)
+			copy.emission = band.emission * 0.75
+		end
 		table.insert(bands, copy)
 	end
 	local style = table.clone(ARC_RING)

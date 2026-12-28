@@ -150,13 +150,9 @@ function WorldDrops.init(callback: PickUp)
 	pickUp = callback
 end
 
--- Drops `stack` in front of `character` for `owner`. Returns false if the
--- character isn't standing anywhere.
-function WorldDrops.spawn(owner: Player, stack: Stack, character: Model): boolean
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if root == nil or not root:IsA("BasePart") then
-		return false
-	end
+-- Drops `stack` for `owner` on the ground around `near`. `ignore` is looked
+-- through when finding the ground.
+local function place(owner: Player, stack: Stack, near: Vector3, ignore: { Instance })
 	local def = ItemDefs.get(stack.id)
 	local model = (if def then ItemModels.build(def) else nil) or sack()
 	model.Name = stack.id
@@ -178,8 +174,8 @@ function WorldDrops.spawn(owner: Player, stack: Stack, character: Model): boolea
 	end
 	local lieFlat = def ~= nil and def.weapon ~= nil
 	local spread = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 1.6
-	local front = root.CFrame * CFrame.new(0, 0, -2.5)
-	local ground = groundBelow(front.Position + spread, { character, getFolder() })
+	table.insert(ignore, getFolder())
+	local ground = groundBelow(near + spread, ignore)
 	local turn = CFrame.Angles(0, math.random() * math.pi * 2, 0)
 	if lieFlat then
 		turn *= CFrame.Angles(0, 0, math.rad(90))
@@ -212,7 +208,7 @@ function WorldDrops.spawn(owner: Player, stack: Stack, character: Model): boolea
 	prompt.Parent = main
 
 	local now = Workspace:GetServerTimeNow()
-	local drop: Drop = {
+	local dropped: Drop = {
 		model = model,
 		prompt = prompt,
 		stack = { id = stack.id, n = stack.n },
@@ -223,16 +219,42 @@ function WorldDrops.spawn(owner: Player, stack: Stack, character: Model): boolea
 	model:SetAttribute("ItemId", stack.id)
 	model:SetAttribute("Count", stack.n)
 	model:SetAttribute("OwnerId", owner.UserId)
-	model:SetAttribute("PublicAt", drop.publicAt)
+	model:SetAttribute("PublicAt", dropped.publicAt)
 	model:SetAttribute("Rarity", rarity)
 	prompt.Triggered:Connect(function(player)
-		onTriggered(drop, player)
+		onTriggered(dropped, player)
 	end)
-	drops[model] = drop
+	drops[model] = dropped
 	model.Parent = getFolder()
 
-	task.delay(Config.ITEMS.DROP_LIFETIME, remove, drop)
+	task.delay(Config.ITEMS.DROP_LIFETIME, remove, dropped)
+end
+
+-- Drops `stack` in front of `character` for `owner`. Returns false if the
+-- character isn't standing anywhere.
+function WorldDrops.spawn(owner: Player, stack: Stack, character: Model): boolean
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	place(owner, stack, (root.CFrame * CFrame.new(0, 0, -2.5)).Position, { character })
 	return true
+end
+
+-- Drops `stack` for `owner` at `at`, a point on the ground (what a mob
+-- leaves behind). Players and mobs standing there don't get in the way.
+function WorldDrops.spawnAt(owner: Player, stack: Stack, at: Vector3)
+	local ignore: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	local mobs = Workspace:FindFirstChild("Mobs")
+	if mobs then
+		table.insert(ignore, mobs)
+	end
+	place(owner, stack, at + Vector3.new(0, 1, 0), ignore)
 end
 
 -- Removes every drop (dev command /cleardrops).
