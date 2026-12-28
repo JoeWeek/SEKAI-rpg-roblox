@@ -21,6 +21,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Signal = require(ReplicatedStorage.Shared.Signal)
+local Hotbar = require(script.Parent.Hotbar)
+local Keybinds = require(script.Parent.Keybinds)
 local Theme = require(script.Parent.Theme)
 local UiSounds = require(script.Parent.UiSounds)
 local Widgets = require(script.Parent.Widgets)
@@ -48,7 +50,14 @@ export type DialogueBox = {
 
 local DialogueBox = {}
 
-local function button(parent: Instance, text: string, key: string?, order: number): TextButton
+-- `action`: the key that presses it too, or a gamepad button's name.
+local function button(
+	parent: Instance,
+	text: string,
+	action: Keybinds.Action?,
+	order: number,
+	gamepad: string?
+): TextButton
 	local b = make("TextButton", {
 		Name = "Button",
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -67,8 +76,11 @@ local function button(parent: Instance, text: string, key: string?, order: numbe
 	local stroke = Widgets.stroke(b, Theme.SILVER, 1, 0.55)
 	Widgets.padding(b, 14, 0)
 	Widgets.list(b, Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center)
-	if key then
-		local cap = Widgets.keycap(b, key)
+	if gamepad or action then
+		local cap = Widgets.keycap(b, gamepad or "")
+		if gamepad == nil and action then
+			Keybinds.label(cap, action)
+		end
 		cap.LayoutOrder = 1
 	end
 	local label = Widgets.label(b, text, 16, Theme.TEXT, Theme.FONT_BOLD)
@@ -190,10 +202,8 @@ function DialogueBox.new(): DialogueBox
 		Enum.VerticalAlignment.Center
 	)
 
-	local nextKey = if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled
-		then "A"
-		else "Space"
-	local nextButton = button(row, "Next", nextKey, 100)
+	local gamepadOnly = UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled
+	local nextButton = button(row, "Next", "Jump", 100, if gamepadOnly then "A" else nil)
 	nextButton.Activated:Connect(function()
 		nextSignal:fire()
 	end)
@@ -251,7 +261,7 @@ function DialogueBox.new(): DialogueBox
 		table.clear(answerButtons)
 		nextButton.Visible = #options == 0
 		for index, option in options do
-			local b = button(row, option, if index <= 9 then tostring(index) else nil, index)
+			local b = button(row, option, Hotbar.ACTIONS[index], index)
 			b.Activated:Connect(function()
 				choseSignal:fire(index)
 			end)

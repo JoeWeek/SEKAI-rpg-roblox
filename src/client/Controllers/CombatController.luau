@@ -924,10 +924,9 @@ end
 
 -- Action bar ---------------------------------------------------------------
 
--- `bind`: the Keybinds action whose key the keycap shows (the combo stays
--- on the left mouse button).
-local SLOT_INFO: { { action: ActionName, bind: Keybinds.Action? } } = {
-	{ action = "Light" },
+-- `bind`: the Keybinds action whose key the keycap shows.
+local SLOT_INFO: { { action: ActionName, bind: Keybinds.Action } } = {
+	{ action = "Light", bind = "Attack" },
 	{ action = "Throw", bind = "Throw" },
 	{ action = "Skill", bind = "Skill" },
 	{ action = "Ultimate", bind = "Ultimate" },
@@ -969,10 +968,8 @@ local function buildActionBar()
 			Parent = list,
 		})
 		-- Keys line up on their right edge, so the names start together.
-		local key = Widgets.keycap(row, "LMB")
-		if info.bind then
-			Keybinds.label(key, info.bind)
-		end
+		local key = Widgets.keycap(row, "")
+		Keybinds.label(key, info.bind)
 		key.AnchorPoint = Vector2.new(1, 0.5)
 		key.Position = UDim2.new(0, KEY_COLUMN - 10, 0.5, 0)
 		key.Size = UDim2.fromOffset(18, 20)
@@ -1058,9 +1055,10 @@ end
 local function bindAction(
 	name: string,
 	action: ActionName,
+	bind: Keybinds.Action,
 	touchTitle: string,
 	position: UDim2,
-	...: any
+	gamepad: Enum.KeyCode
 )
 	ContextActionService:BindAction(
 		name,
@@ -1068,20 +1066,19 @@ local function bindAction(
 			if state == Enum.UserInputState.Begin then
 				tryAction(action)
 			end
-			-- Let mouse clicks through so the camera and click detectors still work.
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				return Enum.ContextActionResult.Pass
-			end
-			return Enum.ContextActionResult.Sink
+			return Keybinds.sink(input)
 		end,
 		true,
-		...
+		gamepad,
+		table.unpack(Keybinds.inputs(bind))
 	)
 	ContextActionService:SetTitle(name, touchTitle)
 	ContextActionService:SetPosition(name, position)
 end
 
-local function bindInputs()
+-- The keys are the player's (Menu -> Controls). Bound again whenever
+-- Keybinds change; binding a name again replaces its old keys.
+local function bindKeyActions()
 	-- Light attack: hold to keep swinging.
 	ContextActionService:BindAction(
 		"SekaiLight",
@@ -1098,22 +1095,15 @@ local function bindInputs()
 				lightHeld = false
 				GatherController.press(false)
 			end
-			if input.UserInputType == Enum.UserInputType.MouseButton1 then
-				return Enum.ContextActionResult.Pass
-			end
-			return Enum.ContextActionResult.Sink
+			return Keybinds.sink(input)
 		end,
 		true,
-		Enum.UserInputType.MouseButton1,
-		Enum.KeyCode.ButtonX
+		Enum.KeyCode.ButtonX,
+		table.unpack(Keybinds.inputs("Attack"))
 	)
 	ContextActionService:SetTitle("SekaiLight", "Attack")
 	ContextActionService:SetPosition("SekaiLight", UDim2.new(1, -190, 1, -110))
-end
 
--- The keys players can change (Menu -> Controls). Bound again whenever
--- Keybinds change; binding a name again replaces its old keys.
-local function bindKeyActions()
 	-- Sword throw: hold to aim, let go to throw. Right click still turns the
 	-- camera while it's held, which is how you aim.
 	ContextActionService:BindAction(
@@ -1124,15 +1114,11 @@ local function bindKeyActions()
 			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
 				releaseAim()
 			end
-			if input.UserInputType == Enum.UserInputType.MouseButton2 then
-				return Enum.ContextActionResult.Pass
-			end
-			return Enum.ContextActionResult.Sink
+			return Keybinds.sink(input)
 		end,
 		true,
-		Enum.UserInputType.MouseButton2,
-		Keybinds.get("Throw"),
-		Enum.KeyCode.ButtonY
+		Enum.KeyCode.ButtonY,
+		table.unpack(Keybinds.inputs("Throw"))
 	)
 	ContextActionService:SetTitle("SekaiThrow", "Throw")
 	ContextActionService:SetPosition("SekaiThrow", UDim2.new(1, -270, 1, -90))
@@ -1140,35 +1126,41 @@ local function bindKeyActions()
 	bindAction(
 		"SekaiSkill",
 		"Skill",
+		"Skill",
 		"Slam",
 		UDim2.new(1, -260, 1, -175),
-		Keybinds.get("Skill"),
 		Enum.KeyCode.ButtonR1
 	)
 	bindAction(
 		"SekaiUlt",
 		"Ultimate",
+		"Ultimate",
 		"Ult",
 		UDim2.new(1, -185, 1, -200),
-		Keybinds.get("Ultimate"),
 		Enum.KeyCode.ButtonL1
 	)
 	bindAction(
 		"SekaiDodge",
 		"Dodge",
 		"Dodge",
+		"Dodge",
 		UDim2.new(1, -110, 1, -200),
-		Keybinds.get("Dodge"),
 		Enum.KeyCode.ButtonB
 	)
 
 	-- Draw / put away the sword.
-	ContextActionService:BindAction("SekaiSword", function(_, state: Enum.UserInputState)
-		if state == Enum.UserInputState.Begin then
-			toggleSword()
-		end
-		return Enum.ContextActionResult.Sink
-	end, true, Keybinds.get("Sword"), Enum.KeyCode.DPadUp)
+	ContextActionService:BindAction(
+		"SekaiSword",
+		function(_, state: Enum.UserInputState, input: InputObject)
+			if state == Enum.UserInputState.Begin then
+				toggleSword()
+			end
+			return Keybinds.sink(input)
+		end,
+		true,
+		Enum.KeyCode.DPadUp,
+		table.unpack(Keybinds.inputs("Sword"))
+	)
 	ContextActionService:SetTitle("SekaiSword", "Sword")
 	ContextActionService:SetPosition("SekaiSword", UDim2.new(1, -110, 1, -275))
 end
@@ -1288,7 +1280,6 @@ function CombatController.start()
 	SwingStep.init()
 	RunService.PreAnimation:Connect(holdLastFrame)
 	local gui = buildActionBar()
-	bindInputs()
 	bindKeyActions()
 	Keybinds.changed:connect(bindKeyActions)
 	-- Hotbar slot 1 is the primary weapon: its key draws or sheathes it.

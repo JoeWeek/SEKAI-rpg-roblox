@@ -15,6 +15,7 @@ local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
+local EffectLevel = require(script.Parent.EffectLevel)
 local Fx = require(script.Parent.Fx)
 local Moving = require(script.Parent.Moving)
 local SlamFx = require(script.Parent.SlamFx)
@@ -390,8 +391,8 @@ local function pourLight(chest: Chest, began: number, seconds: number)
 		if not burst then
 			burst = true
 			flare:Emit(3)
-			sparks:Emit(60)
-			drift.Rate = 22
+			sparks:Emit(EffectLevel.count(60))
+			drift.Rate = 22 * EffectLevel.share()
 			SlamFx.shockwave(chest.all.home.Position, Vector3.yAxis, {
 				from = 5,
 				to = 22,

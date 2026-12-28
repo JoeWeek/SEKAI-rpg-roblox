@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local Castellan = require(ReplicatedStorage.Shared.Combat.Castellan)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
 local ChainDrawer = require(script.Parent.ChainDrawer)
+local EffectLevel = require(script.Parent.EffectLevel)
 local Fx = require(script.Parent.Fx)
 local Shove = require(script.Parent.Shove)
 local SlamFx = require(script.Parent.SlamFx)
@@ -249,7 +250,7 @@ local function rushLines(from: Vector3, facing: Vector3, length: number, count: 
 	lines.Enabled = false
 	lines.Parent = holder
 	holder.Parent = Fx.folder()
-	lines:Emit(count)
+	lines:Emit(EffectLevel.count(count))
 	task.delay(0.6, function()
 		holder:Destroy()
 	end)

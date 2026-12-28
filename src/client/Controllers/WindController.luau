@@ -11,11 +11,15 @@
 --   WindController.pause(model, seconds)  leave that model alone while
 --                                         something else moves it
 --
--- Parts are put back exactly where they were when they leave the area.
+-- Parts are put back exactly where they were when they leave the area, or
+-- when the player switches "Moving leaves" off (Menu -> Graphics).
 
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+script.Parent.Parent:WaitForChild("UI"):WaitForChild("Settings")
+local Settings = require(script.Parent.Parent.UI.Settings)
 
 local TAG = "WindShake"
 -- Only leaves this close to the camera move.
@@ -74,6 +78,7 @@ local function rebuildActive()
 	if camera == nil then
 		return
 	end
+	local on = Settings.get().leaves
 	local origin = camera.CFrame.Position
 	local nextActive: { Leaf } = {}
 	local stillMoved: { [BasePart]: boolean } = {}
@@ -83,7 +88,7 @@ local function rebuildActive()
 		if part.Parent == nil then
 			continue
 		end
-		if (leaf.home.Position - origin).Magnitude <= RADIUS then
+		if on and (leaf.home.Position - origin).Magnitude <= RADIUS then
 			table.insert(nextActive, leaf)
 			stillMoved[part] = true
 		elseif moved[part] then

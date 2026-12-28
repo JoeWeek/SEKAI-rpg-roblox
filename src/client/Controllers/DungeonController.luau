@@ -18,6 +18,7 @@ script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Ambience")
 local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Ambience = require(script.Parent.Parent.Audio.Ambience)
+local EffectLevel = require(script.Parent.Parent.Combat.EffectLevel)
 local Fx = require(script.Parent.Parent.Combat.Fx)
 local Moving = require(script.Parent.Parent.Combat.Moving)
 local Shove = require(script.Parent.Parent.Combat.Shove)
@@ -265,8 +266,8 @@ local function fireLit(fire: BasePart?)
 	embers.Enabled = false
 	embers.Parent = holder
 
-	column:Emit(46)
-	embers:Emit(90)
+	column:Emit(EffectLevel.count(46))
+	embers:Emit(EffectLevel.count(90))
 	SlamFx.shockwave(at - Vector3.new(0, 2, 0), Vector3.yAxis, {
 		from = 4,
 		to = 34,

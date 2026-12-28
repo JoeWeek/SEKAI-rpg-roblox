@@ -34,6 +34,7 @@ for _, name in { "Theme", "Widgets", "HudEvents" } do
 end
 script.Parent:WaitForChild("GatherController")
 local GatherController = require(script.Parent.GatherController)
+local EffectLevel = require(script.Parent.Parent.Combat.EffectLevel)
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -326,10 +327,10 @@ local function setLineState(who: Player, state: "floating" | "bite" | "fighting"
 	line.changedAt = os.clock()
 	if state == "bite" then
 		Sfx.playAt("FishBite", line.surface)
-		line.splash:Emit(14)
+		line.splash:Emit(EffectLevel.count(14))
 		line.ripple:Emit(2)
 	elseif state == "fighting" then
-		line.splash:Emit(10)
+		line.splash:Emit(EffectLevel.count(10))
 		Sfx.playAt("FishBite", line.surface, { volume = 0.8, pitch = 0.9 })
 		local character = who.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -337,7 +338,7 @@ local function setLineState(who: Player, state: "floating" | "bite" | "fighting"
 			reels[who] = Sfx.loop("ReelLoop", root)
 		end
 	elseif state == "floating" then
-		line.splash:Emit(8)
+		line.splash:Emit(EffectLevel.count(8))
 		Sfx.playAt("BobberLand", line.surface)
 		line.ripple:Emit(1)
 	end

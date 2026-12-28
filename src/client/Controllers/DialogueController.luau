@@ -6,9 +6,10 @@
 --   * the camera glides to a close-up of the NPC, the HUD hides and you
 --     stand still, facing them;
 --   * their lines type out in the box at the bottom (UI/DialogueBox);
---     Space, right click, the gamepad's A or the Next button goes on (the
---     first press finishes a line that's still typing);
---   * answer buttons show where a line has them (number keys pick too);
+--     the Jump key (Space), right click, the gamepad's A or the Next button
+--     goes on (the first press finishes a line that's still typing);
+--   * answer buttons show where a line has them (the hotbar's keys, 1-9,
+--     pick too);
 --   * a line or answer with an action tells the server (DialogueRequest
 --     "action"), which checks it and does it (the starter-tool gift, taking
 --     or handing in a quest, opening the forge or the store);
@@ -23,16 +24,19 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local NpcDefs = require(ReplicatedStorage.Shared.Npc.NpcDefs)
 local Talk = require(ReplicatedStorage.Shared.Npc.Talk)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "DialogueBox", "HudEvents", "Keybinds", "UiSounds" } do
+for _, name in { "DialogueBox", "Hotbar", "HudEvents", "Keybinds", "Settings", "UiSounds" } do
 	uiFolder:WaitForChild(name)
 end
 local DialogueBox = require(script.Parent.Parent.UI.DialogueBox)
+local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
+local Settings = require(script.Parent.Parent.UI.Settings)
 local UiSounds = require(script.Parent.Parent.UI.UiSounds)
 
 local WINDOW = "Dialogue"
@@ -47,17 +51,6 @@ local CAMERA_DISTANCE = 5.5
 local CAMERA_SIDE = 1.7
 local CAMERA_RISE = 0.35
 local LOOK_DROP = 0.55
-local PICK_KEYS = {
-	Enum.KeyCode.One,
-	Enum.KeyCode.Two,
-	Enum.KeyCode.Three,
-	Enum.KeyCode.Four,
-	Enum.KeyCode.Five,
-	Enum.KeyCode.Six,
-	Enum.KeyCode.Seven,
-	Enum.KeyCode.Eight,
-	Enum.KeyCode.Nine,
-}
 
 local player = Players.LocalPlayer
 
@@ -203,10 +196,10 @@ end
 -- "<Dodge>" in a line -> the player's key for it.
 local function withKeys(text: string): string
 	local shown = text:gsub("<(%a+)>", function(action: string): string
-		if not Keybinds.isAction(action) then
+		if PlayerSettings.DEFAULT_KEYS[action :: Keybinds.Action] == nil then
 			return action
 		end
-		return Keybinds.text(Keybinds.get(action :: Keybinds.Action))
+		return Keybinds.textFor(action :: Keybinds.Action)
 	end)
 	return shown
 end
@@ -297,7 +290,7 @@ local function onPickInput(
 	input: InputObject
 ): Enum.ContextActionResult
 	if state == Enum.UserInputState.Begin then
-		local index = table.find(PICK_KEYS, input.KeyCode)
+		local index = Hotbar.slotFor(input)
 		if index then
 			pick(index)
 		end
@@ -346,7 +339,7 @@ local function open(npcId: string, segments: any, model: Model)
 		index = 1,
 		model = model,
 		savedCamera = camera.CFrame,
-		savedFov = camera.FieldOfView,
+		savedFov = Settings.fieldOfView(), -- not a sprint's wider one
 		savedType = camera.CameraType,
 		rootWasAnchored = wasAnchored,
 		fadeParts = fadeParts,
@@ -366,16 +359,16 @@ local function open(npcId: string, segments: any, model: Model)
 		onNextInput,
 		false,
 		Enum.ContextActionPriority.High.Value + 50,
-		Enum.KeyCode.Space,
 		Enum.UserInputType.MouseButton2,
-		Enum.KeyCode.ButtonA
+		Enum.KeyCode.ButtonA,
+		table.unpack(Keybinds.inputs("Jump"))
 	)
 	ContextActionService:BindActionAtPriority(
 		ACTION_PICK,
 		onPickInput,
 		false,
 		Enum.ContextActionPriority.High.Value + 50,
-		table.unpack(PICK_KEYS)
+		table.unpack(Hotbar.inputs())
 	)
 
 	box.show(npc.name, npc.title)
