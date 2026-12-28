@@ -19,6 +19,7 @@ local player = Players.LocalPlayer
 local folder: Folder? = nil
 local shakeStrength = 0
 local random = Random.new()
+local AFTERIMAGE_REACH = 15 -- studs from the middle of the body
 
 local function getFolder(): Folder
 	local current = folder
@@ -202,14 +203,18 @@ function Fx.telegraph(center: Vector3, radius: number, windup: number)
 	end)
 end
 
--- Ghostly copies of a character's body that fade out (dodge).
+-- Ghostly copies of a character's body that fade out (dodge). A sword that's
+-- in the air (Combat/ThrowGrip) isn't part of it.
 function Fx.afterimage(character: Model)
 	local color = Color3.fromRGB(140, 200, 255)
+	local middle = character:GetPivot().Position
 	for _, descendant in character:GetDescendants() do
 		if
 			descendant:IsA("BasePart")
 			and descendant.Name ~= "HumanoidRootPart"
 			and descendant.Transparency < 1
+			and descendant.LocalTransparencyModifier < 1
+			and (descendant.Position - middle).Magnitude < AFTERIMAGE_REACH
 			and descendant.Parent
 			and descendant.Parent:IsA("Model")
 		then

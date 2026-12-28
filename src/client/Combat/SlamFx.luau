@@ -110,6 +110,7 @@ local LANDING_HOLD = 2.6 -- seconds the broken ground stays before sinking
 -- the "Land" event.
 local IMPACT_SOUND_LEAD = 0.34
 local TAKEOFF_HOLD = 1.3
+local EARLY_STOP = 0.15 -- seconds
 
 -- Camera shake reaches players this close to a landing.
 local SHAKE_DISTANCE = 45
@@ -172,6 +173,7 @@ type Slam = {
 	impactAt: number?,
 	jumpReached: boolean,
 	landReached: boolean,
+	time: number, -- how far the animation had got when it last played
 	events: { RBXScriptConnection },
 	tookOff: boolean,
 	impactSounded: boolean,
@@ -606,8 +608,6 @@ local function kickDust(center: Vector3, color: Color3, count: number)
 		Enum.Material.SmoothPlastic
 	)
 	holder.Transparency = 1
-	local attachment = Instance.new("Attachment")
-	attachment.Parent = holder
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Texture = DUST_TEXTURE
 	emitter.Color = ColorSequence.new(color)
@@ -631,14 +631,23 @@ local function kickDust(center: Vector3, color: Color3, count: number)
 	emitter.SpreadAngle = Vector2.new(6, 6)
 	emitter.EmissionDirection = Enum.NormalId.Top
 	emitter.Enabled = false
-	emitter.Parent = attachment
-	holder.Parent = Fx.folder()
-	-- Point the emitter outwards around the circle, a little upwards.
+	-- Emitters pointing outwards all round the circle, a little upwards. One
+	-- each: particles leave the way their emitter points at the end of the
+	-- frame, so turning a single one between bursts sends them all one way.
 	local bursts = 16
+	local emitters: { ParticleEmitter } = {}
 	for i = 1, bursts do
 		local angle = (i - 1) / bursts * TAU + random:NextNumber(-0.15, 0.15)
+		local attachment = Instance.new("Attachment")
 		attachment.CFrame = CFrame.Angles(0, angle, 0) * CFrame.Angles(-math.rad(82), 0, 0)
-		emitter:Emit(math.max(1, math.round(count / bursts)))
+		attachment.Parent = holder
+		local copy = emitter:Clone()
+		copy.Parent = attachment
+		table.insert(emitters, copy)
+	end
+	holder.Parent = Fx.folder()
+	for _, one in emitters do
+		one:Emit(math.max(1, math.round(count / bursts)))
 	end
 	task.delay(2, function()
 		holder:Destroy()
@@ -1061,7 +1070,8 @@ end
 local function update(slam: Slam, now: number, dt: number): boolean
 	local track = slam.track
 	local playing = track.IsPlaying and slam.character.Parent ~= nil
-	local time = track.TimePosition
+	local time = if playing then track.TimePosition else slam.time
+	slam.time = time
 
 	-- Once the animation has loaded, look up where its events are. The
 	-- time check below catches them even on a frame where the event signal
@@ -1094,7 +1104,10 @@ local function update(slam: Slam, now: number, dt: number): boolean
 
 	local landedAt = slam.landedAt
 	if landedAt == nil then
-		if playing and (slam.landReached or time >= impactAt) then
+		-- A dodge can end the animation from the impact on, so one that stops
+		-- right by it has landed (someone else's may stop a touch early here).
+		local reached = if playing then time >= impactAt else time >= impactAt - EARLY_STOP
+		if slam.landReached or reached then
 			land(slam, now)
 		elseif not playing then
 			-- Stopped before it landed (died, or left).
@@ -1139,6 +1152,7 @@ local function onPlayed(character: Model, track: AnimationTrack)
 		track = track,
 		jumpReached = false,
 		landReached = false,
+		time = 0,
 		impactSounded = false,
 		events = {},
 		tookOff = false,
