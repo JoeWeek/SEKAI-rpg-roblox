@@ -57,6 +57,7 @@ local NAMES_OF_ACTIONS: { [Action]: string } = {
 	Inventory = "Inventory",
 	Profile = "Profile",
 	Skills = "Skills",
+	Quests = "Quests",
 	Map = "Map",
 	Menu = "Menu",
 	AcceptInvite = "Join a party",

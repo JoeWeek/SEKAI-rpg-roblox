@@ -5,13 +5,11 @@
 --   Graphics    presets, shadows, effects, brightness... (GraphicsPage)
 --   Controls    every key; click one to change it (ControlsPage)
 --   Main menu   leaves the world, to switch characters (MainMenuController)
---   Map         the world map (coming)
 --
 -- Everything on the first three is saved with the account
 -- (SettingsController).
 
 local HudEvents = require(script.Parent.Parent.HudEvents)
-local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Parent.Widgets)
 local ControlsPage = require(script.Parent.ControlsPage)
 local GraphicsPage = require(script.Parent.GraphicsPage)
@@ -34,9 +32,7 @@ local SECTIONS = {
 	{ id = "Graphics", label = "Graphics" },
 	{ id = "Controls", label = "Controls" },
 	{ id = "MainMenu", label = "Main menu" },
-	{ id = "Map", label = "Map" },
 }
-local COMING_SOON = { Map = true }
 
 local GameMenu = {}
 
@@ -105,9 +101,6 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 
 	local nav: WindowParts.Tabs
 	local function show(id: string)
-		if COMING_SOON[id] then
-			return
-		end
 		if id == "MainMenu" then
 			close()
 			HudEvents.toMainMenu:fire()
@@ -122,21 +115,6 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	nav = WindowParts.tabs(root, SECTIONS, show, true)
 	nav.frame.Position = UDim2.fromOffset(0, bodyTop)
 	nav.frame.Size = UDim2.fromOffset(NAV_WIDTH, bodyHeight)
-	for id in COMING_SOON do
-		local button = nav.frame:FindFirstChild(id :: string, true)
-		if button and button:IsA("TextButton") then
-			button.AutoButtonColor = false
-			local text = button:FindFirstChild("Text")
-			if text and text:IsA("TextLabel") then
-				text.TextTransparency = 0.45
-			end
-			local soon = Widgets.label(button, "SOON", 10, Theme.MUTED, Theme.FONT_BOLD)
-			soon.AnchorPoint = Vector2.new(1, 0.5)
-			soon.Position = UDim2.fromScale(1, 0.5)
-			soon.Size = UDim2.fromOffset(40, 14)
-			soon.TextXAlignment = Enum.TextXAlignment.Right
-		end
-	end
 
 	local settingsPage = page("Settings", 10)
 	Widgets.titleRule(settingsPage, "Sound", 1)

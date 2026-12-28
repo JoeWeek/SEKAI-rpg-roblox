@@ -4,7 +4,8 @@
 --
 --   * Hotbar keys 2-9 and 0: a tool on that key goes in your hand (or back
 --     in your bag if it's already there). Key 1 draws the sword, which also
---     puts the tool away (CombatController + EquipmentService).
+--     puts the tool away (CombatController + EquipmentService). Food or a
+--     potion on that key is used (UI/Consumables).
 --   * Items dropped by other players stay hidden here until they turn
 --     public (Config.ITEMS.DROP_PRIVATE_TIME), since only their owner can
 --     pick them up before then. The server checks this too.
@@ -16,9 +17,10 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Items", "Hotbar", "HudEvents" } do
+for _, name in { "Consumables", "Items", "Hotbar", "HudEvents" } do
 	uiFolder:WaitForChild(name)
 end
+local Consumables = require(script.Parent.Parent.UI.Consumables)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Items = require(script.Parent.Parent.UI.Items)
@@ -40,7 +42,7 @@ local function onHotbarUsed(slot: number)
 	end
 	local item = Hotbar.get(slot)
 	if item and item.kind == "Consumable" then
-		HudEvents.toast:fire(`Using a {item.name} comes in a later update.`)
+		Consumables.use(item.id)
 	end
 end
 

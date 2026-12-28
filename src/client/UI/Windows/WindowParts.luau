@@ -182,6 +182,112 @@ function WindowParts.fillHeader(header: Header, level: number)
 		`{if typeof(class) == "string" then class else "Adventurer"} · Lv {level}`
 end
 
+-- A coin: the mark in front of every amount of money.
+function WindowParts.coin(parent: Instance, size: number): Frame
+	local coin = Widgets.make("Frame", {
+		Name = "Coin",
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Parent = parent,
+	})
+	Widgets.corner(coin, size // 2)
+	Widgets.gradient(coin, Color3.fromHex("#e6bd63"), Color3.fromHex("#9a6a24"))
+	Widgets.stroke(coin, Color3.fromHex("#5c3d14"), 1, 0)
+	return coin
+end
+
+-- The coins your character has, kept up to date.
+function WindowParts.purse(parent: Instance): Frame
+	local purse = Widgets.make("Frame", {
+		Name = "Coins",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 24),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	Widgets.list(purse, Enum.FillDirection.Horizontal, 7, nil, Enum.VerticalAlignment.Center)
+	Widgets.padding(purse, 6, 0)
+	WindowParts.coin(purse, 16).LayoutOrder = 1
+	local label = Widgets.label(purse, "0", 18, Theme.TEXT, Theme.FONT_BOLD)
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(0, 22)
+	label.LayoutOrder = 2
+	local player = Players.LocalPlayer
+	local function show()
+		local coins = player:GetAttribute("Coins")
+		label.Text = Widgets.commas(if typeof(coins) == "number" then coins else 0)
+	end
+	player:GetAttributeChangedSignal("Coins"):Connect(show)
+	show()
+	return purse
+end
+
+-- "◆ TITLE ─────────── [key] X": the header of a window without tabs. Put
+-- anything else that belongs up there in the frame it returns (it fills
+-- from the right, before the close button).
+function WindowParts.titleBar(
+	parent: Instance,
+	width: number,
+	text: string,
+	action: Keybinds.Action,
+	onClose: () -> ()
+): Frame
+	local box, content = Widgets.panel(parent, "Header", true)
+	box.Size = UDim2.fromOffset(width, WindowParts.HEADER_HEIGHT)
+	Widgets.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 22),
+		PaddingRight = UDim.new(0, 8),
+		Parent = content,
+	})
+	Widgets.list(content, Enum.FillDirection.Horizontal, 16, nil, Enum.VerticalAlignment.Center)
+	local title = Widgets.titleRule(content, text, 1)
+	title.Size = UDim2.fromOffset(0, 28)
+	Widgets.make("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill, Parent = title })
+	local side = Widgets.make("Frame", {
+		Name = "Side",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 44),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = content,
+	})
+	Widgets.list(
+		side,
+		Enum.FillDirection.Horizontal,
+		14,
+		Enum.HorizontalAlignment.Right,
+		Enum.VerticalAlignment.Center
+	)
+	WindowParts.closeButton(side, action, onClose).LayoutOrder = 100
+	return side
+end
+
+-- A list that scrolls up and down and fills its (padded) panel.
+function WindowParts.scroll(parent: Instance): ScrollingFrame
+	local list = Widgets.make("ScrollingFrame", {
+		Name = "Scroll",
+		Position = UDim2.fromOffset(14, 14),
+		Size = UDim2.new(1, -20, 1, -28),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Theme.SILVER,
+		ScrollBarImageTransparency = 0.5,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = parent,
+	})
+	Widgets.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 1),
+		PaddingRight = UDim.new(0, 9),
+		PaddingTop = UDim.new(0, 1),
+		PaddingBottom = UDim.new(0, 1),
+		Parent = list,
+	})
+	return list
+end
+
 -- "◆ TITLE ◆" plate.
 function WindowParts.titlePlate(parent: Instance, text: string): Frame
 	local box, content = Widgets.panel(parent, "TitlePlate", true)

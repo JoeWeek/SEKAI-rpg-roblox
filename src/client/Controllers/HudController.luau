@@ -16,7 +16,9 @@
 --     Inventory (UI/Hotbar), so empty slots don't take room. Hovering a
 --     slot names the item above it. Pressing slot 1's key (or clicking it)
 --     draws or sheathes the weapon; a tool's key takes it in hand
---     (InventoryController). The drawn weapon's or held tool's slot glows.
+--     (InventoryController), and food or a potion is used. The drawn
+--     weapon's or held tool's slot glows; a potion's darkens and counts
+--     down until you can use another.
 --   * A small character XP bar with your level, above the health bar. It
 --     only shows for a few seconds after your XP changes.
 --
@@ -30,6 +32,7 @@
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -44,10 +47,21 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 for _, name in
-	{ "Theme", "Widgets", "HudEvents", "Hotbar", "Keybinds", "Settings", "UiSounds", "ItemIcon" }
+	{
+		"Theme",
+		"Widgets",
+		"HudEvents",
+		"Hotbar",
+		"Keybinds",
+		"Settings",
+		"UiSounds",
+		"ItemIcon",
+		"Consumables",
+	}
 do
 	uiFolder:WaitForChild(name)
 end
+local Consumables = require(script.Parent.Parent.UI.Consumables)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local ItemIcon = require(script.Parent.Parent.UI.ItemIcon)
@@ -73,6 +87,10 @@ type SlotView = {
 	button: TextButton,
 	stroke: UIStroke,
 	glow: Frame,
+	-- Food and potions: a shade that drains as they cool down, and the
+	-- seconds left.
+	shade: Frame?,
+	wait: TextLabel?,
 }
 
 local SLOT_SIZE = 54
@@ -364,6 +382,30 @@ local function buildSlot(index: number, item: HotbarItem): SlotView
 	plate.set(item.name, color)
 
 	local view: SlotView = { index = index, button = button, stroke = stroke, glow = glow }
+	local def = ItemDefs.get(item.id)
+	if def and def.use then
+		local shade = Widgets.make("Frame", {
+			Name = "Cooldown",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.35,
+			Visible = false,
+			ZIndex = 3,
+			Parent = button,
+		})
+		Widgets.corner(shade, Theme.SLOT_RADIUS)
+		local wait = Widgets.label(button, "", 20, Theme.TITLE, Theme.FONT_HEAVY)
+		wait.Name = "Seconds"
+		wait.Size = UDim2.fromScale(1, 1)
+		wait.TextXAlignment = Enum.TextXAlignment.Center
+		wait.TextStrokeTransparency = 0.5
+		wait.Visible = false
+		wait.ZIndex = 4
+		view.shade = shade
+		view.wait = wait
+	end
 	button.MouseEnter:Connect(function()
 		setHover(view, item, true)
 		UiSounds.play("Hover")
@@ -377,6 +419,23 @@ local function buildSlot(index: number, item: HotbarItem): SlotView
 	end)
 	setHover(view, item, false)
 	return view
+end
+
+-- Drains the shade of whatever is cooling down (every frame).
+local function updateCooldowns()
+	for index, view in slotViews do
+		local shade, wait, item = view.shade, view.wait, slotItems[index]
+		if shade and wait and item then
+			local left, whole = Consumables.cooldown(item.id)
+			local cooling = left > 0
+			shade.Visible = cooling
+			wait.Visible = cooling
+			if cooling then
+				shade.Size = UDim2.fromScale(1, left / whole)
+				wait.Text = tostring(math.ceil(left))
+			end
+		end
+	end
 end
 
 local function rebuildHotbar()
@@ -917,6 +976,7 @@ function HudController.start()
 	bindHotbarKeys()
 	Keybinds.changed:connect(bindHotbarKeys)
 	Hotbar.changed:connect(queueHotbar)
+	RunService.RenderStepped:Connect(updateCooldowns)
 
 	Remotes.get("XpGained").OnClientEvent:Connect(onXpGained)
 	Remotes.get("CharXpGained").OnClientEvent:Connect(onCharXpGained)

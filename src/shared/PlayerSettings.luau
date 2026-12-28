@@ -117,6 +117,7 @@ export type Action =
 	| "Inventory"
 	| "Profile"
 	| "Skills"
+	| "Quests"
 	| "Map"
 	| "Menu"
 	| "AcceptInvite"
@@ -158,6 +159,7 @@ local DEFAULT_KEYS: { [Action]: { Enum.KeyCode } } = {
 	Inventory = { K.I, NONE },
 	Profile = { K.C, NONE },
 	Skills = { K.K, NONE },
+	Quests = { K.J, NONE },
 	Map = { K.M, NONE },
 	Menu = { K.Tab, NONE },
 	-- Only while someone's invitation to a party is on screen.

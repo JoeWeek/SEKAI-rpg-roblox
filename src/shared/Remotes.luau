@@ -17,9 +17,17 @@
 --   Notice         server -> owner   (text)          a short message on screen
 --   FurnaceRequest client -> server  (kind, ...)     see SmeltingService
 --   FurnaceEvent   server -> owner   (kind, ...)     open the Furnace window, progress
+--   ForgeRequest   client -> server  (kind, ...)     see ForgeService
+--   ForgeEvent     server -> owner   (kind, ...)     open the Forge window, progress
+--   StoreRequest   client -> server  (kind, itemId, count)  buy or sell; see StoreService
+--   StoreEvent     server -> owner   (kind, ...)     open the store, a trade went through
+--   UseItem        both ways         eat or drink an item; see ConsumableService
 --   FishingRequest client -> server  (kind, ...)     cast, hook, reel; see FishingService
 --   FishingEvent   server -> clients (kind, ...)     bobbers, bites, catches
 --   QuestBoardEvent server -> owner  (board)         open the quest board up close
+--   QuestEvent     server -> owner   (kind, ...)     your quests and jobs; see QuestService
+--   QuestRequest   client -> server  (kind, ...)     take a job, track a quest
+--   DiscoveryEvent server -> owner   (kind, ...)     places found and the collection log; see DiscoveryService
 --   BossEvent      server -> clients (kind, model, ...)  see Shared/Combat/Castellan
 --   DungeonEvent   server -> clients (kind, ...)     the gate, trips, the fire, chests; see DungeonService
 --   PartyRequest   client -> server  (kind, ...)     dungeon parties; see DungeonService/Party
@@ -47,9 +55,17 @@ export type RemoteName =
 	| "Notice"
 	| "FurnaceRequest"
 	| "FurnaceEvent"
+	| "ForgeRequest"
+	| "ForgeEvent"
+	| "StoreRequest"
+	| "StoreEvent"
+	| "UseItem"
 	| "FishingRequest"
 	| "FishingEvent"
 	| "QuestBoardEvent"
+	| "QuestEvent"
+	| "QuestRequest"
+	| "DiscoveryEvent"
 	| "BossEvent"
 	| "DungeonEvent"
 	| "PartyRequest"

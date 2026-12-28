@@ -511,59 +511,97 @@ local GATHERING = {
 }
 table.freeze(GATHERING)
 
--- Smelting at the furnace by the mine (the Smelter's FurnaceMouth). Hold
--- the interact key there to open the Furnace window, then pick a bar and
--- how many. Each bar takes `seconds`, uses up its `inputs` (ore and coal)
--- when it's done and gives Artisanry XP. Needs the Smith's lesson. Every
--- bar takes 1 coal. The copper tools (tier I, see TOOL_TIERS) are made here
--- too for now, from copper bars: `bar` is whatever item the recipe makes.
-export type SmeltRecipe = {
-	bar: string,
+-- Making things: ore into bars at the furnace, bars into gear at the Smith.
+-- Making one takes `seconds`, uses up its `inputs` when it's done and gives
+-- Artisanry XP.
+export type CraftRecipe = {
+	item: string, -- what it makes (one of it)
 	inputs: { { item: string, count: number } },
 	xp: number,
 	seconds: number,
 }
 
-local SMELTING: { SmeltRecipe } = {
+-- Smelting at the furnace by the mine (the Smelter's FurnaceMouth). Hold
+-- the interact key there to open the Furnace window, then pick a bar and
+-- how many. Needs the Smith's lesson. Every bar takes 1 coal.
+local SMELTING: { CraftRecipe } = {
 	{
-		bar = "CopperBar",
+		item = "CopperBar",
 		inputs = { { item = "CopperOre", count = 2 }, { item = "Coal", count = 1 } },
-		xp = 12,
+		xp = 30,
 		seconds = 2,
 	},
 	{
-		bar = "IronBar",
+		item = "IronBar",
 		inputs = { { item = "IronOre", count = 2 }, { item = "Coal", count = 1 } },
-		xp = 25,
+		xp = 60,
 		seconds = 3,
 	},
+}
+
+-- Forging at the Smith's anvil: he makes things out of what you bring and
+-- never sells anything. In the order his window lists them.
+local FORGING: { CraftRecipe } = {
 	{
-		bar = "CopperPickaxe",
-		inputs = { { item = "CopperBar", count = 3 }, { item = "Coal", count = 1 } },
-		xp = 40,
+		item = "CopperSword",
+		inputs = { { item = "CopperBar", count = 4 }, { item = "Logs", count = 2 } },
+		xp = 120,
 		seconds = 4,
 	},
 	{
-		bar = "CopperAxe",
-		inputs = { { item = "CopperBar", count = 3 }, { item = "Coal", count = 1 } },
-		xp = 40,
+		item = "CopperPickaxe",
+		inputs = { { item = "CopperBar", count = 3 }, { item = "Logs", count = 2 } },
+		xp = 100,
 		seconds = 4,
 	},
 	{
-		bar = "CopperSickle",
-		inputs = { { item = "CopperBar", count = 2 }, { item = "Coal", count = 1 } },
-		xp = 30,
+		item = "CopperAxe",
+		inputs = { { item = "CopperBar", count = 3 }, { item = "Logs", count = 2 } },
+		xp = 100,
 		seconds = 4,
+	},
+	{
+		item = "CopperSickle",
+		inputs = { { item = "CopperBar", count = 2 }, { item = "Logs", count = 1 } },
+		xp = 80,
+		seconds = 4,
+	},
+	{
+		item = "CopperRing",
+		inputs = { { item = "CopperBar", count = 3 }, { item = "Ectoplasm", count = 5 } },
+		xp = 90,
+		seconds = 4,
+	},
+	{
+		item = "WoodenBuckler",
+		inputs = { { item = "Logs", count = 6 }, { item = "IronBar", count = 1 } },
+		xp = 100,
+		seconds = 4,
+	},
+	{
+		item = "SteelLongsword", -- the Iron Sword
+		inputs = { { item = "IronBar", count = 6 }, { item = "Logs", count = 2 } },
+		xp = 240,
+		seconds = 6,
+	},
+	{
+		item = "IronHelm",
+		inputs = { { item = "IronBar", count = 4 } },
+		xp = 180,
+		seconds = 6,
 	},
 }
-for _, recipe in SMELTING do
-	for _, input in recipe.inputs do
-		table.freeze(input)
+
+for _, recipes in { SMELTING, FORGING } do
+	for _, recipe in recipes do
+		for _, input in recipe.inputs do
+			table.freeze(input)
+		end
+		table.freeze(recipe.inputs)
+		table.freeze(recipe)
 	end
-	table.freeze(recipe.inputs)
-	table.freeze(recipe)
+	table.freeze(recipes)
 end
-table.freeze(SMELTING)
 
 local FURNACE = {
 	MAX_BATCH = 50, -- most bars one press of Smelt can queue
@@ -572,6 +610,11 @@ local FURNACE = {
 	REACH = 18,
 }
 table.freeze(FURNACE)
+
+local FORGE = {
+	REACH = 18, -- studs from the Smith, the same way
+}
+table.freeze(FORGE)
 
 -- Fishing (FishingService, Client/Controllers/FishingController). Hold a
 -- rod from your hotbar, hold left click to wind up and let go to cast; the
@@ -712,11 +755,13 @@ local Config = {
 
 	-- Bag size, stacking and dropped items.
 	ITEMS = ITEMS,
-	-- Gathering, smelting, NPCs (see the tables above).
+	-- Gathering, smelting, forging, NPCs (see the tables above).
 	GATHERING = GATHERING,
 	TOOL_TIERS = TOOL_TIERS,
 	SMELTING = SMELTING,
 	FURNACE = FURNACE,
+	FORGING = FORGING,
+	FORGE = FORGE,
 	FISHING = FISHING,
 	INTERACT = INTERACT,
 	NPC_ANIMATIONS = NPC_ANIMATIONS,

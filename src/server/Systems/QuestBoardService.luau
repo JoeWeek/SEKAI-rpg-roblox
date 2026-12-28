@@ -4,8 +4,9 @@
 -- The board is Workspace.Buildings.QuestBoard (its QuestPanel part), or any
 -- BasePart tagged "QuestBoard". Using it sends QuestBoardEvent ("open",
 -- board) to that player, and their client shows the board up close
--- (Client/Controllers/QuestBoardController). No quests yet: the notes are
--- placeholder text in Shared/Quests/BoardNotes.
+-- (Client/Controllers/QuestBoardController): today's daily jobs and who in
+-- the village needs a hand. Taking a job goes through QuestService, which
+-- checks with isNear that you're at a board.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +17,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local TAG = "QuestBoard"
 local HOLD_TIME = 0.3
+local REACH = 30 -- studs from a board that still count as standing at it
 
 local QuestBoardService = {}
 
@@ -46,6 +48,21 @@ local function addBoard(board: Instance)
 	prompt.Triggered:Connect(function(player)
 		boardEvent:FireClient(player, "open", board)
 	end)
+end
+
+-- Whether the player is standing at a quest board.
+function QuestBoardService.isNear(player: Player): boolean
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	for board in boards do
+		if (board.Position - root.Position).Magnitude <= REACH then
+			return true
+		end
+	end
+	return false
 end
 
 function QuestBoardService.init()

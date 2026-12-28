@@ -1,17 +1,18 @@
 --!strict
 -- DialogueController: talking to an NPC.
 --
--- The server opens a talk (DialogueEvent "open", npcId, conversation key,
--- npc model). Then:
+-- The server opens a talk (DialogueEvent "open", npcId, segments, npc
+-- model), and Shared/Npc/Talk turns its segments into steps. Then:
 --   * the camera glides to a close-up of the NPC, the HUD hides and you
 --     stand still, facing them;
 --   * their lines type out in the box at the bottom (UI/DialogueBox);
 --     the Jump key (Space), right click, the gamepad's A or the Next button
 --     goes on (the first press finishes a line that's still typing);
---   * answer buttons show where a line has choices (the hotbar's keys, 1-9,
+--   * answer buttons show where a line has them (the hotbar's keys, 1-9,
 --     pick too);
---   * a line with an action tells the server (DialogueRequest "action"),
---     which checks it and does it (the starter-tool gift);
+--   * a line or answer with an action tells the server (DialogueRequest
+--     "action"), which checks it and does it (the starter-tool gift, taking
+--     or handing in a quest, opening the forge or the store);
 --   * after the last line the box slides away, the camera glides back and
 --     the server hears "close".
 
@@ -23,8 +24,10 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local NpcDefs = require(ReplicatedStorage.Shared.Npc.NpcDefs)
+local Talk = require(ReplicatedStorage.Shared.Npc.Talk)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 for _, name in { "DialogueBox", "Hotbar", "HudEvents", "Keybinds", "Settings", "UiSounds" } do
 	uiFolder:WaitForChild(name)
@@ -35,8 +38,6 @@ local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local UiSounds = require(script.Parent.Parent.UI.UiSounds)
-
-type Line = NpcDefs.Line
 
 local WINDOW = "Dialogue"
 local ACTION_NEXT = "SekaiDialogueNext"
@@ -55,9 +56,9 @@ local player = Players.LocalPlayer
 
 local DialogueController = {}
 
-type Talk = {
+type Open = {
 	npcId: string,
-	lines: { Line },
+	steps: { Talk.Step },
 	index: number,
 	model: Model,
 	savedCamera: CFrame,
@@ -70,7 +71,7 @@ type Talk = {
 
 local box: DialogueBox.DialogueBox
 local requestRemote: RemoteEvent
-local talk: Talk? = nil
+local talk: Open? = nil
 local cameraTween: Tween? = nil
 local fovTween: Tween? = nil
 
@@ -146,7 +147,7 @@ local function setWindow(open: boolean)
 end
 
 -- Your own character fades out if it's between the camera and the NPC.
-local function fadeSelf(current: Talk)
+local function fadeSelf(current: Open)
 	local camera = Workspace.CurrentCamera
 	local root = localRoot()
 	if camera == nil or root == nil then
@@ -192,37 +193,39 @@ local function finishTalk()
 	end)
 end
 
-local function findLine(lines: { Line }, id: string): number?
-	for index, line in lines do
-		if line.id == id then
-			return index
+-- "<Dodge>" in a line -> the player's key for it.
+local function withKeys(text: string): string
+	local shown = text:gsub("<(%a+)>", function(action: string): string
+		if PlayerSettings.DEFAULT_KEYS[action :: Keybinds.Action] == nil then
+			return action
 		end
-	end
-	return nil
+		return Keybinds.textFor(action :: Keybinds.Action)
+	end)
+	return shown
 end
 
 local function advance()
 	local current = talk
-	if current == nil or current.closing then
+	if current == nil or current.closing or current.index == 0 then
 		return
 	end
 	if box.isTyping() then
 		box.finish()
 		return
 	end
-	local line = current.lines[current.index]
-	if line and line.choices and #line.choices > 0 then
+	local step = current.steps[current.index]
+	if step and step.answers and #step.answers > 0 then
 		return -- pick an answer
 	end
-	if line == nil or line.close or current.index >= #current.lines then
+	if step == nil or step.to == 0 then
 		finishTalk()
 		return
 	end
 	UiSounds.play("Tab")
-	showLine(current.index + 1)
+	showLine(step.to)
 end
 
-local function pick(choiceIndex: number)
+local function pick(answerIndex: number)
 	local current = talk
 	if current == nil or current.closing then
 		return
@@ -231,19 +234,18 @@ local function pick(choiceIndex: number)
 		box.finish()
 		return
 	end
-	local line = current.lines[current.index]
-	local choice = if line and line.choices then line.choices[choiceIndex] else nil
-	if choice == nil or line == nil then
+	local step = current.steps[current.index]
+	local answer = if step and step.answers then step.answers[answerIndex] else nil
+	if answer == nil then
 		return
 	end
-	if choice.action then
-		requestRemote:FireServer("action", choice.action)
+	if answer.action then
+		requestRemote:FireServer("action", answer.action)
 	end
-	local target = if choice.next then findLine(current.lines, choice.next) else current.index + 1
-	if target == nil or target > #current.lines then
+	if answer.to == 0 then
 		finishTalk()
 	else
-		showLine(target)
+		showLine(answer.to)
 	end
 end
 
@@ -253,21 +255,21 @@ showLine = function(index: number)
 		return
 	end
 	current.index = index
-	local line = current.lines[index]
-	if line == nil then
+	local step = current.steps[index]
+	if step == nil then
 		finishTalk()
 		return
 	end
-	box.say(line.text)
+	box.say(withKeys(step.text))
 	local options = {}
-	if line.choices then
-		for _, choice in line.choices do
-			table.insert(options, choice.text)
+	if step.answers then
+		for _, answer in step.answers do
+			table.insert(options, answer.text)
 		end
 	end
 	box.choices(options)
-	if line.action then
-		requestRemote:FireServer("action", line.action)
+	if step.action then
+		requestRemote:FireServer("action", step.action)
 	end
 end
 
@@ -296,12 +298,12 @@ local function onPickInput(
 	return Enum.ContextActionResult.Sink
 end
 
-local function open(npcId: string, key: NpcDefs.ConversationKey, model: Model)
+local function open(npcId: string, segments: any, model: Model)
 	local npc = NpcDefs.get(npcId)
-	local lines = if npc then npc.talk[key] else nil
+	local steps = Talk.steps(npcId, segments)
 	local camera = Workspace.CurrentCamera
 	local root = localRoot()
-	if npc == nil or lines == nil or #lines == 0 or camera == nil or root == nil then
+	if npc == nil or #steps == 0 or camera == nil or root == nil then
 		requestRemote:FireServer("close")
 		return
 	end
@@ -331,10 +333,10 @@ local function open(npcId: string, key: NpcDefs.ConversationKey, model: Model)
 		end
 	end
 
-	local current: Talk = {
+	local current: Open = {
 		npcId = npcId,
-		lines = lines,
-		index = 1,
+		steps = steps,
+		index = 0,
 		model = model,
 		savedCamera = camera.CFrame,
 		savedFov = Settings.fieldOfView(), -- not a sprint's wider one
@@ -382,14 +384,14 @@ local function onDialogueEvent(kind: unknown, a: unknown, b: unknown, c: unknown
 	if kind == "open" then
 		if
 			typeof(a) ~= "string"
-			or typeof(b) ~= "string"
+			or typeof(b) ~= "table"
 			or typeof(c) ~= "Instance"
 			or not c:IsA("Model")
 		then
 			requestRemote:FireServer("close")
 			return
 		end
-		open(a, b :: NpcDefs.ConversationKey, c)
+		open(a, b, c)
 	elseif kind == "close" then
 		finishTalk()
 	end

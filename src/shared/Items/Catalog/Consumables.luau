@@ -1,6 +1,8 @@
 --!strict
--- Things you use up. Drag them onto the hotbar to bind them to a key.
--- (What each one does when used isn't built yet.)
+-- Things you use up: press the hotbar key they're on, or click them in the
+-- bag. `use` is what one does (ItemTypes.Use, carried out by
+-- ConsumableService); the ones without it can't be used yet. The General
+-- Store sells the basics (Shared/Items/StoreStock).
 
 local IconShapes = require(script.Parent.Parent.IconShapes)
 local ItemTypes = require(script.Parent.Parent.ItemTypes)
@@ -12,7 +14,8 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Consumable",
 		rarity = "Common",
 		stack = 20,
-		note = "Restores a little health.",
+		use = { vital = "Health", amount = 50, cooldown = 20, sound = "Drink" },
+		note = "Bitter, red and quick. Drink it when a fight turns.",
 		icon = IconShapes.flask(Color3.fromRGB(200, 40, 55)),
 	},
 	{
@@ -20,7 +23,15 @@ local rows: { ItemTypes.ItemRow } = {
 		name = "Baked Bread",
 		kind = "Consumable",
 		rarity = "Common",
-		note = "Fresh from the village oven.",
+		use = {
+			vital = "Health",
+			amount = 40,
+			seconds = 10,
+			cooldown = 10,
+			stopsWhenHit = true,
+			sound = "Eat",
+		},
+		note = "Fresh from the village oven. Best eaten between fights.",
 		icon = IconShapes.loaf(Color3.fromRGB(176, 118, 60)),
 	},
 	{
@@ -38,8 +49,19 @@ local rows: { ItemTypes.ItemRow } = {
 		kind = "Consumable",
 		rarity = "Uncommon",
 		stack = 20,
-		note = "Restores some mana.",
+		use = { vital = "Mana", amount = 50, cooldown = 20, sound = "Drink" },
+		note = "It tingles all the way down.",
 		icon = IconShapes.flask(Color3.fromRGB(60, 110, 220)),
+	},
+	{
+		id = "ElderberryTea",
+		name = "Elderberry Tea",
+		kind = "Consumable",
+		rarity = "Common",
+		stack = 20,
+		use = { vital = "Mana", amount = 80, seconds = 20, cooldown = 20, sound = "Drink" },
+		note = "Brewed dark and sweet. It clears the head.",
+		icon = IconShapes.mug(Color3.fromRGB(92, 40, 104)),
 	},
 	{
 		id = "Moonleaf",

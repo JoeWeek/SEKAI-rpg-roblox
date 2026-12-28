@@ -508,6 +508,31 @@ local function halfCut(target: Instance)
 	})
 end
 
+-- A small triangle that can point anywhere: point(0) is up, point(90) right.
+-- Returns its frame (square, centred on its own position) and `point`.
+function Widgets.arrow(
+	parent: Instance,
+	size: number,
+	color: Color3
+): (Frame, (degrees: number) -> ())
+	local square = make("Frame", {
+		Name = "Arrow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+		Parent = parent,
+	})
+	halfCut(square)
+	-- What the cut leaves points at the square's bottom right corner.
+	local function point(degrees: number)
+		square.Rotation = degrees - 135
+	end
+	point(0)
+	return square, point
+end
+
 -- The HUD's bar: a rounded track in a silver ring, the fill (rounded at
 -- both ends), and thin lines that split it into `sections`. `thickness` is
 -- its height (its width when vertical). Same interface as Widgets.bar.

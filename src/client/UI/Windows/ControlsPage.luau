@@ -46,7 +46,7 @@ local GROUPS: { { title: string, actions: { Action } } } = {
 	},
 	{
 		title = "Windows",
-		actions = { "Menu", "Inventory", "Profile", "Skills", "Map" },
+		actions = { "Menu", "Inventory", "Profile", "Skills", "Quests", "Map" },
 	},
 }
 

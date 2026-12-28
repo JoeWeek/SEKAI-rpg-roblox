@@ -29,6 +29,16 @@ export type Requirement = {
 	level: number,
 }
 
+-- What a consumable does when you use it (ConsumableService).
+export type Use = {
+	vital: "Health" | "Mana",
+	amount: number, -- how much it gives back in all
+	seconds: number?, -- spread over this long (default: all at once)
+	cooldown: number, -- seconds before you can use another of the same item
+	stopsWhenHit: boolean?, -- taking damage ends it early
+	sound: "Eat" | "Drink", -- Client/Audio/SoundList
+}
+
 -- One row in a Catalog/ file. Leave out what doesn't apply.
 export type ItemRow = {
 	id: string, -- never change it once players have the item: saves use it
@@ -50,6 +60,7 @@ export type ItemRow = {
 	-- Tools: the gear tier (Config.TOOL_TIERS; default 0, the NPCs' starter
 	-- tools). Tougher resources need a higher tier.
 	tier: number?,
+	use: Use?, -- consumables: what using one does (without it, nothing yet)
 	icon: IconShapes.Look?, -- part-built look (see IconShapes)
 }
 
@@ -69,6 +80,7 @@ export type ItemDef = {
 	tool: ToolKind?,
 	toolPower: number,
 	tier: number,
+	use: Use?,
 	icon: IconShapes.Look?,
 	weapon: string?, -- Weapons catalog id, for weapons
 	class: Types.ClassName?, -- only this class can equip it
