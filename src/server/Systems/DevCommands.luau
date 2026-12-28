@@ -506,6 +506,7 @@ end
 
 commands.forgetnpcs = function(player)
 	NpcService.forget(player)
+	DiscoveryService.resync(player)
 	say(player, "forgot every NPC and lesson; talk to them again for their gifts")
 end
 

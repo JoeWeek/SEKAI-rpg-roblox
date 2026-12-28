@@ -11,7 +11,9 @@
 --     pages LogPage. Anything found earlier is paid when it opens.
 --
 -- DiscoveryEvent (server -> owner):
---   ("sync", places, items)   everything found so far, as { [id]: true }
+--   ("sync", places, items, npcs)   everything found so far and every NPC
+--                             met, as { [id]: true }
+--   ("met", npcId)            an NPC they just met (for UI/PlaceMarkers)
 --   ("place", id, xp)         a landmark just found
 --   ("region", xp)            ... and it was the last one
 --   ("logged", ids, xp)       new collection log entries (after it opened)
@@ -29,6 +31,7 @@ local CollectionLog = require(ReplicatedStorage.Shared.Progression.CollectionLog
 local Landmarks = require(ReplicatedStorage.Shared.World.Landmarks)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local InventoryService = require(script.Parent.InventoryService)
+local NpcService = require(script.Parent.NpcService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 type CharacterData = Types.CharacterData
@@ -61,7 +64,7 @@ local function placesOf(character: CharacterData): { [string]: boolean }
 end
 
 local function sync(player: Player, character: CharacterData)
-	discoveryEvent:FireClient(player, "sync", placesOf(character), character.log)
+	discoveryEvent:FireClient(player, "sync", placesOf(character), character.log, character.npcMet)
 end
 
 -- Whether `player`'s character has found a landmark.
@@ -173,6 +176,14 @@ end
 
 -- Testing tools ----------------------------------------------------------------
 
+-- Sends the player everything again.
+function DiscoveryService.resync(player: Player)
+	local character = characterOf(player)
+	if character then
+		sync(player, character)
+	end
+end
+
 -- Fills the whole log.
 function DiscoveryService.logEverything(player: Player)
 	local character = characterOf(player)
@@ -216,6 +227,9 @@ function DiscoveryService.init()
 		end
 	end)
 	InventoryService.changed:connect(queueScan)
+	NpcService.met:connect(function(player, npcId)
+		discoveryEvent:FireClient(player, "met", npcId)
+	end)
 	CharacterLevelService.levelChanged:connect(function(player)
 		local character = characterOf(player)
 		if character then

@@ -64,7 +64,7 @@ local VILLAGE: { Place } = {
 	{ id = "Blacksmith", name = "Blacksmith", at = Vector3.new(39, 10, -98) },
 	{ id = "QuestBoard", name = "Quest Board", at = Vector3.new(-26, 9, 46) },
 	{ id = "Yard", name = "Training Yard", at = Vector3.new(-10, 7, 204) },
-	{ id = "Furnace", name = "Furnace", at = Vector3.new(-12, 70, -522) },
+	{ id = "Furnace", name = "Furnace", at = Vector3.new(-5, 67, -537) },
 	{ id = "Inn", name = "Inn", at = Vector3.new(-44, 10, -102) },
 	{ id = "TownHall", name = "Town Hall", at = Vector3.new(-96, 10, -41) },
 	{ id = "Bank", name = "Bank", at = Vector3.new(-52, 10, 108) },
@@ -85,6 +85,7 @@ local SPOTS: { [string]: Spot } = {
 	ForagePaths = { at = Vector3.new(-430, 34, 220), radius = 70 },
 	Lake = { at = Vector3.new(-311, 8, 590), radius = 50 },
 	Ghosts = { at = Vector3.new(430, 90, 432), radius = 45 },
+	Dummies = { at = Vector3.new(-4, 11, 204), radius = 8 },
 	EliteGhosts = { at = Vector3.new(436, 90, 462), radius = 45 },
 }
 

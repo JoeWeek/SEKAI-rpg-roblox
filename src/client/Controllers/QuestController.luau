@@ -1,8 +1,9 @@
 --!strict
 -- QuestController: quests and discoveries on screen. It connects
 -- UI/QuestState and UI/Discoveries to the server, starts the list at the
--- top right (UI/QuestTracker), the marker to follow (UI/Waypoint) and the
--- signs over NPCs (UI/NpcMarks), and announces the news: quests taken and
+-- top right (UI/QuestTracker), the marker to follow (UI/Waypoint), the signs
+-- over NPCs (UI/NpcMarks) and the coins over places you've unlocked
+-- (UI/PlaceMarkers), and announces the news: quests taken and
 -- finished, jobs, places found and collection log entries (UI/Banner).
 --
 -- The windows are UI/Windows/Quests, Map and CollectionLog.
@@ -22,6 +23,7 @@ for _, name in
 		"Discoveries",
 		"HudEvents",
 		"NpcMarks",
+		"PlaceMarkers",
 		"QuestState",
 		"QuestTracker",
 		"Theme",
@@ -36,6 +38,7 @@ local Banner = require(script.Parent.Parent.UI.Banner)
 local Discoveries = require(script.Parent.Parent.UI.Discoveries)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local NpcMarks = require(script.Parent.Parent.UI.NpcMarks)
+local PlaceMarkers = require(script.Parent.Parent.UI.PlaceMarkers)
 local QuestState = require(script.Parent.Parent.UI.QuestState)
 local QuestTracker = require(script.Parent.Parent.UI.QuestTracker)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -164,6 +167,7 @@ function QuestController.start()
 	Discoveries.happened:connect(onDiscovery)
 	QuestTracker.start()
 	Waypoint.start()
+	PlaceMarkers.start()
 	Discoveries.start()
 	QuestState.start()
 	NpcMarks.start()

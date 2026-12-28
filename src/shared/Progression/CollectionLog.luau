@@ -41,11 +41,22 @@ local PAGES: { Page } = {
 		items = { "Perch", "BrookTrout", "SilverPike", "MossbackCarp", "GhostfinEel" },
 	},
 	{
+		id = "FirstBuild",
+		name = "The First Warrior Build",
+		level = 3,
+		items = {
+			"CopperSword",
+			"LeatherCap",
+			"LeatherTunic",
+			"LeatherLeggings",
+			"LeatherBoots",
+		},
+	},
+	{
 		id = "Forge",
 		name = "The Forge",
 		level = 3,
 		items = {
-			"CopperSword",
 			"CopperPickaxe",
 			"CopperAxe",
 			"CopperSickle",
@@ -61,6 +72,7 @@ local PAGES: { Page } = {
 		level = 8,
 		items = {
 			"Ectoplasm",
+			"Leather",
 			"ShackleLink",
 			"ShacklebreakerRing",
 			"ChainmailHauberk",

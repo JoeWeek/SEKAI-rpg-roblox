@@ -347,6 +347,7 @@ function QuestService.finishTracked(player: Player): string?
 		local id = objective.ids[1]
 		if objective.kind == "Talk" then
 			character.npcMet[id] = true
+			DiscoveryService.resync(player)
 		elseif objective.kind == "Have" then
 			local missing = objective.count - InventoryService.count(player, id)
 			if missing > 0 then

@@ -590,12 +590,40 @@ local SMELTING: { CraftRecipe } = {
 -- Forging at the Smith's anvil: he makes things out of what you bring and
 -- never sells anything. In the order his window lists them.
 local FORGING: { CraftRecipe } = {
+	-- The first Warrior build: the Copper Sword and the leather set. The
+	-- leather comes from the castle's ghosts, so the set is what you make
+	-- between your first fights there and the dungeon.
 	{
 		item = "CopperSword",
 		inputs = { { item = "CopperBar", count = 4 }, { item = "Logs", count = 2 } },
 		xp = 120,
 		seconds = 4,
 	},
+	{
+		item = "LeatherCap",
+		inputs = { { item = "Leather", count = 3 }, { item = "CopperBar", count = 1 } },
+		xp = 60,
+		seconds = 4,
+	},
+	{
+		item = "LeatherTunic",
+		inputs = { { item = "Leather", count = 5 }, { item = "CopperBar", count = 1 } },
+		xp = 100,
+		seconds = 4,
+	},
+	{
+		item = "LeatherLeggings",
+		inputs = { { item = "Leather", count = 4 }, { item = "CopperBar", count = 1 } },
+		xp = 80,
+		seconds = 4,
+	},
+	{
+		item = "LeatherBoots",
+		inputs = { { item = "Leather", count = 3 }, { item = "CopperBar", count = 1 } },
+		xp = 60,
+		seconds = 4,
+	},
+	-- Tools, then everything else.
 	{
 		item = "CopperPickaxe",
 		inputs = { { item = "CopperBar", count = 3 }, { item = "Logs", count = 2 } },
@@ -745,6 +773,9 @@ local NPC_ANIMATIONS = {
 	SMITH_HAMMER_ID = "",
 	-- Standing idle for every NPC (Roblox's own R15 idle until then).
 	IDLE_ID = "rbxassetid://507766666",
+	-- The idle while someone talks to them: Roblox's calm one, which keeps
+	-- their eyes on you (the one above looks around).
+	TALK_ID = "rbxassetid://507766388",
 }
 table.freeze(NPC_ANIMATIONS)
 
