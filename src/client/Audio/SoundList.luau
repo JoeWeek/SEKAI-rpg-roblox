@@ -660,6 +660,22 @@ local SOUNDS: { [string]: Def } = {
 		limit = 3,
 	},
 
+	-- Potions and tea; bread.
+	Drink = {
+		bus = "World",
+		clips = { c(9114172109), c(9114172114), c(9114171960), c(9114171955) },
+		volume = 0.5,
+		pitch = { 0.97, 1.05 },
+		range = { 10, 50 },
+	},
+	Eat = {
+		bus = "World",
+		clips = { c(9114225182), c(9114225125) },
+		volume = 0.5,
+		pitch = { 0.97, 1.05 },
+		range = { 10, 50 },
+	},
+
 	--------------------------------------------------------------- Fishing
 	RodCast = {
 		bus = "World",

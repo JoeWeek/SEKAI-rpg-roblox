@@ -13,15 +13,18 @@
 --      sends DialogueRequest ("action", name). The server only does it if
 --      that conversation really has it, once, while you're close by.
 --      "gift" hands over the NPC's gift (InventoryService), saves that you
---      met, and saves their lessons (CharacterData.npcMet, .lessons).
+--      met, and saves their lessons (CharacterData.npcMet, .lessons). Any
+--      other action goes out on NpcService.action for the system it belongs
+--      to ("forge": ForgeService, "shop": StoreService).
 --   3. The client sends DialogueRequest ("close") at the end; the NPC turns
 --      back to its work.
 --
 -- The NPC model's attributes, for clients:
 --   Talking   how many players are talking to it right now (0 = working)
 --
--- A model with no NpcId at all is a character still waiting for its script
--- (no prompt; it just stands idle).
+-- A model with no NpcId is looked up by its name. If that isn't an NPC here
+-- either, it's a character still waiting for its script (no prompt; it just
+-- stands idle).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,6 +33,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Signal = require(ReplicatedStorage.Shared.Signal)
 local NpcDefs = require(ReplicatedStorage.Shared.Npc.NpcDefs)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local InventoryService = require(script.Parent.InventoryService)
@@ -49,6 +53,10 @@ local TALK_RANGE = 24 -- studs; actions are refused from further away
 local TURN_TIME = 0.4
 
 local NpcService = {}
+
+-- (player, npcId, action) Fires for an action NpcService doesn't do itself,
+-- once it's checked (the talk really has it and they're close by).
+NpcService.action = Signal.new() :: Signal.Signal<Player, string, string>
 
 local models: { [string]: Model } = {}
 local homes: { [Model]: CFrame } = {}
@@ -214,6 +222,8 @@ local function onRequest(player: Player, kind: unknown, arg: unknown)
 		session.done[arg] = true
 		if arg == "gift" then
 			giveGift(player, session)
+		else
+			NpcService.action:fire(player, session.npc.id, arg)
 		end
 	end
 end
@@ -289,9 +299,12 @@ local function setup(model: Instance)
 		return
 	end
 	local id = model:GetAttribute("NpcId")
+	if id == nil and NpcDefs.get(model.Name) then
+		id = model.Name
+	end
 	if id == nil then
-		-- No NpcId yet: a character waiting for their script (the
-		-- Combat Trainer, the General Store owner). They just stand idle.
+		-- A character waiting for their script (the Combat Trainer). They
+		-- just stand idle.
 		playIdle(model)
 		return
 	end
@@ -313,6 +326,12 @@ end
 -- The NPC model for an id, if it's in the world.
 function NpcService.getModel(id: string): Model?
 	return models[id]
+end
+
+-- That NPC's root part, if it's in the world: where to measure reach from.
+function NpcService.rootOf(id: string): BasePart?
+	local model = models[id]
+	return if model then rootOf(model) else nil
 end
 
 -- True if the player's character has learned `lesson` from an NPC.

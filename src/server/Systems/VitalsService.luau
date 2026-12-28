@@ -155,6 +155,20 @@ function VitalsService.trySpend(player: Player, vital: Vital, amount: number): b
 	return true
 end
 
+-- Gives back `amount` of `vital`, up to the most they can have.
+function VitalsService.restore(player: Player, vital: Vital, amount: number)
+	local state = states[player]
+	if state == nil or amount ~= amount or amount <= 0 then
+		return
+	end
+	if vital == "Stamina" then
+		state.stamina = math.min(VITALS.MAX_STAMINA, state.stamina + amount)
+	else
+		state.mana = math.min(VITALS.MAX_MANA, state.mana + amount)
+	end
+	publish(player, state, vital)
+end
+
 function VitalsService.init()
 	Remotes.get("SprintState").OnServerEvent:Connect(onSprintState)
 end
