@@ -328,11 +328,9 @@ function Profile.build(parent: Instance, close: () -> ()): View
 				statPcts[stat].Text = ""
 			else
 				statValues[stat].Text = formatStat(value)
-				local pct = getNumber(`StatPct_{stat}`)
-				local weapon = if stat == "Damage" then WeaponPower.held() else nil
-				if weapon then
-					pct *= WeaponPower.percent(weapon) / 100
-				end
+				local pct = if stat == "Damage"
+					then WeaponPower.statPercent()
+					else getNumber(`StatPct_{stat}`)
 				statPcts[stat].Text = if pct > 0 then percent(pct) else ""
 			end
 		end

@@ -514,7 +514,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		local flatB, pctB = gearStats(wornDef)
 		local any = false
 		for _, stat: StatName in Config.STATS do
-			local flat = (flatA[stat] or 0) - (flatB[stat] or 0)
+			local flat = math.round(((flatA[stat] or 0) - (flatB[stat] or 0)) * 10) / 10
 			local pct = (pctA[stat] or 0) - (pctB[stat] or 0)
 			if flat ~= 0 then
 				any = true

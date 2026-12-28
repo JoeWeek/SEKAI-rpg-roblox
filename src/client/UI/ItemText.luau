@@ -73,4 +73,13 @@ function ItemText.effects(def: ItemDef): { string }
 	return lines
 end
 
+-- The same in as few lines as it can, for beside an item's picture: a
+-- weapon's ratings go under its damage.
+function ItemText.summary(def: ItemDef): string
+	local lines = ItemText.effects(def)
+	local damage = if ItemDefs.weapon(def) then table.remove(lines, 1) else nil
+	local rest = table.concat(lines, " · ")
+	return if damage then `{damage}\n{rest}` else rest
+end
+
 return ItemText
