@@ -222,6 +222,72 @@ function WindowParts.purse(parent: Instance): Frame
 	return purse
 end
 
+-- "◆ TITLE ─────────── [key] X": the header of a window without tabs. Put
+-- anything else that belongs up there in the frame it returns (it fills
+-- from the right, before the close button).
+function WindowParts.titleBar(
+	parent: Instance,
+	width: number,
+	text: string,
+	action: Keybinds.Action,
+	onClose: () -> ()
+): Frame
+	local box, content = Widgets.panel(parent, "Header", true)
+	box.Size = UDim2.fromOffset(width, WindowParts.HEADER_HEIGHT)
+	Widgets.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 22),
+		PaddingRight = UDim.new(0, 8),
+		Parent = content,
+	})
+	Widgets.list(content, Enum.FillDirection.Horizontal, 16, nil, Enum.VerticalAlignment.Center)
+	local title = Widgets.titleRule(content, text, 1)
+	title.Size = UDim2.fromOffset(0, 28)
+	Widgets.make("UIFlexItem", { FlexMode = Enum.UIFlexMode.Fill, Parent = title })
+	local side = Widgets.make("Frame", {
+		Name = "Side",
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 44),
+		BackgroundTransparency = 1,
+		LayoutOrder = 2,
+		Parent = content,
+	})
+	Widgets.list(
+		side,
+		Enum.FillDirection.Horizontal,
+		14,
+		Enum.HorizontalAlignment.Right,
+		Enum.VerticalAlignment.Center
+	)
+	WindowParts.closeButton(side, action, onClose).LayoutOrder = 100
+	return side
+end
+
+-- A list that scrolls up and down and fills its (padded) panel.
+function WindowParts.scroll(parent: Instance): ScrollingFrame
+	local list = Widgets.make("ScrollingFrame", {
+		Name = "Scroll",
+		Position = UDim2.fromOffset(14, 14),
+		Size = UDim2.new(1, -20, 1, -28),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Theme.SILVER,
+		ScrollBarImageTransparency = 0.5,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
+		Parent = parent,
+	})
+	Widgets.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 1),
+		PaddingRight = UDim.new(0, 9),
+		PaddingTop = UDim.new(0, 1),
+		PaddingBottom = UDim.new(0, 1),
+		Parent = list,
+	})
+	return list
+end
+
 -- "◆ TITLE ◆" plate.
 function WindowParts.titlePlate(parent: Instance, text: string): Frame
 	local box, content = Widgets.panel(parent, "TitlePlate", true)

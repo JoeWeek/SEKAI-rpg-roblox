@@ -6,7 +6,8 @@
 --   I    Inventory  equipment, stats, items and the hotbar (Inventory)
 --   C    Profile    character level, skill levels and stats (Profile)
 --   K    Skills     your class's moves (Skills)
---   M    Map        not built yet: shows "Map coming soon"
+--   J    Quests     the story, side quests and today's jobs (Quests)
+--   M    Map        the region, your quests and the places found (Map)
 --
 -- Those are the default keys; players can change them in Menu -> Controls
 -- (UI/Keybinds), and the keycaps here follow.
@@ -44,9 +45,12 @@ for _, name in
 		"SettingRows",
 		"GraphicsPage",
 		"ControlsPage",
+		"CollectionLog",
 		"Inventory",
 		"Profile",
 		"Skills",
+		"Quests",
+		"Map",
 		"GameMenu",
 	}
 do
@@ -59,11 +63,13 @@ local UiSounds = require(script.Parent.Parent.UI.UiSounds)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
 local GameMenu = require(script.Parent.Parent.UI.Windows.GameMenu)
 local Inventory = require(script.Parent.Parent.UI.Windows.Inventory)
+local Map = require(script.Parent.Parent.UI.Windows.Map)
 local Profile = require(script.Parent.Parent.UI.Windows.Profile)
+local Quests = require(script.Parent.Parent.UI.Windows.Quests)
 local Skills = require(script.Parent.Parent.UI.Windows.Skills)
 local WindowParts = require(script.Parent.Parent.UI.Windows.WindowParts)
 
-type WindowName = "Inventory" | "Profile" | "Skills" | "Menu"
+type WindowName = "Inventory" | "Profile" | "Skills" | "Quests" | "Map" | "Menu"
 
 -- What every window module's build() returns.
 type View = {
@@ -78,14 +84,15 @@ type Window = {
 }
 
 -- The window ids, which are also their Keybinds actions.
-local KEY_ACTIONS: { WindowName | "Map" } = { "Inventory", "Profile", "Skills", "Menu", "Map" }
+local KEY_ACTIONS: { WindowName } = { "Inventory", "Profile", "Skills", "Quests", "Map", "Menu" }
 
 -- The bottom-left buttons, left to right.
-local BUTTONS: { { id: WindowName | "Map", label: string } } = {
+local BUTTONS: { { id: WindowName, label: string } } = {
 	{ id = "Menu", label = "Menu" },
 	{ id = "Inventory", label = "Inventory" },
 	{ id = "Profile", label = "Profile" },
 	{ id = "Skills", label = "Skills" },
+	{ id = "Quests", label = "Quests" },
 	{ id = "Map", label = "Map" },
 }
 local BUTTON_SIZE = 44
@@ -173,6 +180,16 @@ local ICONS: { [string]: { Stroke } } = {
 			points = { pt(13, 2), pt(4, 14), pt(11, 14), pt(10, 22), pt(20, 9), pt(13, 9) },
 			closed = true,
 		},
+	},
+	Quests = {
+		-- A sheet with a folded corner and its writing.
+		{
+			points = { pt(5, 3), pt(15, 3), pt(19, 7), pt(19, 21), pt(5, 21) },
+			closed = true,
+		},
+		{ points = { pt(9, 10), pt(15, 10) } },
+		{ points = { pt(9, 14), pt(15, 14) } },
+		{ points = { pt(9, 18), pt(12, 18) } },
 	},
 	Map = {
 		{
@@ -291,6 +308,10 @@ local function getWindow(name: WindowName): Window
 		view = Profile.build(windowsGui, close)
 	elseif name == "Skills" then
 		view = Skills.build(windowsGui, close)
+	elseif name == "Quests" then
+		view = Quests.build(windowsGui, close)
+	elseif name == "Map" then
+		view = Map.build(windowsGui, close)
 	else
 		local menu = GameMenu.build(windowsGui, close)
 		showMenuPage = menu.show
@@ -393,15 +414,11 @@ local function open(name: WindowName, anywhere: boolean?)
 	setOpen(name)
 end
 
-local function activate(id: WindowName | "Map")
+local function activate(id: WindowName)
 	if HudEvents.openWindow ~= nil and HudEvents.openWindow ~= current then
 		return -- something else has the screen (talking to an NPC)
 	end
-	if id == "Map" then
-		showToast("Map coming soon")
-	else
-		open(id)
-	end
+	open(id)
 end
 
 function MenuController.openSettings(page: string?)
@@ -469,7 +486,7 @@ local function buildWindowsGui()
 	blur.Size = 0
 	blur.Enabled = false
 
-	-- "Map coming soon" and other short notes, top centre, over every window.
+	-- Short notes, top centre, over every window.
 	local toastGui = Widgets.make("ScreenGui", {
 		Name = "SekaiToast",
 		ResetOnSpawn = false,
@@ -587,7 +604,7 @@ local function onMenuKey(
 	input: InputObject
 ): Enum.ContextActionResult
 	if state == Enum.UserInputState.Begin then
-		for _, id: WindowName | "Map" in KEY_ACTIONS do
+		for _, id: WindowName in KEY_ACTIONS do
 			if Keybinds.matches(id, input) then
 				activate(id)
 				break

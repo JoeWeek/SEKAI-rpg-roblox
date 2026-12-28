@@ -5,7 +5,6 @@
 --   Graphics    presets, shadows, effects, brightness... (GraphicsPage)
 --   Controls    every key; click one to change it (ControlsPage)
 --   Characters  switching characters (coming)
---   Map         the world map (coming)
 --
 -- Everything on the first three is saved with the account
 -- (SettingsController).
@@ -33,9 +32,8 @@ local SECTIONS = {
 	{ id = "Graphics", label = "Graphics" },
 	{ id = "Controls", label = "Controls" },
 	{ id = "Characters", label = "Characters" },
-	{ id = "Map", label = "Map" },
 }
-local COMING_SOON = { Characters = true, Map = true }
+local COMING_SOON = { Characters = true }
 
 local GameMenu = {}
 

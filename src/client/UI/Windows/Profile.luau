@@ -4,7 +4,7 @@
 --   Levels       character level and XP, ability points, the next unlock,
 --                your stats, and every skill's level, XP and stat bonus
 --                (this replaced the old skills panel on the left of the HUD)
---   Collections  the collection log (opens at character level 5; coming)
+--   Collections  the collection log (CollectionLog; opens at level 5)
 --
 -- The Warrior's moves have their own window, Skills (K).
 
@@ -18,6 +18,7 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Parent.Widgets)
+local CollectionLog = require(script.Parent.CollectionLog)
 local WindowParts = require(script.Parent.WindowParts)
 
 type SkillName = Types.SkillName
@@ -291,23 +292,12 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	local collectionsBox, collections = Widgets.panel(collectionsPage, "Collections", true)
 	collectionsBox.Size = UDim2.fromOffset(WIDTH, BODY_HEIGHT)
 	Widgets.padding(collections, 24, 20)
-	Widgets.titleRule(collections, "Collection Log")
-	local collectionLog: Types.Feature = "CollectionLog"
-	local soon = Widgets.label(
-		collections,
-		`The collection log opens at character level {Config.UNLOCK_LEVELS[collectionLog]}. It's coming in a later update.`,
-		15,
-		Theme.MUTED
-	)
-	soon.AnchorPoint = Vector2.new(0.5, 0.5)
-	soon.Position = UDim2.fromScale(0.5, 0.5)
-	soon.Size = UDim2.new(1, -80, 0, 40)
-	soon.TextWrapped = true
-	soon.TextXAlignment = Enum.TextXAlignment.Center
+	local refreshLog = CollectionLog.build(collections)
 
 	show("Levels")
 
 	local function refresh()
+		refreshLog()
 		local charLevel, into, needed = CharLevel.progress(getNumber("CharXp"))
 		WindowParts.fillHeader(header, charLevel)
 		local ap = getNumber("ClassAP")
