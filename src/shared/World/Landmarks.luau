@@ -1,7 +1,7 @@
 --!strict
 -- Where things are in the first region, for the map (M), quest markers and
 -- exploration rewards. Positions are world studs; the map picture
--- (assets/map/region1.png, uploaded as IMAGE) covers MIN..MAX on X and Z.
+-- (art/region1-map.png, uploaded as IMAGE) covers MIN..MAX on X and Z.
 --
 --   LIST      places you discover by walking up to them: each pays the
 --             Landmark activity once, and shows on the map from then on
