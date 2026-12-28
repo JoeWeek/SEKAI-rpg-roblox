@@ -72,7 +72,7 @@ local SWIRL_RATE = 55 -- rings a second at its start
 -- Broken ground: slabs scattered across a rough circle (its edge wobbles in
 -- and out), each its own size, turned its own way and kicked up at its own
 -- angle, with loose rubble between them. Nothing lines up in rings.
-type BreakSpec = {
+export type BreakSpec = {
 	radius: number, -- the rough edge
 	count: number, -- slabs to try for (ones that would overlap are dropped)
 	smallest: Vector3, -- width, thickness, depth
@@ -145,7 +145,7 @@ type Look = {
 	dirtMaterial: Enum.Material,
 }
 
-type Wind = {
+export type Wind = {
 	holder: Part,
 	-- Follows the body, its Y along the way the body is moving.
 	follow: Attachment,
@@ -524,6 +524,8 @@ end
 
 -- Loose cubes of dirt thrown up and away from `center`. They bounce off the
 -- ground (they're light, so they barely nudge anyone), then shrink away.
+-- `native`: they're all made of what's underfoot (chips off a stone floor)
+-- instead of mostly dirt.
 local function throwDirt(
 	center: Vector3,
 	count: number,
@@ -531,11 +533,13 @@ local function throwDirt(
 	outward: NumberRange,
 	upward: NumberRange,
 	startRadius: NumberRange,
-	life: number
+	life: number,
+	native: boolean?
 )
 	local folder = Fx.folder()
-	local dirt = dirtColor()
 	local look = lookOf(groundBelow(groundParams(), center, 3, 6))
+	local dirt = if native then look.dirtColor else dirtColor()
+	local dirtMaterial = if native then look.dirtMaterial else Enum.Material.Ground
 	for _ = 1, count do
 		local angle = random:NextNumber(0, TAU)
 		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -561,7 +565,7 @@ local function throwDirt(
 			cube.Material = look.material
 		else
 			cube.Color = vary(dirt, 0.12)
-			cube.Material = Enum.Material.Ground
+			cube.Material = dirtMaterial
 		end
 		cube.TopSurface = Enum.SurfaceType.Smooth
 		cube.BottomSurface = Enum.SurfaceType.Smooth
@@ -642,7 +646,7 @@ local function kickDust(center: Vector3, color: Color3, count: number)
 end
 
 -- A ring that spreads out along the ground and fades.
-type Wave = {
+export type Wave = {
 	from: number,
 	to: number,
 	width: { number }, -- band width at the start and at the end
@@ -1162,6 +1166,19 @@ local function finish(slam: Slam)
 	end
 	table.clear(slam.events)
 end
+
+-- The pieces of the slam, for other attacks that shake the ground (the
+-- Castellan's Grave Slam uses them at his size).
+SlamFx.groundParams = groundParams
+SlamFx.breakGround = breakGround
+SlamFx.throwDirt = throwDirt
+SlamFx.kickDust = kickDust
+SlamFx.shockwave = shockwave
+SlamFx.makeWind = makeWind
+SlamFx.followWind = followWind
+SlamFx.startSwirl = startSwirl
+SlamFx.swirlWind = swirlWind
+SlamFx.fadeWind = fadeWind
 
 function SlamFx.start()
 	AnimationWatch.onPlayed({ GroundSlam.ANIMATION_ID }, onPlayed)
