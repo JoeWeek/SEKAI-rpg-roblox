@@ -19,6 +19,7 @@ local Signal = require(ReplicatedStorage.Shared.Signal)
 local CharacterLevelService = require(script.Parent.CharacterLevelService)
 local SkillsService = require(script.Parent.SkillsService)
 local InventoryService = require(script.Parent.InventoryService)
+local Fighters = require(script.Fighters)
 local MobBuilder = require(script.MobBuilder)
 local MobModels = require(script.MobModels)
 local MobTypes = require(script.MobTypes)
@@ -226,7 +227,7 @@ function MobService.typeNames(): { string }
 end
 
 -- Seconds before a `typeName` that died should be back (its respawnTime),
--- for a spawner that brings mobs back itself.
+-- for a spawner that brings mobs back itself (and may shorten it).
 function MobService.respawnTime(typeName: string): number
 	local def = MobTypes[typeName]
 	return if def then def.respawnTime else 0
@@ -408,6 +409,9 @@ function MobService.damage(model: Model, amount: number, attacker: Player?): num
 	local state = mobs[model]
 	if state == nil or not state.alive or amount ~= amount or amount <= 0 then
 		return 0
+	end
+	if attacker then
+		Fighters.mark(attacker)
 	end
 	if state.damageTaken <= 0 then
 		MobService.damageBlocked:fire(model, attacker)
