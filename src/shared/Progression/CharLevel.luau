@@ -62,14 +62,27 @@ function CharLevel.apEarned(level: number): number
 	return ap
 end
 
--- AP a character has left: earned by `level`, less the points it has put
--- into its attributes.
-function CharLevel.apLeft(level: number, attributes: { [Types.AttributeName]: number }): number
+-- AP put into attributes.
+function CharLevel.apSpent(attributes: { [Types.AttributeName]: number }): number
 	local spent = 0
 	for _, points in attributes do
 		spent += points
 	end
-	return math.max(0, CharLevel.apEarned(level) - spent)
+	return spent
+end
+
+-- AP a character has left: earned by `level`, less the points it has put
+-- into its attributes.
+function CharLevel.apLeft(level: number, attributes: { [Types.AttributeName]: number }): number
+	return math.max(0, CharLevel.apEarned(level) - CharLevel.apSpent(attributes))
+end
+
+-- Coins it costs to take `spent` points back at `level`.
+function CharLevel.apResetCost(level: number, spent: number): number
+	if level < Config.AP_RESET.FREE_BELOW then
+		return 0
+	end
+	return Config.AP_RESET.COINS_PER_POINT * spent
 end
 
 -- Flat HP from character level (+5 per level).

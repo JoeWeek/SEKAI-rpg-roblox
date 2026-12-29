@@ -235,6 +235,7 @@ function Schema.newProfile(now: number): AccountProfile
 		characters = {},
 		lastCharacterId = nil,
 		settings = PlayerSettings.empty(),
+		receipts = {},
 	}
 end
 
@@ -312,6 +313,7 @@ function Schema.reconcile(data: any, now: number): AccountProfile
 		data.lastCharacterId = nil
 	end
 	data.settings = PlayerSettings.clean(data.settings)
+	data.receipts = cleanItemMap(data.receipts)
 
 	local characters: { CharacterData } = {}
 	if typeof(data.characters) == "table" then
