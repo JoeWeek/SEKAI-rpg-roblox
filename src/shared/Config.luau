@@ -151,7 +151,7 @@ table.freeze(AP_RESET)
 -- (Monetization > Developer Products > ... > Copy Asset ID). They must belong
 -- to this game. 0 = not made yet, so not for sale.
 local PRODUCTS: { CharacterSlot: number } = {
-	CharacterSlot = 0, -- one more character slot, for good
+	CharacterSlot = 3754835820, -- one more character slot, for good
 }
 table.freeze(PRODUCTS)
 

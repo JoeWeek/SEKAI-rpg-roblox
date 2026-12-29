@@ -211,7 +211,7 @@ function MainMenu.new(actions: Actions): MainMenu
 	local list
 	list = CharacterList.new(column, function(character)
 		if list and list.frame.Visible then
-			Stage.hold(character.weapon)
+			Stage.dress(character.weapon, character.worn)
 		end
 	end, function()
 		setView("Create")
@@ -222,7 +222,7 @@ function MainMenu.new(actions: Actions): MainMenu
 	local form = CreateForm.new(
 		column,
 		function(class)
-			Stage.hold(Weapons.STARTER[class])
+			Stage.dress(Weapons.STARTER[class], {})
 		end,
 		actions.create,
 		function()
@@ -281,7 +281,11 @@ function MainMenu.new(actions: Actions): MainMenu
 			delete.reset(character)
 			main = delete.back
 		elseif view == "List" then
-			Stage.hold(if character then character.weapon else nil)
+			if character then
+				Stage.dress(character.weapon, character.worn)
+			else
+				Stage.dress(nil, {})
+			end
 		end
 		-- A gamepad needs something picked to start from.
 		if UserInputService:GetLastInputType().Name:find("^Gamepad") and view ~= "Loading" then
