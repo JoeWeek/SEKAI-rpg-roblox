@@ -697,6 +697,13 @@ function MenuController.start()
 
 	-- Other screens (talking to an NPC) hide the menu buttons too.
 	HudEvents.windowChanged:connect(function(name)
+		if current ~= nil and name == "Cutscene" then
+			-- A scene has taken the screen: put the window away under it.
+			hide(current)
+			current = nil
+			returnTo = nil
+			fadeBackdrop(false)
+		end
 		if current == nil then
 			navGui.Enabled = name == nil and player:GetAttribute("DataLoaded") == true
 		end

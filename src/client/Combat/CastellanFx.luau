@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local Castellan = require(ReplicatedStorage.Shared.Combat.Castellan)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
+local CastellanPoses = require(script.Parent.CastellanPoses)
 local ChainDrawer = require(script.Parent.ChainDrawer)
 local EffectLevel = require(script.Parent.EffectLevel)
 local Fx = require(script.Parent.Fx)
@@ -28,7 +29,7 @@ type Warning = Castellan.Warning
 
 export type Show = {
 	warn: (warning: Warning) -> (),
-	hook: (throw: Castellan.HookThrow) -> (),
+	hook: (throw: Castellan.HookThrow, speed: number) -> (), -- his attack's pace
 	hooked: (player: Player, distance: number) -> (),
 	stuck: (pillar: Vector3, untilTime: number) -> (),
 	freed: (pillar: Vector3) -> (),
@@ -583,21 +584,110 @@ local function show(model: Model): Show
 		end)
 	end
 
+	-- The cleaver's point dragging over the stones as he glides: sparks and grit.
+	-- (Everything else here is over in a moment; this goes on as long as he does.)
+	local scrape: { spot: Attachment, emitters: { ParticleEmitter } }? = nil
+	local scraped: Vector3? = nil
+	local function makeScrape()
+		local blade = part("Blade")
+		local tip = if blade then blade:FindFirstChild("TrailTip") else nil
+		if blade == nil or tip == nil or not tip:IsA("Attachment") then
+			return
+		end
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "ScrapeSparks"
+		sparks.Texture = VfxPack.GLOW
+		sparks.Color =
+			ColorSequence.new(Color3.fromRGB(255, 226, 160), Color3.fromRGB(255, 120, 50))
+		sparks.LightEmission = 1
+		sparks.LightInfluence = 0
+		sparks.Brightness = 3
+		sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
+		sparks.Size = NumberSequence.new(0.34, 0)
+		sparks.Squash = NumberSequence.new(1.6)
+		sparks.Lifetime = NumberRange.new(0.2, 0.5)
+		sparks.Speed = NumberRange.new(8, 20)
+		sparks.SpreadAngle = Vector2.new(70, 70)
+		sparks.Acceleration = Vector3.new(0, -50, 0)
+		sparks.Rate = 40 * EffectLevel.share()
+		sparks.Enabled = false
+		sparks.Parent = tip
+		local grit = Instance.new("ParticleEmitter")
+		grit.Name = "ScrapeDust"
+		grit.Texture = VfxPack.WIND_HAZE
+		grit.Color = ColorSequence.new(DUST)
+		grit.LightInfluence = 1
+		grit.Size = NumberSequence.new(1.2, 4)
+		grit.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.6),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		grit.Lifetime = NumberRange.new(0.5, 0.9)
+		grit.Speed = NumberRange.new(1, 3)
+		grit.SpreadAngle = Vector2.new(180, 180)
+		grit.Rotation = NumberRange.new(0, 360)
+		grit.Rate = 14 * EffectLevel.share()
+		grit.Enabled = false
+		grit.Parent = tip
+		scrape = { spot = tip, emitters = { sparks, grit } }
+	end
+	local scraping = RunService.PreRender:Connect(function(dt)
+		if scrape == nil then
+			makeScrape()
+		end
+		local center = model:GetAttribute(Castellan.ATTRIBUTES.CENTER)
+		local current = scrape
+		if current == nil or typeof(center) ~= "Vector3" then
+			return
+		end
+		local spot = current.spot.WorldPosition
+		local last = scraped
+		scraped = spot
+		local pace = if last then Castellan.flat(spot - last).Magnitude / math.max(dt, 1e-3) else 0
+		local on = spot.Y - center.Y < 0.9 and pace > 6 and pace < 120
+		for _, emitter in current.emitters do
+			emitter.Enabled = on
+		end
+	end)
+
 	-- Chain Hook ---------------------------------------------------------------------
 
 	local caught: { distance: number, at: number }? = nil
 	local freedAt: number? = nil
 	local lastThrow: Castellan.HookThrow? = nil
 
-	local function hook(throw: Castellan.HookThrow)
+	local function hook(throw: Castellan.HookThrow, speed: number)
 		lastThrow = throw
 		caught, freedAt = nil, nil
 		local numbers = Castellan.HOOK
 		local chain: ChainDrawer.Chain? = nil
 		local bit = false
 		local lands = throw.at + throw.distance / numbers.SPEED
-		run(function(now)
-			if now < throw.at then
+
+		-- Before he lets go it whirls over his head, wider and wider, then once
+		-- round behind him and out (the rounds his hand makes in CastellanPoses).
+		local swings = CastellanPoses.LASSO
+		local swung = Castellan.attack("ChainHook").events.Throw
+		local loose = Vector3.zero -- where the hook is when he lets go, from his hand
+		local wind: Part? = nil
+		local rings: { ParticleEmitter } = {}
+		local rounds = 0
+		local function stopWind()
+			local left = wind
+			wind = nil
+			if left then
+				for _, ring in rings do
+					ring.Enabled = false
+				end
+				task.delay(0.8, function()
+					left:Destroy()
+				end)
+			end
+		end
+		local function lasso(now: number): boolean
+			-- How far into the attack he is, at its own pace.
+			local time = swung - (throw.at - now) * speed
+			if time < swings.FROM then
 				return true
 			end
 			local current = chain
@@ -605,6 +695,46 @@ local function show(model: Model): Show
 				current = ChainDrawer.new(numbers.LENGTH + 8)
 				chain = current
 				holdHook(false)
+				wind, rings = floorWind(hand() - UP * 1.6, 5.4, true)
+			end
+			local share = math.clamp((time - swings.FROM) / (swings.TO - swings.FROM), 0, 1)
+			local last = math.clamp((time - swings.TO) / (swung - swings.TO), 0, 1)
+			-- (It trails his hand by a quarter turn, and catches up as he throws.)
+			local turned = swings.ROUNDS * share + 0.75 * last - 0.2 * (1 - last)
+			if turned > rounds then
+				rounds += 1
+				Fx.sound("Swing", hand(), 1, 0.62 + 0.08 * rounds)
+			end
+			if last > 0 then
+				stopWind()
+			end
+			local reach = 1.8 + 4.4 * easeOut(share) + 1.4 * math.sin(last * math.pi)
+			local side = throw.facing:Cross(UP)
+			local angle = turned * TAU
+			local out = side * math.cos(angle) + throw.facing * math.sin(angle)
+			local from = hand()
+			loose = out * reach + UP * (0.7 - 1.6 * math.sin(last * math.pi))
+			local behindIt = -side * math.sin(angle) + throw.facing * math.cos(angle);
+			(current :: ChainDrawer.Chain).lay(function(along)
+				-- The chain bows back from the way it turns.
+				local bow = math.sin(along * math.pi)
+				return from + loose * along - behindIt * bow * reach * 0.16
+			end, loose.Magnitude)
+			return true
+		end
+
+		local released = false
+		run(function(now)
+			if now < throw.at then
+				return lasso(now)
+			end
+			local current = chain
+			if not released or current == nil then
+				released = true
+				current = current or ChainDrawer.new(numbers.LENGTH + 8)
+				chain = current
+				holdHook(false)
+				stopWind()
 				Fx.sound("ThrowSpin", hand(), 1.3, 0.72)
 				Fx.sound("SwingHeavy", hand(), 1, 0.8)
 				rushLines(throw.from + UP * 4, throw.facing, throw.distance, 30)
@@ -647,7 +777,8 @@ local function show(model: Model): Show
 			local from = hand()
 			local tip = throw.from + throw.facing * out + UP * 3.4
 			-- It leaves his hand and levels out over the first few studs.
-			tip = from:Lerp(tip, math.clamp(out / 12, 0, 1))
+			local letGo = if now < lands and caught == nil then loose else Vector3.zero
+			tip = (from + letGo):Lerp(tip, math.clamp(out / 12, 0, 1))
 			local length = (tip - from).Magnitude
 			local sideways = throw.facing:Cross(UP)
 			local trembling = if bit and freedAt == nil then math.sin(now * 55) * 0.12 else 0
@@ -663,6 +794,7 @@ local function show(model: Model): Show
 			if chain then
 				chain.destroy()
 			end
+			stopWind()
 			holdHook(true)
 		end)
 	end
@@ -1314,6 +1446,7 @@ local function show(model: Model): Show
 		destroy = function()
 			clear()
 			connection:Disconnect()
+			scraping:Disconnect()
 		end,
 	}
 end

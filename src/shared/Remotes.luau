@@ -31,6 +31,7 @@
 --   QuestRequest   client -> server  (kind, ...)     take a job, track a quest
 --   DiscoveryEvent server -> owner   (kind, ...)     places found and the collection log; see DiscoveryService
 --   BossEvent      server -> clients (kind, model, ...)  see Shared/Combat/Castellan
+--   BossRequest    client -> server  (kind)          "Skip": vote his opening off
 --   DungeonEvent   server -> clients (kind, ...)     the gate, trips, the fire, chests; see DungeonService
 --   PartyRequest   client -> server  (kind, ...)     dungeon parties; see DungeonService/Party
 --   PartyEvent     server -> owner   (kind, ...)     your party, the gate's window, invitations
@@ -71,6 +72,7 @@ export type RemoteName =
 	| "QuestRequest"
 	| "DiscoveryEvent"
 	| "BossEvent"
+	| "BossRequest"
 	| "DungeonEvent"
 	| "PartyRequest"
 	| "PartyEvent"
