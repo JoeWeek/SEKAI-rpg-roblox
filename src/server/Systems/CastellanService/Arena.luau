@@ -5,6 +5,7 @@
 -- out brings the pillar down. The door is on its +z side, his throne across
 -- from it.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -457,6 +458,8 @@ function Arena.build(center: Vector3, parent: Instance?): Arena
 		end
 	end
 	restore()
+	-- His opening finds the floor and the fires by this.
+	CollectionService:AddTag(folder, Castellan.OPENING.HALL_TAG)
 
 	local entry = center + Vector3.new(0, 0, Castellan.ARENA.RADIUS + 8)
 	return {

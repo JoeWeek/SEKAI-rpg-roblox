@@ -558,6 +558,44 @@ local SOUNDS: { [string]: Def } = {
 		range = { 14, 120 },
 	},
 
+	-- The Castellan's opening (Combat/CastellanIntro). A wall fire snuffed out,
+	FireOut = {
+		bus = "Combat",
+		clips = {
+			c(9125645963, 0.3, nil, 2.1),
+			c(9125646252, 0.16, nil, 2.3),
+			c(9125646242, 0.16, nil, 2.4),
+		},
+		volume = 0.9,
+		pitch = { 0.6, 0.72 },
+		range = { 30, 160 },
+	},
+	-- the ground shaking (it loops),
+	EarthRumble = {
+		bus = "Combat",
+		clips = { c(9112780462, nil, nil, 4) },
+		volume = 0.8,
+		pitch = { 0.3, 0.3 },
+	},
+	-- his breath,
+	CastellanBreath = {
+		bus = "Combat",
+		clips = { c(9114572768, 0.2, nil, 10) },
+		volume = 0.6,
+		pitch = { 0.55, 0.6 },
+		range = { 30, 180 },
+		limit = 2,
+	},
+	-- and his roar.
+	CastellanRoar = {
+		bus = "Combat",
+		clips = { c(9113802218, 1.85, nil, 2.14) },
+		volume = 1,
+		pitch = { 0.5, 0.52 },
+		range = { 40, 220 },
+		limit = 2,
+	},
+
 	------------------------------------------------------------- Gathering
 	PickHit = {
 		bus = "World",

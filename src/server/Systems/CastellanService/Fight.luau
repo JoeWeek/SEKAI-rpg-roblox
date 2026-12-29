@@ -33,6 +33,8 @@ export type Fight = {
 	isOver: () -> boolean, -- he died
 	setHealthShare: (share: number) -> (), -- testing
 	force: (id: AttackId) -> (), -- testing: his next attack
+	skip: (player: Player) -> (), -- a vote to skip his opening
+	replay: () -> (), -- testing: starts over from his opening
 	died: () -> (), -- MobService says he's dead
 	destroy: () -> (),
 }
@@ -55,7 +57,7 @@ local GRACE = 0.05 -- seconds between a warning ending and the hit
 -- jump that's a hair late (or still on its way over the network) counts.
 local GRAZE_TIME = 0.12
 
-local INTRO_TIME = 2.4
+local OPENING_LEAD = 0.25 -- seconds for everyone to hear of his opening
 local RECOVER_TIME = 1.2
 local RECOVER_TIME_LAST = 1 -- in the last phase
 local COMBO_TIME = 0.15 -- before an attack that follows on from the last
@@ -107,6 +109,8 @@ function Fight.new(
 	local fightScript: thread? = nil
 	local step: RBXScriptConnection? = nil
 	local over = false
+	local risen = false -- he's out of the ground: his opening has been seen
+	local skips: { [Player]: true }? = nil -- while it plays: who wants to skip it
 	local fighting = false
 	local emptySince: number? = nil
 	local burnAt: { [Player]: number } = {}
@@ -724,23 +728,65 @@ function Fight.new(
 		return { health = healthShare(), distance = nearest, close = close }
 	end
 
-	local function runFight()
-		-- Kneeling in the middle until someone comes in.
-		pose("Dormant", os.clock(), 1)
-		local woken = false
-		while not woken do
+	local function waitForSomeone()
+		while true do
 			task.wait(0.2)
 			for _, target in targets() do
 				if (target.position - center).Magnitude <= START_WITHIN then
-					woken = true
+					return
 				end
 			end
+		end
+	end
+
+	-- How many want to skip the opening, of how many who are here.
+	local function votes(): (number, number)
+		local count, needed = 0, 0
+		for _, target in targets() do
+			needed += 1
+			if skips and skips[target.player] then
+				count += 1
+			end
+		end
+		return count, needed
+	end
+
+	-- He climbs out of the ground (clients play it, from this attribute).
+	-- False if they voted it off.
+	local function opening(): boolean
+		local from = os.clock() + OPENING_LEAD
+		skips = {}
+		model:SetAttribute(names.OPENING, shared(from))
+		local seen = true
+		while os.clock() < from + Castellan.OPENING.LENGTH do
+			task.wait(0.1)
+			local count, needed = votes()
+			if needed > 0 and count >= needed then
+				seen = false
+				break
+			end
+		end
+		skips = nil
+		risen = true
+		model:SetAttribute(names.RISEN, true)
+		model:SetAttribute(names.OPENING, nil)
+		return seen
+	end
+
+	local function runFight()
+		-- Under the floor the first time, then kneeling in the middle, until
+		-- someone comes in.
+		if risen then
+			pose("Dormant", os.clock(), 1)
+		end
+		waitForSomeone()
+		if risen or not opening() then
+			pose("Roar", os.clock(), 1)
+			waitUntil(os.clock() + Castellan.OPENING.SHORT)
 		end
 		fighting = true
 		emptySince = nil
 		model:SetAttribute(names.FIGHTING, true)
-		pose("Roar", os.clock(), 1)
-		waitUntil(os.clock() + INTRO_TIME)
 		-- Everyone who came in counts.
 		humanoid.MaxHealth = Castellan.healthFor(#targets())
 		humanoid.Health = humanoid.MaxHealth
@@ -765,6 +811,7 @@ function Fight.new(
 		table.clear(burnAt)
 		fighting = false
 		emptySince = nil
+		skips = nil
 		MobService.despawnGroup(`{GROUP}Ward`)
 	end
 
@@ -782,6 +829,8 @@ function Fight.new(
 		model:SetAttribute(names.WARDED, false)
 		model:SetAttribute(names.FIRE, nil)
 		model:SetAttribute(names.FIGHTING, false)
+		model:SetAttribute(names.OPENING, nil)
+		model:SetAttribute(names.RISEN, risen)
 		send("Clear")
 		fightScript = task.spawn(runFight)
 	end
@@ -844,8 +893,24 @@ function Fight.new(
 		force = function(id: AttackId)
 			memory.next = id
 		end,
+		skip = function(player: Player)
+			local current = skips
+			if current and not over and not current[player] then
+				current[player] = true
+				local count, needed = votes()
+				send("Skips", count, needed)
+			end
+		end,
+		replay = function()
+			if not over then
+				risen = false
+				restart()
+			end
+		end,
 		died = function()
 			finish()
+			model:SetAttribute(names.OPENING, nil)
+			model:SetAttribute(names.RISEN, true)
 			mover.stop()
 			model:SetAttribute(names.FIRE, nil)
 			model:SetAttribute(names.WARDED, false)
