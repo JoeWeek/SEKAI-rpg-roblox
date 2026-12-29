@@ -33,7 +33,8 @@ local make = Widgets.make
 
 local GAP = 10
 local MAX_SHOWN = 4.35 -- cards at once, when there's room
-local EDGE = 8 -- around the cards, for a picked one's edge and the scroll bar
+local EDGE = 8 -- around the cards, for a picked one's edge
+local RIGHT = 18 -- the same on the right, where a card under the mouse grows and the scroll bar is
 local ROBUX = utf8.char(0xE002) -- Roblox's own sign for it
 local DAY = 24 * 60 * 60
 
@@ -97,7 +98,7 @@ function CharacterList.new(
 	local frame = make("ScrollingFrame", {
 		Name = "Cards",
 		Position = UDim2.fromOffset(-EDGE, -EDGE),
-		Size = UDim2.new(1, EDGE * 2, 1, EDGE * 2),
+		Size = UDim2.new(1, EDGE + RIGHT, 1, EDGE * 2),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 4,
@@ -107,7 +108,13 @@ function CharacterList.new(
 		CanvasSize = UDim2.new(),
 		Parent = holder,
 	})
-	Widgets.padding(frame, EDGE, EDGE)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, EDGE),
+		PaddingRight = UDim.new(0, RIGHT),
+		PaddingTop = UDim.new(0, EDGE),
+		PaddingBottom = UDim.new(0, EDGE),
+		Parent = frame,
+	})
 	Widgets.list(frame, Enum.FillDirection.Vertical, GAP)
 
 	local cards: { GuiObject } = {}
