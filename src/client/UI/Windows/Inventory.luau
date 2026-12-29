@@ -106,7 +106,7 @@ local GAP = if PHONE then 8 else 16
 local BODY_TOP = WindowParts.HEADER_HEIGHT + GAP
 local LEFT_WIDTH = if PHONE then 296 else 360
 local EQUIP_HEIGHT = if PHONE then HEIGHT - BODY_TOP else 420
-local AVATAR_WIDTH = if PHONE then 132 else 170
+local SHADOW_WIDTH = if PHONE then 102 else 140 -- under your feet
 local GRID_PADDING = if PHONE then 14 else 18
 local GRID_COLUMNS = if PHONE then 8 else 10
 local GRID_GAP = if PHONE then 6 else 8
@@ -278,7 +278,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		Name = "Shadow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, 360),
-		Size = UDim2.fromOffset(AVATAR_WIDTH - 30, 18),
+		Size = UDim2.fromOffset(SHADOW_WIDTH, 18),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.55,
 		Parent = equip,
@@ -1049,11 +1049,11 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		if current == nil or not isPress(input) then
 			return
 		end
-		local dragged = current.ghost ~= nil
-		endDrag()
 		local at = pointer(input)
-		if not dragged then
-			-- A click: the menu.
+		local moved = current.ghost ~= nil and (at - current.start).Magnitude >= DRAG_START
+		endDrag()
+		if not moved then
+			-- A click (or, on a phone, a long press): the menu.
 			openMenu(current.from, at)
 			return
 		end

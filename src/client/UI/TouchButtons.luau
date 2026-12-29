@@ -12,12 +12,17 @@
 --                                  `note` stands where its name does
 --   slam.light(true)               a ruby ring: it's on, or fully charged
 --
+-- Sliding the thumb that holds one turns the camera, as anywhere else on the
+-- screen: that's how you aim a throw, or look round while you swing.
+--
 -- They show while you play by touch and no window is open, and Roblox's
 -- thumbstick and jump button go with them.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Device = require(script.Parent.Device)
 local HudEvents = require(script.Parent.HudEvents)
@@ -52,6 +57,10 @@ local TITLE_SIZE = 14
 local NOTE_SIZE = 18
 local SHADE = 0.35 -- how see-through the dark part of a cooldown is
 
+local SLIDE_START = 8 -- pixels a thumb moves before it turns the camera
+local TURN = Vector2.new(1, 0.66) * math.rad(1) -- a pixel, as Roblox's own camera
+local MAX_PITCH = math.rad(80)
+
 local player = Players.LocalPlayer
 
 local TouchButtons = {}
@@ -61,6 +70,21 @@ TouchButtons.WIDTH = -JUMP.X + (-SPOTS.Throw.at.X + SPOTS.Throw.size / 2) * SCAL
 
 local gui: ScreenGui? = nil
 local releases: { () -> () } = {} -- lets go of every button
+local slid = Vector2.zero -- pixels, since the last frame
+
+-- Just before Roblox's camera, which goes on from the way it looks now.
+local function turnCamera()
+	local by = slid * TURN
+	slid = Vector2.zero
+	local camera = Workspace.CurrentCamera
+	if by == Vector2.zero or camera == nil or camera.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
+	local pitch, yaw = camera.CFrame:ToOrientation()
+	pitch = math.clamp(pitch - by.Y, -MAX_PITCH, MAX_PITCH)
+	camera.CFrame = CFrame.new(camera.CFrame.Position)
+		* CFrame.fromOrientation(pitch, yaw - by.X, 0)
+end
 
 local function refresh()
 	local open = HudEvents.openWindow == nil
@@ -90,6 +114,7 @@ local function screen(): ScreenGui
 	HudEvents.windowChanged:connect(refresh)
 	Device.changed:connect(refresh)
 	player:GetAttributeChangedSignal("DataLoaded"):Connect(refresh)
+	RunService:BindToRenderStep("SekaiTouchTurn", Enum.RenderPriority.Camera.Value - 1, turnCamera)
 	made.Parent = player:WaitForChild("PlayerGui")
 	refresh()
 	return made
@@ -137,6 +162,8 @@ function TouchButtons.add(name: ButtonName, actions: Actions): Button
 	label.ZIndex = 2
 
 	local held: InputObject? = nil
+	local last = Vector2.zero -- where the thumb was
+	local sliding = false
 	local function letGo()
 		if held then
 			held = nil
@@ -150,12 +177,27 @@ function TouchButtons.add(name: ButtonName, actions: Actions): Button
 	button.InputBegan:Connect(function(input: InputObject)
 		if held == nil and isPress(input) then
 			held = input
+			last = Vector2.new(input.Position.X, input.Position.Y)
+			sliding = false
 			button.BackgroundColor3 = Theme.SLOT_HOVER
 			Widgets.pop(button)
 			actions.press()
 		end
 	end)
-	-- (Not the button's own InputEnded: a thumb that slides off is still down.)
+	-- (Not the button's own events: a thumb that slides off is still down.)
+	UserInputService.InputChanged:Connect(function(input: InputObject)
+		if input ~= held then
+			return
+		end
+		local at = Vector2.new(input.Position.X, input.Position.Y)
+		if sliding or (at - last).Magnitude >= SLIDE_START then
+			if sliding then
+				slid += at - last
+			end
+			sliding = true
+			last = at
+		end
+	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if input == held then
 			letGo()

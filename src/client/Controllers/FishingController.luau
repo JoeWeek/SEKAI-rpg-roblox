@@ -447,7 +447,7 @@ local function buildMeter()
 	local box, content = Widgets.panel(gameGui, "Meter", true)
 	-- Beside you: on the left on a touch screen, where no buttons are.
 	box.AnchorPoint = Vector2.new(if Device.TOUCH then 1 else 0, 0.5)
-	box.Position = UDim2.new(0.5, if Device.TOUCH then -110 else 110, 0.5, 0)
+	box.Position = UDim2.new(0.5, if Device.TOUCH then -130 else 110, 0.5, 0)
 	box.Size = UDim2.fromOffset(METER_WIDTH + 64, METER_HEIGHT + 70)
 	local scale = Widgets.autoScale(box, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
 	local title = Widgets.title(content, "Reel", 15)
@@ -544,7 +544,9 @@ local function buildMeter()
 	local hint = Widgets.label(gameGui, hintText(), 14, Theme.TEXT, Theme.FONT_BOLD)
 	hint.AnchorPoint = Vector2.new(0.5, 0)
 	hint.Position = UDim2.new(0.5, 0, 1, 8)
-	hint.Size = UDim2.fromOffset(320, 18)
+	-- (Two lines on a phone, between the thumbstick and the hotbar.)
+	hint.Size = if Device.PHONE then UDim2.fromOffset(190, 34) else UDim2.fromOffset(320, 18)
+	hint.TextWrapped = true
 	hint.TextXAlignment = Enum.TextXAlignment.Center
 	hint.TextStrokeTransparency = 0.4
 	hint.Parent = box

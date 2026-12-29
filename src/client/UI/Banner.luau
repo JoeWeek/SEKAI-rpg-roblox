@@ -11,6 +11,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local Device = require(script.Parent.Device)
 local HudEvents = require(script.Parent.HudEvents)
 local Theme = require(script.Parent.Theme)
 local UiSounds = require(script.Parent.UiSounds)
@@ -24,7 +25,6 @@ export type News = {
 	sound: UiSounds.SoundName?,
 }
 
-local HEIGHT = 0.36 -- of the screen
 local SHOW_TIME = 2.6
 local FADE_IN = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FADE_OUT = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -32,6 +32,9 @@ local GAP = 0.15 -- between two banners
 local MAX_WAITING = 6
 
 local Banner = {}
+
+-- How far down the screen it is. (Lower on a phone, clear of the toasts.)
+Banner.HEIGHT = if Device.PHONE then 0.44 else 0.36
 
 local gui: ScreenGui? = nil
 local waiting: { News } = {}
@@ -65,7 +68,7 @@ local function present(news: News)
 	local group = Widgets.make("CanvasGroup", {
 		Name = "News",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, HEIGHT + 0.012),
+		Position = UDim2.fromScale(0.5, Banner.HEIGHT + 0.012),
 		Size = UDim2.fromOffset(760, 124),
 		BackgroundTransparency = 1,
 		GroupTransparency = 1,
@@ -150,7 +153,7 @@ local function present(news: News)
 	end
 	TweenService:Create(group, FADE_IN, {
 		GroupTransparency = 0,
-		Position = UDim2.fromScale(0.5, HEIGHT),
+		Position = UDim2.fromScale(0.5, Banner.HEIGHT),
 	}):Play()
 	task.wait(FADE_IN.Time + SHOW_TIME)
 	TweenService:Create(group, FADE_OUT, { GroupTransparency = 1 }):Play()

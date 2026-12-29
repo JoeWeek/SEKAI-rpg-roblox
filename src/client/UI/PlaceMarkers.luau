@@ -12,6 +12,7 @@
 --
 --   PlaceMarkers.start()
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -20,6 +21,8 @@ local Workspace = game:GetService("Workspace")
 local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local Landmarks = require(ReplicatedStorage.Shared.World.Landmarks)
 local PlaceMarks = require(ReplicatedStorage.Shared.World.PlaceMarks)
+local Banner = require(script.Parent.Banner)
+local Device = require(script.Parent.Device)
 local Discoveries = require(script.Parent.Discoveries)
 local HudEvents = require(script.Parent.HudEvents)
 local QuestTracker = require(script.Parent.QuestTracker)
@@ -44,7 +47,6 @@ local QUEST_BOX = Vector2.new(26, 28)
 local NAME_BOX = Vector2.new(38, 24)
 local NAME_UP = Vector3.new(0, 4.2, 0)
 local BANNER_BOX = Vector2.new(260, 64)
-local BANNER_HEIGHT = 0.36 -- of the screen
 
 type Box = { x0: number, y0: number, x1: number, y1: number, coinsToo: boolean }
 type Marker = {
@@ -261,8 +263,12 @@ local function update(dt: number)
 		local half = listSize / 2
 		keep(corner.X + half.X, corner.Y + half.Y, half.X, half.Y, true)
 	end
+	if Device.PHONE then
+		local strip = GuiService:GetGuiInset().Y / 2 -- the bars and the menu buttons
+		keep(screen.X / 2, strip, screen.X / 2, strip, true)
+	end
 	if HudEvents.showingBanner then
-		local y = screen.Y * BANNER_HEIGHT
+		local y = screen.Y * Banner.HEIGHT
 		keep(screen.X / 2, y, BANNER_BOX.X * hud, BANNER_BOX.Y * hud, true)
 	else
 		local name = camera:WorldToViewportPoint(position + NAME_UP)
