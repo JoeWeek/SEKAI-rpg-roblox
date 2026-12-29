@@ -8,6 +8,8 @@
 --                the character you played last.
 --   Play/Create  black, your character appears, the world.
 --   Main menu    (in the Menu window) black, the menu again.
+--   Buy a slot   Roblox's own buy window over the menu; the server adds the
+--                slot once it's paid (PurchaseService).
 --
 -- The dungeon's own place has no main menu at all.
 --
@@ -15,6 +17,7 @@
 -- and sword all wait, like for any other window.
 
 local GuiService = game:GetService("GuiService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -26,6 +29,7 @@ local uiFolder = script.Parent.Parent:WaitForChild("UI")
 for _, name in { "Curtain", "HudEvents", "MainMenu", "UiSounds" } do
 	uiFolder:WaitForChild(name)
 end
+local Config = require(ReplicatedStorage.Shared.Config)
 local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -43,6 +47,7 @@ local BLACK_TIME = 0.55 -- the curtain is closed after this long
 local FIRST_LOOK = 6 -- seconds of black at most before the menu is shown
 local BODY_TIME = 12 -- seconds to wait for your body
 local ANSWER_TIME = 15 -- seconds before a request counts as lost
+local PRICE_TRIES = 5 -- times to ask Roblox what a slot costs
 
 local player = Players.LocalPlayer
 
@@ -188,6 +193,41 @@ local function leave()
 	ask(lost, "Leave")
 end
 
+-- What a character slot costs this player (Roblox sets it per country and
+-- subscription). The slot stays locked until it's known, and for good if
+-- there's no product or it's off sale.
+local function loadSlotPrice()
+	local productId = Config.PRODUCTS.CharacterSlot
+	if productId <= 0 then
+		return
+	end
+	for try = 1, PRICE_TRIES do
+		local ok, info: any = pcall(function()
+			return MarketplaceService:GetProductInfoAsync(productId, Enum.InfoType.Product)
+		end)
+		if ok then
+			if info.IsForSale ~= false and typeof(info.PriceInRobux) == "number" then
+				menu.setSlotPrice(info.PriceInRobux)
+			end
+			return
+		end
+		task.wait(try * 4)
+	end
+end
+
+local function buySlot()
+	if asked == 0 and not entering then
+		MarketplaceService:PromptProductPurchase(player, Config.PRODUCTS.CharacterSlot)
+	end
+end
+
+local function onSlotBought(account: Types.AccountSummary)
+	if shown then
+		menu.addSlot(account)
+		UiSounds.play("Reward")
+	end
+end
+
 -- Whether this join goes straight into the world (the server decides the
 -- same way; see CharacterSelectService).
 local function skipsMenu(): boolean
@@ -229,14 +269,18 @@ function MainMenuController.start()
 		delete = function(characterId, typed)
 			ask(lost, "Delete", characterId, typed)
 		end,
+		buySlot = buySlot,
 		-- The settings window, over the menu.
 		settings = (MenuController :: any).openSettings,
 	})
 	task.spawn(firstLook)
+	task.spawn(loadSlotPrice)
 
 	Remotes.get("MenuEvent").OnClientEvent:Connect(function(kind: string, value: any)
 		if kind == "Account" then
 			onAccount(value)
+		elseif kind == "SlotBought" then
+			onSlotBought(value)
 		elseif kind == "Refused" then
 			onRefused(value)
 		end

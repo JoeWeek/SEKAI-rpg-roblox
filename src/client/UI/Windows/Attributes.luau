@@ -6,6 +6,9 @@
 -- Confirm spends them (the SpendAP remote; CharacterLevelService checks).
 -- What a point does is in Config.CLASS_ATTRIBUTES. Strength also shows what
 -- you hit for, and Intelligence your mana bar.
+--
+-- Reset takes every spent point back out, once you've said yes to its price
+-- (Config.AP_RESET; the ResetAP remote).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
+local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local ItemText = require(script.Parent.Parent.ItemText)
 local PlayerStats = require(script.Parent.Parent.PlayerStats)
 local Popup = require(script.Parent.Parent.Popup)
@@ -48,6 +52,7 @@ local STAT_LEFT = 410
 local STAT_WIDTH = 170
 -- Numbers beside an attribute.
 local STAT_COLUMNS = 3
+local BUTTON_HEIGHT = 46
 -- Seconds between points while + or - is held down.
 local HOLD_EVERY = 0.12
 -- Seconds to wait for the server's answer before Confirm works again.
@@ -125,6 +130,7 @@ end
 -- `onChange` runs whenever points are tried out or taken back.
 function Attributes.build(parent: Frame, onChange: () -> ()): Page
 	local spendRemote = Remotes.get("SpendAP")
+	local resetRemote = Remotes.get("ResetAP")
 	local box, content = Widgets.panel(parent, "Attributes", true)
 	box.Size = UDim2.fromScale(1, 1)
 	Widgets.padding(content, 24, 20)
@@ -141,6 +147,8 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 	local trying: { [AttributeName]: number } = {} -- points not confirmed yet
 	-- Points each attribute has once the server has spent what was confirmed.
 	local waitingFor: { [AttributeName]: number }? = nil
+	local asking = false -- "Take back 12 points?" is up
+	local resetting = 0 -- counts presses on Reset; 0 is none on its way
 	local refresh: () -> ()
 
 	local function drop()
@@ -158,16 +166,25 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 		return total
 	end
 
+	local function spent(): number
+		local total = 0
+		for _, attribute: AttributeName in Config.ATTRIBUTES do
+			total += points(attribute)
+		end
+		return total
+	end
+
 	local function left(): number
 		return getNumber("ClassAP") - tried()
 	end
 
 	local function try(attribute: AttributeName, step: number)
 		local amount = trying[attribute] + step
-		if waitingFor or amount < 0 or step > left() then
+		if waitingFor or resetting > 0 or amount < 0 or step > left() then
 			return
 		end
 		trying[attribute] = amount
+		asking = false
 		refresh()
 		onChange()
 	end
@@ -241,12 +258,117 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 		rows[attribute] = { bonus = bonus, stats = stats, count = count, less = less, more = more }
 	end
 
-	local confirm = Popup.button(content, "Confirm", true)
+	-- Under the rows: Reset and its price at the left, Confirm at the right,
+	-- or "Take back 12 points?" in their place.
+	local function footer(name: string): Frame
+		return Widgets.make("Frame", {
+			Name = name,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
+			BackgroundTransparency = 1,
+			Parent = content,
+		})
+	end
+	-- A line of things from the left; `gap` between them.
+	local function line(parent: Frame, gap: number)
+		Widgets.list(parent, Enum.FillDirection.Horizontal, gap, nil, Enum.VerticalAlignment.Center)
+	end
+	local function text(parent: Frame, size: number, color: Color3, order: number): TextLabel
+		local label = Widgets.label(parent, "", size, color, Theme.FONT_BOLD)
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.Size = UDim2.fromOffset(0, size + 6)
+		label.LayoutOrder = order
+		return label
+	end
+
+	local usual = footer("Buttons")
+	local offer = Widgets.make("Frame", {
+		Name = "Offer",
+		Size = UDim2.fromScale(0.6, 1),
+		BackgroundTransparency = 1,
+		Parent = usual,
+	})
+	line(offer, 9)
+	local reset = Popup.button(offer, "Reset points")
+	reset.Name = "Reset"
+	reset.Size = UDim2.fromOffset(180, BUTTON_HEIGHT)
+	local offerCoin = WindowParts.coin(offer, 16)
+	offerCoin.LayoutOrder = 2
+	local offerPrice = text(offer, 17, Theme.TEXT, 3)
+	offerPrice.Name = "Price"
+
+	local question = footer("Question")
+	question.Visible = false
+	local asks = Widgets.make("Frame", {
+		Name = "Asks",
+		Size = UDim2.fromScale(0.6, 1),
+		BackgroundTransparency = 1,
+		Parent = question,
+	})
+	line(asks, 9)
+	local askText = text(asks, 17, Theme.TITLE, 1)
+	local askCoin = WindowParts.coin(asks, 16)
+	askCoin.LayoutOrder = 2
+	local askPrice = text(asks, 17, Theme.TITLE, 3)
+	local yes = Popup.button(question, "Reset", true)
+	yes.Name = "Yes"
+	yes.AnchorPoint = Vector2.new(1, 0)
+	yes.Position = UDim2.fromScale(1, 0)
+	yes.Size = UDim2.fromOffset(160, BUTTON_HEIGHT)
+	local no = Popup.button(question, "Keep")
+	no.AnchorPoint = Vector2.new(1, 0)
+	no.Position = UDim2.new(1, -172, 0, 0)
+	no.Size = UDim2.fromOffset(160, BUTTON_HEIGHT)
+
+	-- What taking every point back costs now.
+	local function price(): number
+		return CharLevel.apResetCost(getNumber("CharLevel"), spent())
+	end
+	local function canReset(): boolean
+		return waitingFor == nil
+			and resetting == 0
+			and spent() > 0
+			and getNumber("Coins") >= price()
+	end
+	reset.Activated:Connect(function()
+		if canReset() then
+			asking = true
+			drop()
+			refresh()
+			onChange()
+		elseif spent() > 0 and getNumber("Coins") < price() then
+			UiSounds.play("Error")
+		end
+	end)
+	no.Activated:Connect(function()
+		asking = false
+		refresh()
+	end)
+	local presses = 0
+	yes.Activated:Connect(function()
+		if not asking or not canReset() then
+			return
+		end
+		presses += 1
+		local press = presses
+		resetting = press
+		resetRemote:FireServer(price())
+		task.delay(ANSWER_WAIT, function()
+			if resetting == press then
+				resetting = 0
+				refresh()
+			end
+		end)
+		refresh()
+	end)
+
+	local confirm = Popup.button(usual, "Confirm", true)
 	confirm.AnchorPoint = Vector2.new(1, 1)
 	confirm.Position = UDim2.fromScale(1, 1)
-	confirm.Size = UDim2.fromOffset(220, 46)
+	confirm.Size = UDim2.fromOffset(220, BUTTON_HEIGHT)
 	confirm.Activated:Connect(function()
-		if waitingFor or tried() == 0 then
+		if waitingFor or resetting > 0 or tried() == 0 then
 			return
 		end
 		local target: { [AttributeName]: number } = {}
@@ -275,16 +397,26 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 	function refresh()
 		local target = waitingFor
 		if target then
-			local spent = true
+			local done = true
 			for attribute: AttributeName, amount in target do
-				spent = spent and points(attribute) >= amount
+				done = done and points(attribute) >= amount
 			end
-			if spent then
+			if done then
 				waitingFor = nil
 				for attribute: AttributeName in target do
 					Widgets.pop(rows[attribute].count)
 				end
 				drop()
+				UiSounds.play("Confirm")
+			end
+		end
+		if spent() == 0 then
+			asking = false
+			if resetting > 0 then
+				resetting = 0
+				for _, row in rows do
+					Widgets.pop(row.count)
+				end
 				UiSounds.play("Confirm")
 			end
 		end
@@ -333,16 +465,42 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 		local ready = waitingFor == nil and tried() > 0
 		confirm.BackgroundColor3 = if ready then Theme.ACCENT else Theme.ROW
 		light(confirm, ready)
+
+		local cost = price()
+		local affords = getNumber("Coins") >= cost
+		light(reset, canReset())
+		offerCoin.Visible = spent() > 0 and cost > 0
+		offerPrice.Text = if spent() == 0
+			then ""
+			elseif cost == 0 then `Free until level {Config.AP_RESET.FREE_BELOW}`
+			else Widgets.commas(cost)
+		offerPrice.TextColor3 = if cost == 0
+			then Theme.MUTED
+			elseif affords then Theme.TEXT
+			else Theme.BAD
+		if asking and not affords then
+			asking = false -- the coins went somewhere else
+		end
+		usual.Visible = not asking
+		question.Visible = asking
+		if asking then
+			local what = if spent() == 1 then "your 1 point" else `all {spent()} points`
+			askText.Text = if cost > 0 then `Take back {what} for` else `Take back {what}?`
+			askCoin.Visible = cost > 0
+			askPrice.Text = if cost > 0 then `{Widgets.commas(cost)}?` else ""
+			light(yes, canReset())
+		end
 	end
 
 	return {
 		refresh = refresh,
 		left = left,
 		drop = function()
+			asking = false
 			if waitingFor == nil then
 				drop()
-				refresh()
 			end
+			refresh()
 		end,
 	}
 end

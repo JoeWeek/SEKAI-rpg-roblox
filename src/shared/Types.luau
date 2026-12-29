@@ -138,6 +138,9 @@ export type AccountProfile = {
 	characters: { CharacterData },
 	lastCharacterId: string?, -- character to pick automatically on join
 	settings: SavedSettings, -- shared by every character
+	-- Robux purchases handed over (Roblox's PurchaseId -> os.time()), so none
+	-- counts twice; see PurchaseService.
+	receipts: { [string]: number },
 }
 
 -- What the main menu shows of a character.

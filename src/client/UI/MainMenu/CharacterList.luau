@@ -1,10 +1,12 @@
 --!strict
 -- CharacterList: the main menu's cards, one per character slot: your
--- characters, "New character" for each free slot, and a locked one for the
--- slots that will be sold later.
+-- characters, "New character" for each free slot, and last a slot to buy with
+-- Robux (just a lock while there's no price to show: not on sale yet, or
+-- Roblox hasn't said). More than fit scroll.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
@@ -16,6 +18,13 @@ local Widgets = require(script.Parent.Parent.Widgets)
 export type CharacterList = {
 	frame: Frame,
 	set: (account: Types.AccountSummary) -> (),
+	-- The same characters with a slot more: keeps the one picked, and shows
+	-- the new slot.
+	addSlot: (account: Types.AccountSummary) -> (),
+	-- What a slot costs in Robux.
+	setPrice: (robux: number) -> (),
+	-- How high it may be before it scrolls.
+	setRoom: (height: number) -> (),
 	-- The character picked, or nil if there are none.
 	picked: () -> Types.CharacterSummary?,
 }
@@ -23,6 +32,9 @@ export type CharacterList = {
 local make = Widgets.make
 
 local GAP = 10
+local MAX_SHOWN = 4.35 -- cards at once, when there's room
+local EDGE = 8 -- around the cards, for a picked one's edge and the scroll bar
+local ROBUX = utf8.char(0xE002) -- Roblox's own sign for it
 local DAY = 24 * 60 * 60
 
 local CharacterList = {}
@@ -73,19 +85,47 @@ function CharacterList.new(
 	parent: Instance,
 	onPick: (character: Types.CharacterSummary) -> (),
 	onNew: () -> (),
-	onDelete: () -> () -- the one picked
+	onDelete: () -> (), -- the one picked
+	onBuy: () -> () -- a slot
 ): CharacterList
-	local frame = make("Frame", {
+	local holder = make("Frame", {
 		Name = "Characters",
 		Size = UDim2.fromScale(1, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		Parent = parent,
 	})
+	local frame = make("ScrollingFrame", {
+		Name = "Cards",
+		Position = UDim2.fromOffset(-EDGE, -EDGE),
+		Size = UDim2.new(1, EDGE * 2, 1, EDGE * 2),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Theme.SILVER,
+		ScrollBarImageTransparency = 0.4,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		CanvasSize = UDim2.new(),
+		Parent = holder,
+	})
+	Widgets.padding(frame, EDGE, EDGE)
 	Widgets.list(frame, Enum.FillDirection.Vertical, GAP)
 
 	local cards: { GuiObject } = {}
+	-- The last card: a slot to buy, or a lock. Not in `cards`.
+	local extra: GuiObject? = nil
 	local now: Types.CharacterSummary? = nil
+	local slots = 0
+	local price: number? = nil
+	local room = math.huge
+
+	local function layOut()
+		local count = #cards + (if extra then 1 else 0)
+		local all = count * Parts.CARD_HEIGHT + math.max(0, count - 1) * GAP
+		local most = math.min(room, MAX_SHOWN * (Parts.CARD_HEIGHT + GAP))
+		holder.Size = UDim2.new(1, 0, 0, math.min(all, most))
+		frame.CanvasSize = UDim2.fromOffset(0, all + EDGE * 2)
+		frame.ScrollingEnabled = all > most
+	end
 
 	local function characterCard(
 		character: Types.CharacterSummary,
@@ -163,12 +203,48 @@ function CharacterList.new(
 		return card
 	end
 
-	local function set(account: Types.AccountSummary)
+	-- Scrolls down as far as it takes to see card number `index`.
+	local function reveal(index: number)
+		-- (The new sizes count from the next frame on.)
+		task.defer(function()
+			local height = holder.Size.Y.Offset + EDGE * 2
+			local bottom = index * (Parts.CARD_HEIGHT + GAP) - GAP + EDGE * 2
+			local scale = frame.AbsoluteSize.Y / math.max(height, 1)
+			frame.CanvasPosition = Vector2.new(0, math.max(0, bottom - height) * scale)
+		end)
+	end
+
+	local function buyCard(robux: number): GuiObject
+		local card = Parts.card(frame, "BuySlot")
+		card.name.Text = "Unlock a slot"
+		card.note.Text = `{ROBUX} {Widgets.commas(robux)}`
+		local lock = Parts.lock(card.slot, 28, Theme.TITLE)
+		lock.AnchorPoint = Vector2.new(0.5, 0.5)
+		lock.Position = UDim2.fromScale(0.5, 0.5)
+		card.button.Activated:Connect(onBuy)
+		return card.button
+	end
+
+	local function setExtra()
+		if extra then
+			extra:Destroy()
+			extra = nil
+		end
+		if slots < Config.MAX_CHARACTER_SLOTS then
+			local card = if price then buyCard(price) else lockedCard()
+			card.LayoutOrder = #cards + 1
+			extra = card
+		end
+		layOut()
+	end
+
+	local function set(account: Types.AccountSummary, selected: string?)
 		for _, card in cards do
 			card:Destroy()
 		end
 		table.clear(cards)
 		now = nil
+		slots = account.slots
 
 		local parts: { [string]: { card: Parts.Card, bin: TextButton } } = {}
 		local function pick(character: Types.CharacterSummary)
@@ -180,29 +256,52 @@ function CharacterList.new(
 			onPick(character)
 		end
 		local first: Types.CharacterSummary? = nil
-		for _, character in account.characters do
+		local place = 1
+		for index, character in account.characters do
 			local card, bin = characterCard(character, pick)
 			parts[character.id] = { card = card, bin = bin }
 			table.insert(cards, card.button)
-			if first == nil or character.id == account.selected then
+			if first == nil or character.id == selected then
 				first = character
+				place = index
 			end
 		end
 		for _ = #account.characters + 1, account.slots do
 			table.insert(cards, emptyCard())
 		end
-		table.insert(cards, lockedCard())
 		for order, card in cards do
 			card.LayoutOrder = order
 		end
+		setExtra()
+		reveal(place)
 		if first then
 			pick(first)
 		end
 	end
 
 	return {
-		frame = frame,
-		set = set,
+		frame = holder,
+		set = function(account)
+			set(account, account.selected)
+		end,
+		addSlot = function(account)
+			set(account, if now then now.id else nil)
+			local new = cards[#cards]
+			if new then
+				Widgets.pop(new)
+				reveal(#cards)
+			end
+		end,
+		setPrice = function(robux)
+			price = robux
+			if extra then
+				setExtra()
+			end
+		end,
+		setRoom = function(height)
+			room = height
+			layOut()
+		end,
 		picked = function()
 			return now
 		end,

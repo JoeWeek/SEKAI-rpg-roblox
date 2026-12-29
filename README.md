@@ -41,9 +41,10 @@ Shared code also has a `Combat/` folder (Warrior moveset, damage and hitbox math
 | `PlayerDataService` | Loads and saves each account: character slots, and per character its name, class, skill XP, character XP, ability points in each attribute, claimed activity rewards, coins, inventory and bank. Loading an account doesn't start a character; that happens once one is picked. Session locking, retries, autosave every 60s, saves on leave and shutdown (see [Saves](#saves)). |
 | `SettingsService` | Loads and saves what the player chose in the Menu (sound, graphics, keys). It's saved on the account, so every character shares it, in the dungeon too. What can be chosen, the defaults and the graphics presets are in `src/shared/PlayerSettings.luau`; only choices that differ from the default are saved. |
 | `CharacterSelectService` | The main menu's server side: playing, making and deleting characters, names (Roblox's text filter), and going back to the menu. |
+| `PurchaseService` | What's sold for Robux. Hands over each purchase once, and only tells Roblox it's done when it's in the save (see [Selling for Robux](#selling-for-robux)). |
 | `SpawnService` | Puts bodies in the world, and back in it after a death. Nobody has one until they've picked a character (`CharacterAutoLoads` is off). |
 | `SkillsService` | Skill XP and levels (Combat, Farming, Mining, Foraging, Artisanry, Fishing). Levels 0–100; XP from level L to L+1 = 100 × (L+1)^1.5. Each level adds to a stat (`Config.STAT_PER_SKILL_LEVEL`): Combat +2.5% Strength, Farming +5 Health, Mining +1% Defense, Foraging +0.5% Speed, Artisanry +2.5% Intelligence, Fishing +2.5% Crit Damage and +0.2% Crit Chance. |
-| `CharacterLevelService` | Character level 0–200, separate from skills (XP from level L to L+1 = 100 × (L+1)^1.5). XP comes from activities (quests, bosses, dungeons, exploration, collection log; rewards in `src/shared/Progression/Activities.luau`) and skill level-ups, never from regular mobs. Each level gives +5 flat HP, ability points (AP) up to 50, and unlocks features and regions (`Config.UNLOCK_LEVELS`, `Config.REGION_LEVELS`). Players put their AP into Strength, Vitality, Agility, Intelligence and Dexterity (Profile › Attributes, `UI/Windows/Attributes`); what a point adds is set per class in `Config.CLASS_ATTRIBUTES`. |
+| `CharacterLevelService` | Character level 0–200, separate from skills (XP from level L to L+1 = 100 × (L+1)^1.5). XP comes from activities (quests, bosses, dungeons, exploration, collection log; rewards in `src/shared/Progression/Activities.luau`) and skill level-ups, never from regular mobs. Each level gives +5 flat HP, ability points (AP) up to 50, and unlocks features and regions (`Config.UNLOCK_LEVELS`, `Config.REGION_LEVELS`). Players put their AP into Strength, Vitality, Agility, Intelligence and Dexterity (Profile › Attributes, `UI/Windows/Attributes`); what a point adds is set per class in `Config.CLASS_ATTRIBUTES`. The same page takes every point back: free below character level 10, then 100 coins a point (`Config.AP_RESET`). |
 | `StatsService` | Every stat is one sum: what the class starts with + skill levels + ability points + worn gear. Damage, Health and Mana are flat numbers; Strength, Defense, Intelligence, Speed, Crit Chance and Crit Damage are percentages (`Config.PERCENT_STATS`). Total damage = Damage × (100% + Strength), the mana bar = Mana × (100% + Intelligence), walk speed = 24 × (100% + Speed), and hits you take are divided by 100% + Defense. An item's `stats` in `src/shared/Items/Catalog` follow the same rule; a weapon's Damage comes from `Items/Weapons.luau`. |
 | `CombatService` | Server side of combat: checks every action, finds hits, decides damage (critical hits from Crit Chance and Crit Damage). |
 | `EquipmentService` | Gives each player their weapon and its sheath on the left hip, keeps track of whether it's drawn, and rebuilds both if Roblox swaps body parts when the avatar loads. |
@@ -135,6 +136,18 @@ One DataStore key per account, holding all its characters (`PlayerDataService`, 
 - **The last save is tried again** for a few minutes if Roblox's DataStores are down, and the player can't get an older copy meanwhile.
 - **Nothing is shared between characters.** What one character drops, the same player's other character can't pick up.
 - Roblox keeps hourly versions of every save for 30 days, so a lost one can be put back by hand (Creator Dashboard, or `ListVersionsAsync`).
+
+## Selling for Robux
+
+Extra character slots are a developer product: each one bought adds a slot, up to `Config.MAX_CHARACTER_SLOTS`. The main menu's last card sells it, with the price Roblox gives for that player. While the id in `Config.PRODUCTS` is 0, the card is just a lock.
+
+To put it on sale:
+
+1. On the [Creator Dashboard](https://create.roblox.com/dashboard/creations), open SEKAI › **Monetization › Developer Products › Create developer product**. It has to belong to SEKAI itself. Leave it unlisted, so it's only sold in the menu, which knows when an account is full. Products can't be deleted, but their price can change any time.
+2. Hover over it, **⋯ › Copy Asset ID**, and put the number in `Config.PRODUCTS.CharacterSlot`.
+3. Publish **both** places. A server without this code would let Roblox mark a purchase as done without handing anything over.
+
+In Studio, buying is pretend and costs nothing. To sell something else, see the top of `PurchaseService`.
 
 ## Parties
 
