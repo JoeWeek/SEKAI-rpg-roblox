@@ -6,6 +6,7 @@
 --   XpGained       server -> owner   (skill, amount, newTotalXp)
 --   CharXpGained   server -> owner   (amount, newTotalCharXp, reason)
 --   SpendAP        client -> server  (points)        { [attribute]: points to add }; see CharacterLevelService
+--   ResetAP        client -> server  (price)         take every spent point back, for the coins shown
 --   CombatRequest  client -> server  (action, ...)   see CombatService
 --   CombatEvent    server -> clients (kind, ...)     see CombatService
 --   SprintState    client -> server  (sprinting: boolean)  see VitalsService
@@ -45,6 +46,7 @@ export type RemoteName =
 	"XpGained"
 	| "CharXpGained"
 	| "SpendAP"
+	| "ResetAP"
 	| "CombatRequest"
 	| "CombatEvent"
 	| "SprintState"

@@ -24,7 +24,11 @@
 --   Leave                  back to the menu
 -- and get MenuEvent (kind, ...):
 --   Account (Types.AccountSummary)  the menu's contents; shows the menu
+--   SlotBought (Types.AccountSummary)  the same, with room for one more
 --   Refused (text)                  why the last request didn't work
+--
+-- More slots are sold for Robux (Config.PRODUCTS.CharacterSlot): the menu
+-- opens Roblox's buy window and PurchaseService hands the slot over.
 --
 -- Names must fit Shared/CharacterNames and get through Roblox's text filter
 -- unchanged. They're filtered again every time the account loads, as Roblox
@@ -50,6 +54,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local DungeonService = require(script.Parent.DungeonService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PurchaseService = require(script.Parent.PurchaseService)
 local SpawnService = require(script.Parent.SpawnService)
 
 local CharacterSelectService = {}
@@ -106,7 +111,7 @@ end
 
 -- The menu -------------------------------------------------------------------
 
-local function sendAccount(player: Player, selected: string?)
+local function sendAccount(player: Player, kind: "Account" | "SlotBought")
 	local profile = PlayerDataService.getProfile(player)
 	if profile == nil then
 		return
@@ -126,16 +131,16 @@ local function sendAccount(player: Player, selected: string?)
 	local account: Types.AccountSummary = {
 		characters = characters,
 		slots = PlayerDataService.getCharacterSlots(player),
-		selected = selected or profile.lastCharacterId,
+		selected = profile.lastCharacterId,
 	}
-	menuEvent:FireClient(player, "Account", account)
+	menuEvent:FireClient(player, kind, account)
 end
 
 local function showMenu(player: Player)
 	player:SetAttribute("InMenu", true)
 	-- The map around the menu's view streams in while they have no body.
 	player.ReplicationFocus = focus
-	sendAccount(player)
+	sendAccount(player, "Account")
 end
 
 local function refuse(player: Player, text: string)
@@ -231,7 +236,7 @@ function handlers.Delete(player, id, text)
 			end
 			if PlayerDataService.deleteCharacter(player, character.id) then
 				task.spawn(PlayerDataService.saveNow, player)
-				sendAccount(player)
+				sendAccount(player, "Account")
 			end
 			return
 		end
@@ -250,6 +255,16 @@ function handlers.Leave(player)
 		SpawnService.remove(player)
 		task.spawn(PlayerDataService.saveNow, player)
 		showMenu(player)
+	end
+end
+
+-- A slot was bought (PurchaseService).
+local function addSlot(player: Player, profile: Types.AccountProfile)
+	profile.extraCharacterSlots += 1
+	if player:GetAttribute("InMenu") then
+		sendAccount(player, "SlotBought")
+	elseif PlayerDataService.isLoaded(player) then
+		Remotes.get("Notice"):FireClient(player, "Your new character slot is in the main menu.")
 	end
 end
 
@@ -324,6 +339,7 @@ end
 function CharacterSelectService.init()
 	menuEvent = Remotes.get("MenuEvent")
 	Remotes.get("MenuRequest").OnServerEvent:Connect(onRequest)
+	PurchaseService.sell(Config.PRODUCTS.CharacterSlot, addSlot)
 
 	focus = Instance.new("Part")
 	focus.Name = "MenuFocus"
