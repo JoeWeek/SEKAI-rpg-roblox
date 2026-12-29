@@ -252,7 +252,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		Name = "Avatar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 40),
-		Size = UDim2.fromOffset(170, 330),
+		-- Wide enough to go behind the slots, so a shield isn't cut off.
+		Size = UDim2.fromOffset(326, 330),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(150, 140, 130),
 		LightColor = Color3.fromRGB(255, 240, 220),

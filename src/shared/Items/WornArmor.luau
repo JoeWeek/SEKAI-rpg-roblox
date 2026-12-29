@@ -7,8 +7,14 @@
 --
 -- Inside the character, one model per slot:
 --   WornHelmet (Model, attribute ItemId)
---     Head     every part is named after the body part it's welded to, so
---              it moves with every animation
+--     Head     every part is named after the body part it's fixed to, so it
+--              moves with every animation
+--
+-- They're fixed with RigidConstraints, like Roblox does with hats. Welds
+-- would hold them too, but Roblox breaks every weld in a character that dies,
+-- and the armour would drop through the floor. Each constraint runs from the
+-- part to one attachment in the middle of the body part, which all the armour
+-- on it shares.
 --
 -- A helmet hides the player's own hats and hair while it's on. The
 -- character attribute WornArmor names what's showing, so anything drawing
@@ -32,7 +38,8 @@ WornArmor.ATTRIBUTE = "WornArmor"
 WornArmor.SLOTS = { "Legs", "Boots", "Chest", "Helmet", "OffHand" }
 
 local MODEL_PREFIX = "Worn"
-local WELD = "WornWeld"
+local FIX = "WornFix"
+local MIDDLE = "WornMiddle"
 local COVERED_BY_HELMET: { [Enum.AccessoryType]: true } = {
 	[Enum.AccessoryType.Hat] = true,
 	[Enum.AccessoryType.Hair] = true,
@@ -47,10 +54,10 @@ end
 
 -- True for a part of a piece of armour that's being worn.
 function WornArmor.isPart(part: BasePart): boolean
-	return part:FindFirstChild(WELD) ~= nil
+	return part:FindFirstChild(FIX) ~= nil
 end
 
--- True if `model` is all of `look`, still welded to the body the character
+-- True if `model` is all of `look`, still fixed to the body the character
 -- has right now (Roblox can swap body parts while a character loads).
 local function isOn(model: Model, look: WornLooks.WornLook, character: Model): boolean
 	local parts = model:GetChildren()
@@ -58,13 +65,25 @@ local function isOn(model: Model, look: WornLooks.WornLook, character: Model): b
 		return false
 	end
 	for _, part in parts do
-		local weld = part:FindFirstChild(WELD)
-		local body = if weld and weld:IsA("Weld") then weld.Part0 else nil
+		local fix = part:FindFirstChild(FIX)
+		local middle = if fix and fix:IsA("RigidConstraint") then fix.Attachment0 else nil
+		local body = if middle then middle.Parent else nil
 		if body == nil or body.Parent ~= character then
 			return false
 		end
 	end
 	return true
+end
+
+local function middleOf(body: BasePart): Attachment
+	local middle = body:FindFirstChild(MIDDLE)
+	if middle and middle:IsA("Attachment") then
+		return middle
+	end
+	local new = Instance.new("Attachment")
+	new.Name = MIDDLE
+	new.Parent = body
+	return new
 end
 
 local function putOn(character: Model, slot: string, id: string, look: WornLooks.WornLook)
@@ -84,12 +103,14 @@ local function putOn(character: Model, slot: string, id: string, look: WornLooks
 		part.CanTouch = false
 		part.Massless = true
 		part.CastShadow = false -- the body under it does
-		local weld = Instance.new("Weld")
-		weld.Name = WELD
-		weld.Part0 = body
-		weld.Part1 = part
-		weld.C0 = spec.offset
-		weld.Parent = part
+		local place = Instance.new("Attachment")
+		place.CFrame = spec.offset:Inverse()
+		place.Parent = part
+		local fix = Instance.new("RigidConstraint")
+		fix.Name = FIX
+		fix.Attachment0 = middleOf(body)
+		fix.Attachment1 = place
+		fix.Parent = part
 		part.Parent = model
 	end
 	model.Parent = character
