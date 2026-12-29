@@ -4,6 +4,7 @@
 -- Nothing here affects gameplay; it only draws.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -14,6 +15,7 @@ script.Parent:WaitForChild("EffectLevel")
 local Settings = require(script.Parent.Parent.UI.Settings)
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
 local EffectLevel = require(script.Parent.EffectLevel)
+local WornArmor = require(ReplicatedStorage.Shared.Items.WornArmor)
 
 local Fx = {}
 
@@ -206,7 +208,8 @@ function Fx.telegraph(center: Vector3, radius: number, windup: number)
 end
 
 -- Ghostly copies of a character's body that fade out (dodge). A sword that's
--- in the air (Combat/ThrowGrip) isn't part of it.
+-- in the air (Combat/ThrowGrip) isn't part of it, and neither is armour: it's
+-- a hundred small parts lying on the body, which is copied already.
 function Fx.afterimage(character: Model)
 	local color = Color3.fromRGB(140, 200, 255)
 	local middle = character:GetPivot().Position
@@ -219,6 +222,7 @@ function Fx.afterimage(character: Model)
 			and (descendant.Position - middle).Magnitude < AFTERIMAGE_REACH
 			and descendant.Parent
 			and descendant.Parent:IsA("Model")
+			and not WornArmor.isPart(descendant)
 		then
 			local ghost = effectPart(descendant.Size, descendant.CFrame, color, 0.55)
 			local tween = TweenService:Create(ghost, TweenInfo.new(0.3), { Transparency = 1 })

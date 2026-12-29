@@ -45,6 +45,11 @@ local function lookOf(id: string?): WornLooks.WornLook?
 	return if def then WornLooks.get(def) else nil
 end
 
+-- True for a part of a piece of armour that's being worn.
+function WornArmor.isPart(part: BasePart): boolean
+	return part:FindFirstChild(WELD) ~= nil
+end
+
 -- True if `model` is all of `look`, still welded to the body the character
 -- has right now (Roblox can swap body parts while a character loads).
 local function isOn(model: Model, look: WornLooks.WornLook, character: Model): boolean
