@@ -28,28 +28,34 @@ export type WornLook = { WornPart }
 
 local WornLooks = {}
 
--- Off-hand items hang on the outside of the left forearm, facing out.
+-- Off-hand items hang on the outside of the left forearm, facing out, on two
+-- straps: far enough out to clear the shoulder plates of a chest piece.
 local SHIELD_ON = "LeftLowerArm"
-local SHIELD_AT = CFrame.new(-0.66, -0.1, 0) * CFrame.Angles(0, math.rad(-90), 0)
+local SHIELD_AT = CFrame.new(-0.84, -0.15, 0) * CFrame.Angles(0, math.rad(-90), 0)
 local SHIELD_SCALE = 1.3
 
-local LEATHER = Color3.fromRGB(112, 74, 46)
-local LEATHER_SHADE = Color3.fromRGB(94, 62, 38)
-local LEATHER_TRIM = Color3.fromRGB(78, 52, 34)
-local THREAD = Color3.fromRGB(196, 164, 116)
+-- The panels on top are lighter than the coat under them, and the trim darker
+-- than both, or a whole set of leather runs together into one brown shape.
+local LEATHER = Color3.fromRGB(138, 94, 60)
+local LEATHER_SHADE = Color3.fromRGB(98, 65, 42)
+local LEATHER_TRIM = Color3.fromRGB(62, 42, 30)
+local SUEDE = Color3.fromRGB(110, 86, 65)
+local THREAD = Color3.fromRGB(214, 184, 136)
 local COPPER = Color3.fromRGB(196, 112, 68)
 local IRON = Color3.fromRGB(150, 155, 165)
 local IRON_TRIM = Color3.fromRGB(105, 110, 120)
-local MAIL = Color3.fromRGB(132, 137, 147)
+local MAIL = Color3.fromRGB(146, 151, 161)
 local BRASS = Color3.fromRGB(176, 140, 76)
-local CLOTH = Color3.fromRGB(70, 92, 62)
-local CLOTH_LIGHT = Color3.fromRGB(92, 116, 80)
+local CLOTH = Color3.fromRGB(78, 104, 68)
+local CLOTH_LIGHT = Color3.fromRGB(108, 136, 92)
 local FEATHER = Color3.fromRGB(224, 214, 190)
 
 local HIDE = Enum.Material.Leather
 local METAL = Enum.Material.Metal
-local FABRIC = Enum.Material.Fabric
-local RINGS = Enum.Material.DiamondPlate
+-- Not Fabric (a dark knit) or DiamondPlate (a metal floor): on something as
+-- small as an arm, Carpet is what looks woven, in cloth and in iron rings.
+local WEAVE = Enum.Material.Carpet
+local PLAIN = Enum.Material.SmoothPlastic
 
 local LEFT, RIGHT = -1, 1
 local NAMES: { [number]: string } = { [LEFT] = "Left", [RIGHT] = "Right" }
@@ -153,7 +159,7 @@ local function stitches(look: WornLook, on: string, from: Vector3, to: Vector3, 
 			Vector3.new(along.Magnitude / count * 0.55, 0.04, 0.03),
 			from + along * ((index - 0.5) / count),
 			THREAD,
-			FABRIC,
+			PLAIN,
 			nil,
 			Vector3.new(0, 0, tilt)
 		)
@@ -186,15 +192,22 @@ end
 
 -- Helmets --------------------------------------------------------------------
 
+-- Both helmets stop above the eyes, which reach 0.36 up from the middle of
+-- the head. A dome is the top of an ellipsoid whose lower half has to be
+-- inside the head by there: that's why the domes are flat ellipsoids set high,
+-- not tall ones around the head.
+local BROW = 0.36
+
 -- The leather cap: a domed crown with a ridge over it, a thick brow band,
 -- and flaps over the ears and neck.
 local function leatherCap(): WornLook
 	local look: WornLook = {}
+	local band = BROW + 0.1
 	put(
 		look,
 		"Head",
-		Vector3.new(1.44, 1.08, 1.44),
-		Vector3.new(0, 0.36, 0),
+		Vector3.new(1.4, 0.76, 1.4),
+		Vector3.new(0, 0.56, 0),
 		LEATHER,
 		HIDE,
 		"Ellipsoid"
@@ -202,28 +215,28 @@ local function leatherCap(): WornLook
 	put(
 		look,
 		"Head",
-		Vector3.new(0.2, 1.16, 1.52),
-		Vector3.new(0, 0.37, 0),
+		Vector3.new(0.2, 0.74, 1.48),
+		Vector3.new(0, 0.6, 0),
 		LEATHER_TRIM,
 		HIDE,
 		"Ellipsoid"
 	)
-	drum(look, "Head", 1.48, 0.2, 0.3, LEATHER_TRIM, HIDE)
-	neckGuard(look, 0.56, -0.02, LEATHER, HIDE)
+	drum(look, "Head", 1.48, 0.2, band, LEATHER_TRIM, HIDE)
+	neckGuard(look, 0.78, 0.02, LEATHER_SHADE, HIDE)
 	for _, side in { LEFT, RIGHT } do
 		put(
 			look,
 			"Head",
-			Vector3.new(0.14, 0.66, 0.56),
-			Vector3.new(side * 0.63, -0.06, -0.04),
+			Vector3.new(0.14, 0.76, 0.5),
+			Vector3.new(side * 0.63, 0, -0.02),
 			LEATHER,
 			HIDE
 		)
 		put(
 			look,
 			"Head",
-			Vector3.new(0.18, 0.12, 0.6),
-			Vector3.new(side * 0.63, -0.38, -0.04),
+			Vector3.new(0.18, 0.12, 0.54),
+			Vector3.new(side * 0.63, -0.38, -0.02),
 			LEATHER_TRIM,
 			HIDE
 		)
@@ -235,14 +248,14 @@ local function leatherCap(): WornLook
 			look,
 			"Head",
 			Vector3.new(0.13, 0.04, 0.03),
-			Vector3.new(math.sin(angle) * 0.745, 0.3, -math.cos(angle) * 0.745),
+			Vector3.new(math.sin(angle) * 0.745, band, -math.cos(angle) * 0.745),
 			THREAD,
-			FABRIC,
+			PLAIN,
 			nil,
 			Vector3.new(0, -step * 22, 0)
 		)
 	end
-	buckle(look, "Head", Vector3.new(0, 0.3, -0.76), 0.22, COPPER)
+	buckle(look, "Head", Vector3.new(0, band, -0.76), 0.2, COPPER)
 	return look
 end
 
@@ -250,53 +263,55 @@ end
 -- guard, cheek plates and mail over the neck.
 local function ironHelm(): WornLook
 	local look: WornLook = {}
+	local band = BROW + 0.11
 	put(
 		look,
 		"Head",
-		Vector3.new(1.46, 1.34, 1.46),
-		Vector3.new(0, 0.34, 0),
+		Vector3.new(1.46, 0.84, 1.46),
+		Vector3.new(0, 0.6, 0),
 		IRON,
 		METAL,
 		"Ellipsoid"
 	)
-	for _, size in { Vector3.new(0.18, 1.42, 1.54), Vector3.new(1.54, 1.42, 0.18) } do
-		put(look, "Head", size, Vector3.new(0, 0.34, 0), IRON_TRIM, METAL, "Ellipsoid")
+	for _, size in { Vector3.new(0.18, 0.86, 1.54), Vector3.new(1.54, 0.86, 0.18) } do
+		put(look, "Head", size, Vector3.new(0, 0.64, 0), IRON_TRIM, METAL, "Ellipsoid")
 	end
-	put(look, "Head", Vector3.one * 0.18, Vector3.new(0, 1.07, 0), IRON_TRIM, METAL, "Ball")
-	drum(look, "Head", 1.54, 0.22, 0.3, IRON_TRIM, METAL)
+	put(look, "Head", Vector3.one * 0.18, Vector3.new(0, 1.09, 0), IRON_TRIM, METAL, "Ball")
+	drum(look, "Head", 1.54, 0.22, band, IRON_TRIM, METAL)
 	for _, step in { -3, -2, -1, 1, 2, 3 } do
 		local angle = math.rad(step * 26)
 		put(
 			look,
 			"Head",
 			Vector3.one * 0.1,
-			Vector3.new(math.sin(angle) * 0.765, 0.3, -math.cos(angle) * 0.765),
+			Vector3.new(math.sin(angle) * 0.765, band, -math.cos(angle) * 0.765),
 			IRON,
 			METAL,
 			"Ball"
 		)
 	end
-	put(look, "Head", Vector3.new(0.17, 0.56, 0.1), Vector3.new(0, 0, -0.75), IRON_TRIM, METAL)
-	put(look, "Head", Vector3.new(0.26, 0.12, 0.12), Vector3.new(0, -0.26, -0.75), IRON_TRIM, METAL)
+	-- Narrow enough to pass between the eyes.
+	put(look, "Head", Vector3.new(0.12, 0.48, 0.1), Vector3.new(0, 0.18, -0.73), IRON_TRIM, METAL)
+	put(look, "Head", Vector3.new(0.2, 0.1, 0.12), Vector3.new(0, -0.06, -0.73), IRON_TRIM, METAL)
 	for _, side in { LEFT, RIGHT } do
 		put(
 			look,
 			"Head",
-			Vector3.new(0.12, 0.62, 0.58),
-			Vector3.new(side * 0.67, -0.08, -0.14),
+			Vector3.new(0.12, 0.78, 0.5),
+			Vector3.new(side * 0.67, 0, -0.14),
 			IRON,
 			METAL
 		)
 		put(
 			look,
 			"Head",
-			Vector3.new(0.15, 0.1, 0.62),
+			Vector3.new(0.15, 0.1, 0.54),
 			Vector3.new(side * 0.67, -0.4, -0.14),
 			IRON_TRIM,
 			METAL
 		)
 	end
-	neckGuard(look, 0.84, -0.14, MAIL, RINGS)
+	neckGuard(look, 0.92, -0.06, MAIL, WEAVE)
 	return look
 end
 
@@ -383,9 +398,19 @@ local function leatherTunic(): WornLook
 		put(
 			look,
 			NAMES[side] .. "UpperArm",
+			Vector3.new(0.18, 0.1, 1.22),
+			Vector3.new(side * 0.635, 0.1, 0),
+			LEATHER_TRIM,
+			HIDE,
+			nil,
+			Vector3.new(0, 0, side * 8)
+		)
+		put(
+			look,
+			NAMES[side] .. "UpperArm",
 			Vector3.new(1.06, 0.16, 1.26),
 			Vector3.new(side * 0.1, 0.63, 0),
-			LEATHER_TRIM,
+			LEATHER,
 			HIDE,
 			nil,
 			Vector3.new(0, 0, side * -8)
@@ -400,7 +425,7 @@ local function leatherTunic(): WornLook
 				Vector3.new(0.36, 0.05, 0.04),
 				Vector3.new(0, -0.24 + row * 0.24, -0.63),
 				THREAD,
-				FABRIC,
+				PLAIN,
 				nil,
 				Vector3.new(0, 0, turn)
 			)
@@ -419,7 +444,7 @@ local function leatherTunic(): WornLook
 		LEATHER_TRIM,
 		HIDE
 	)
-	skirt(look, 0.44, LEATHER, HIDE, LEATHER_TRIM, HIDE)
+	skirt(look, 0.44, LEATHER_SHADE, HIDE, LEATHER_TRIM, HIDE)
 	return look
 end
 
@@ -428,8 +453,8 @@ end
 local function chainmailHauberk(): WornLook
 	local look: WornLook = {}
 	local torso = "UpperTorso"
-	put(look, torso, Vector3.new(2.08, 1.64, 1.12), Vector3.zero, MAIL, RINGS)
-	put(look, torso, Vector3.new(1.3, 0.2, 1.2), Vector3.new(0, 0.84, 0), IRON_TRIM, RINGS)
+	put(look, torso, Vector3.new(2.08, 1.64, 1.12), Vector3.zero, MAIL, WEAVE)
+	put(look, torso, Vector3.new(1.3, 0.2, 1.26), Vector3.new(0, 0.84, 0), IRON_TRIM, METAL)
 	-- The breastplate, facing the front, and its straps.
 	put(
 		look,
@@ -463,33 +488,44 @@ local function chainmailHauberk(): WornLook
 				HIDE
 			)
 		end
-		sleeve(look, "UpperArm", side, Vector3.new(1.08, 0.96, 1.08), 0.12, MAIL, RINGS)
+		sleeve(look, "UpperArm", side, Vector3.new(1.08, 0.96, 1.08), 0.12, MAIL, WEAVE)
 		sleeve(look, "UpperArm", side, Vector3.new(1.12, 0.09, 1.13), -0.35, BRASS, METAL)
 		local arm = NAMES[side] .. "UpperArm"
-		put(
-			look,
-			arm,
-			Vector3.new(1.26, 0.86, 1.32),
-			Vector3.new(side * 0.12, 0.36, 0),
-			IRON,
-			METAL,
-			"Ellipsoid"
-		)
-		put(
-			look,
-			arm,
-			Vector3.new(0.16, 0.94, 1.4),
-			Vector3.new(side * 0.12, 0.36, 0),
-			IRON_TRIM,
-			METAL,
-			"Ellipsoid"
-		)
+		-- The shoulder: three plates bent round the corner of the arm, over a
+		-- brass edge.
+		local function plate(size: Vector3, x: number, y: number, turn: number, color: Color3)
+			put(
+				look,
+				arm,
+				size,
+				Vector3.new(side * x, y, 0),
+				color,
+				METAL,
+				nil,
+				Vector3.new(0, 0, side * turn)
+			)
+		end
+		plate(Vector3.new(0.82, 0.16, 1.28), 0.02, 0.66, -8, IRON)
+		plate(Vector3.new(0.44, 0.16, 1.28), 0.54, 0.5, -48, IRON)
+		plate(Vector3.new(0.14, 0.34, 1.28), 0.66, 0.22, 4, IRON)
+		plate(Vector3.new(0.17, 0.09, 1.32), 0.665, 0.05, 4, BRASS)
+		for _, z in { -0.5, 0.5 } do
+			put(
+				look,
+				arm,
+				Vector3.one * 0.13,
+				Vector3.new(side * 0.6, 0.56, z),
+				IRON_TRIM,
+				METAL,
+				"Ball"
+			)
+		end
 	end
 	local hips = "LowerTorso"
-	put(look, hips, Vector3.new(2.1, 0.44, 1.14), Vector3.zero, MAIL, RINGS)
+	put(look, hips, Vector3.new(2.1, 0.44, 1.14), Vector3.zero, MAIL, WEAVE)
 	put(look, hips, Vector3.new(2.16, 0.24, 1.22), Vector3.new(0, 0.1, 0), LEATHER_TRIM, HIDE)
 	buckle(look, hips, Vector3.new(0, 0.1, -0.63), 0.32, BRASS)
-	skirt(look, 0.66, MAIL, RINGS, BRASS, METAL)
+	skirt(look, 0.66, MAIL, WEAVE, BRASS, METAL)
 	return look
 end
 
@@ -500,23 +536,23 @@ end
 local function leatherLeggings(): WornLook
 	local look: WornLook = {}
 	local hips = "LowerTorso"
-	put(look, hips, Vector3.new(2.04, 0.42, 1.05), Vector3.zero, LEATHER, HIDE)
+	put(look, hips, Vector3.new(2.04, 0.42, 1.05), Vector3.zero, SUEDE, HIDE)
 	put(look, hips, Vector3.new(2.08, 0.17, 1.1), Vector3.new(0, 0.12, 0), LEATHER_TRIM, HIDE)
 	buckle(look, hips, Vector3.new(0, 0.12, -0.57), 0.24, COPPER)
 	for _, side in { LEFT, RIGHT } do
-		sleeve(look, "UpperLeg", side, Vector3.new(1.06, 1.23, 1.06), 0, LEATHER, HIDE)
-		sleeve(look, "LowerLeg", side, Vector3.new(1.04, 0.92, 1.04), 0.15, LEATHER, HIDE)
+		sleeve(look, "UpperLeg", side, Vector3.new(1.06, 1.23, 1.06), 0, SUEDE, HIDE)
+		sleeve(look, "LowerLeg", side, Vector3.new(1.04, 0.92, 1.04), 0.15, SUEDE, HIDE)
 		sleeve(look, "LowerLeg", side, Vector3.new(1.08, 0.13, 1.09), -0.3, LEATHER_TRIM, HIDE)
 		local thigh = NAMES[side] .. "UpperLeg"
 		put(
 			look,
 			thigh,
-			Vector3.new(0.7, 0.52, 0.08),
-			Vector3.new(side * 0.02, -0.3, -0.55),
-			LEATHER_TRIM,
+			Vector3.new(0.66, 0.44, 0.08),
+			Vector3.new(side * 0.02, -0.26, -0.55),
+			LEATHER,
 			HIDE
 		)
-		for _, y in { -0.48, -0.12 } do
+		for _, y in { -0.41, -0.11 } do
 			stitches(
 				look,
 				thigh,
@@ -545,8 +581,8 @@ local function shoe(
 	put(
 		look,
 		foot,
-		Vector3.new(1.1, 0.36, 0.36),
-		Vector3.new(x, 0.02, -0.56),
+		Vector3.new(1.13, 0.36, 0.36),
+		Vector3.new(x + side * 0.015, 0.02, -0.56),
 		toe,
 		HIDE,
 		"Cylinder"
@@ -566,18 +602,18 @@ local function leatherBoots(): WornLook
 	local look: WornLook = {}
 	for _, side in { LEFT, RIGHT } do
 		local shin = NAMES[side] .. "LowerLeg"
-		sleeve(look, "LowerLeg", side, Vector3.new(1.1, 0.74, 1.12), -0.25, LEATHER, HIDE)
-		sleeve(look, "LowerLeg", side, Vector3.new(1.18, 0.27, 1.21), 0.13, LEATHER_TRIM, HIDE)
-		sleeve(look, "LowerLeg", side, Vector3.new(1.14, 0.14, 1.17), -0.36, LEATHER_TRIM, HIDE)
-		buckle(look, shin, Vector3.new(side * 0.05, -0.36, -0.6), 0.2, COPPER)
+		sleeve(look, "LowerLeg", side, Vector3.new(1.1, 0.68, 1.12), -0.28, LEATHER_SHADE, HIDE)
+		sleeve(look, "LowerLeg", side, Vector3.new(1.18, 0.24, 1.21), 0.04, LEATHER, HIDE)
+		sleeve(look, "LowerLeg", side, Vector3.new(1.14, 0.13, 1.17), -0.38, LEATHER_TRIM, HIDE)
+		buckle(look, shin, Vector3.new(side * 0.05, -0.38, -0.6), 0.2, COPPER)
 		stitches(
 			look,
 			shin,
-			Vector3.new(side * 0.05 - 0.42, 0.13, -0.615),
-			Vector3.new(side * 0.05 + 0.42, 0.13, -0.615),
+			Vector3.new(side * 0.05 - 0.42, 0.04, -0.615),
+			Vector3.new(side * 0.05 + 0.42, 0.04, -0.615),
 			4
 		)
-		shoe(look, side, LEATHER, HIDE, LEATHER)
+		shoe(look, side, LEATHER_SHADE, HIDE, LEATHER)
 	end
 	return look
 end
@@ -588,8 +624,8 @@ local function wayfarerBoots(): WornLook
 	local look: WornLook = {}
 	for _, side in { LEFT, RIGHT } do
 		local shin = NAMES[side] .. "LowerLeg"
-		sleeve(look, "LowerLeg", side, Vector3.new(1.1, 0.9, 1.12), -0.17, CLOTH, FABRIC)
-		sleeve(look, "LowerLeg", side, Vector3.new(1.18, 0.24, 1.21), 0.27, CLOTH_LIGHT, FABRIC)
+		sleeve(look, "LowerLeg", side, Vector3.new(1.1, 0.9, 1.12), -0.17, CLOTH, WEAVE)
+		sleeve(look, "LowerLeg", side, Vector3.new(1.18, 0.24, 1.21), 0.27, CLOTH_LIGHT, WEAVE)
 		for _, strap in
 			{ { y = 0.02, turn = 9 }, { y = -0.22, turn = -9 }, { y = -0.44, turn = 0 } }
 		do
@@ -613,12 +649,12 @@ local function wayfarerBoots(): WornLook
 				Vector3.new(0.05, 0.56 - index * 0.08, 0.15),
 				Vector3.new(side * 0.71, 0.4 - index * 0.04, z),
 				if index == 1 then FEATHER else CLOTH_LIGHT,
-				FABRIC,
+				PLAIN,
 				nil,
 				Vector3.new(-18 - index * 8, 0, 0)
 			)
 		end
-		shoe(look, side, CLOTH, FABRIC, LEATHER)
+		shoe(look, side, CLOTH, WEAVE, LEATHER)
 	end
 	return look
 end
@@ -633,9 +669,19 @@ local LOOKS: { [string]: () -> WornLook } = {
 	WayfarerBoots = wayfarerBoots,
 }
 
--- Its look in the Inventory, bigger, on the arm.
+-- Its look in the Inventory, bigger, strapped to the arm.
 local function shield(icon: IconShapes.Look): WornLook
 	local look: WornLook = {}
+	for _, y in { -0.3, 0.12 } do
+		put(
+			look,
+			SHIELD_ON,
+			Vector3.new(1.32, 0.15, 1.1),
+			Vector3.new(-0.12, y, 0),
+			LEATHER_TRIM,
+			HIDE
+		)
+	end
 	for _, spec in icon do
 		local offset = spec.offset
 		table.insert(look, {

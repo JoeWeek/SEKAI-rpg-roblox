@@ -812,8 +812,8 @@ function IconShapes.shield(color: Color3, trim: Color3, material: Enum.Material?
 			Vector3.new(0, 90, 0)
 		),
 		part(
-			Vector3.new(0.18, 1.32, 1.32),
-			Vector3.new(0, 0, 0.01),
+			Vector3.new(0.17, 1.32, 1.32),
+			Vector3.new(0, 0, 0.015),
 			color,
 			material,
 			"Cylinder",
