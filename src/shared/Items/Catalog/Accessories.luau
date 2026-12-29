@@ -30,7 +30,7 @@ local rows: { ItemTypes.ItemRow } = {
 		stats = { Defense = 10, Health = 40 },
 		requires = { skill = "Combat", level = 15 },
 		note = "Painted with the castle's old crest.",
-		icon = IconShapes.shield(Color3.fromRGB(120, 30, 40), SILVER, Enum.Material.Metal),
+		icon = IconShapes.kiteShield(Color3.fromRGB(120, 30, 40), SILVER),
 	},
 	{
 		id = "CopperRing",

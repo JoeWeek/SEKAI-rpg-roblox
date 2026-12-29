@@ -8,7 +8,8 @@
 -- for a real model any time: put a Model with the item's id in
 -- ReplicatedStorage > Assets > Items (the repo's assets/Items folder).
 
-export type PartShape = "Block" | "Ball" | "Cylinder" | "Wedge"
+-- An Ellipsoid is a ball stretched to its size.
+export type PartShape = "Block" | "Ball" | "Cylinder" | "Wedge" | "Ellipsoid"
 
 export type IconPart = {
 	size: Vector3,
@@ -811,8 +812,8 @@ function IconShapes.shield(color: Color3, trim: Color3, material: Enum.Material?
 			Vector3.new(0, 90, 0)
 		),
 		part(
-			Vector3.new(0.18, 1.32, 1.32),
-			Vector3.new(0, 0, 0.01),
+			Vector3.new(0.17, 1.32, 1.32),
+			Vector3.new(0, 0, 0.015),
 			color,
 			material,
 			"Cylinder",
@@ -820,6 +821,71 @@ function IconShapes.shield(color: Color3, trim: Color3, material: Enum.Material?
 		),
 		part(Vector3.one * 0.4, Vector3.new(0, 0, 0.1), trim, Enum.Material.Metal, "Ball"),
 	}
+end
+
+-- A kite shield facing the front: flat across the top, running to a point,
+-- with the castle's tower on it.
+function IconShapes.kiteShield(color: Color3, trim: Color3): Look
+	local metal = Enum.Material.Metal
+	local look: Look = {}
+	-- One layer: a block with its lower corners cut to a point.
+	local function layer(
+		width: number,
+		top: number,
+		middle: number,
+		tip: number,
+		thick: number,
+		z: number,
+		tint: Color3,
+		material: Enum.Material
+	)
+		table.insert(
+			look,
+			part(
+				Vector3.new(width, top - middle, thick),
+				Vector3.new(0, (top + middle) / 2, z),
+				tint,
+				material
+			)
+		)
+		for side = -1, 1, 2 do
+			-- A wedge standing on its head, its tall face to the middle.
+			table.insert(
+				look,
+				{
+					size = Vector3.new(thick, middle - tip, width / 2),
+					offset = CFrame.fromMatrix(
+						Vector3.new(side * width / 4, (middle + tip) / 2, z),
+						Vector3.new(0, 0, -side),
+						Vector3.new(0, -1, 0),
+						Vector3.new(-side, 0, 0)
+					),
+					color = tint,
+					material = material,
+					shape = "Wedge",
+				} :: IconPart
+			)
+		end
+	end
+	layer(1.3, 0.86, -0.1, -1.05, 0.12, 0, trim, metal)
+	layer(1.1, 0.76, -0.1, -0.86, 0.12, 0.035, color, Enum.Material.Wood)
+	-- The tower: walls, three merlons and a gate.
+	table.insert(look, part(Vector3.new(0.5, 0.5, 0.05), Vector3.new(0, 0.18, 0.11), trim, metal))
+	for x = -1, 1 do
+		table.insert(
+			look,
+			part(Vector3.new(0.13, 0.15, 0.05), Vector3.new(x * 0.185, 0.5, 0.11), trim, metal)
+		)
+	end
+	table.insert(
+		look,
+		part(
+			Vector3.new(0.16, 0.28, 0.06),
+			Vector3.new(0, 0.07, 0.115),
+			color:Lerp(Color3.new(0, 0, 0), 0.5)
+		)
+	)
+	return look
 end
 
 -- A ring: a band of eight short pieces with a gem on top.

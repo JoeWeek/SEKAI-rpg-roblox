@@ -4,6 +4,7 @@
 --
 --   ItemModels.weapon(weapon)  a weapon's model (its Assets model, or parts)
 --   ItemModels.build(def)      any item's model, or nil if it has no look
+--   ItemModels.part(spec)      one part of a part-built look
 --
 -- Where a look comes from, first match wins:
 --   1. weapons: <assets> > Weapons > <weapon asset>, else the weapon's
@@ -23,6 +24,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local IconShapes = require(script.Parent.IconShapes)
 local ItemTypes = require(script.Parent.ItemTypes)
 local Weapons = require(script.Parent.Weapons)
 
@@ -108,6 +110,24 @@ function ItemModels.weapon(weapon: Weapons.Weapon): Model
 	return model
 end
 
+function ItemModels.part(spec: IconShapes.IconPart): BasePart
+	local part = makePart(spec.shape)
+	part.Size = spec.size
+	part.CFrame = spec.offset
+	part.Color = spec.color
+	part.Material = spec.material or Enum.Material.SmoothPlastic
+	part.Transparency = spec.transparency or 0
+	part.Reflectance = spec.reflectance or 0
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	if spec.shape == "Ellipsoid" then
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = part
+	end
+	return part
+end
+
 local function fromLook(def: ItemDef): Model?
 	local look = def.icon
 	if look == nil or #look == 0 then
@@ -115,16 +135,8 @@ local function fromLook(def: ItemDef): Model?
 	end
 	local model = Instance.new("Model")
 	for index, spec in look do
-		local part = makePart(spec.shape)
+		local part = ItemModels.part(spec)
 		part.Name = if index == 1 then ItemModels.ROOT_PART else `Part{index}`
-		part.Size = spec.size
-		part.CFrame = spec.offset
-		part.Color = spec.color
-		part.Material = spec.material or Enum.Material.SmoothPlastic
-		part.Transparency = spec.transparency or 0
-		part.Reflectance = spec.reflectance or 0
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.Parent = model
 		if index == 1 then
 			model.PrimaryPart = part

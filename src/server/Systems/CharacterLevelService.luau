@@ -14,7 +14,8 @@
 --
 -- Levels also earn ability points (AP). The owner puts them into their
 -- attributes (Strength, Vitality...) with SpendAP; what a point does is in
--- Config.CLASS_ATTRIBUTES, and StatsService adds it to their stats.
+-- Config.CLASS_ATTRIBUTES, and StatsService adds it to their stats. ResetAP
+-- takes every point back out, for coins (Config.AP_RESET).
 --
 -- Publishes to clients as Player attributes (read-only for them):
 --   CharXp = total XP, CharLevel = level, ClassAP = unspent AP,
@@ -34,6 +35,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Activities = require(ReplicatedStorage.Shared.Progression.Activities)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
+local CoinService = require(script.Parent.CoinService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SkillsService = require(script.Parent.SkillsService)
 
@@ -59,7 +61,7 @@ local CharacterLevelService = {}
 CharacterLevelService.xpGained = Signal.new() :: Signal.Signal<Player, number, string>
 -- (player, newLevel, oldLevel). Fires on any level change, up or down.
 CharacterLevelService.levelChanged = Signal.new() :: Signal.Signal<Player, number, number>
--- (player) They put AP into their attributes.
+-- (player) They put AP into their attributes, or took it back out.
 CharacterLevelService.attributesChanged = Signal.new() :: Signal.Signal<Player>
 
 local xpGainedRemote: RemoteEvent
@@ -208,6 +210,32 @@ function CharacterLevelService.spendAP(player: Player, points: unknown): boolean
 	return true
 end
 
+-- Takes every spent point back out of the attributes, for coins. `price` is
+-- what the player was shown: false (and nothing happens) if it isn't the
+-- price any more, if they can't pay it, or if there's nothing to take back.
+function CharacterLevelService.resetAP(player: Player, price: unknown): boolean
+	local character = activeCharacter(player)
+	if character == nil then
+		return false
+	end
+	local spent = CharLevel.apSpent(character.attributes)
+	local cost = CharLevel.apResetCost(CharLevel.levelFromXp(character.charXp), spent)
+	if spent < 1 or price ~= cost then
+		return false
+	end
+	if cost > 0 and not CoinService.spend(player, cost) then
+		return false
+	end
+	-- Every one that's saved, also any that only newer code knows: they all
+	-- count as spent.
+	for attribute: AttributeName in character.attributes do
+		character.attributes[attribute] = 0
+	end
+	publish(player, character)
+	CharacterLevelService.attributesChanged:fire(player)
+	return true
+end
+
 -- Adds character XP directly. Server code only; prefer awardActivity.
 -- Returns the XP actually added (0 at max level).
 function CharacterLevelService.grantXp(player: Player, amount: number, reason: string): number
@@ -337,6 +365,11 @@ function CharacterLevelService.init()
 	Remotes.get("SpendAP").OnServerEvent:Connect(function(player: Player, points: unknown)
 		if RateLimiter.allow(player, "SpendAP", 2, 5) then
 			CharacterLevelService.spendAP(player, points)
+		end
+	end)
+	Remotes.get("ResetAP").OnServerEvent:Connect(function(player: Player, price: unknown)
+		if RateLimiter.allow(player, "ResetAP", 1, 3) then
+			CharacterLevelService.resetAP(player, price)
 		end
 	end)
 

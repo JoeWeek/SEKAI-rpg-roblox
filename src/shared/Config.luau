@@ -137,6 +137,24 @@ local CHAR_AP: { PER_LEVEL_UNTIL: number, BONUS_AT: { number } } = {
 table.freeze(CHAR_AP.BONUS_AT)
 table.freeze(CHAR_AP)
 
+-- Taking every spent AP back out of the attributes, to spend it again. Free
+-- while the character is below level FREE_BELOW; from then on it costs
+-- COINS_PER_POINT for each point (1,100 coins at level 10, 5,500 at 50; a
+-- repeat dungeon clear pays 5,000).
+local AP_RESET: { FREE_BELOW: number, COINS_PER_POINT: number } = {
+	FREE_BELOW = 10,
+	COINS_PER_POINT = 100,
+}
+table.freeze(AP_RESET)
+
+-- What's sold for Robux: developer product ids from the Creator Dashboard
+-- (Monetization > Developer Products > ... > Copy Asset ID). They must belong
+-- to this game. 0 = not made yet, so not for sale.
+local PRODUCTS: { CharacterSlot: number } = {
+	CharacterSlot = 3754835820, -- one more character slot, for good
+}
+table.freeze(PRODUCTS)
+
 -- Rules for activity XP (see Shared/Progression/Activities).
 local CHAR_XP_RULES: {
 	OUTLEVEL_GAP: number,
@@ -820,6 +838,7 @@ local Config = {
 	SKILL_MASTERY_CHAR_LEVELS = 1,
 	CHAR_HP_PER_LEVEL = 5, -- flat HP per character level
 	CHAR_AP = CHAR_AP,
+	AP_RESET = AP_RESET,
 	UNLOCK_LEVELS = UNLOCK_LEVELS,
 	REGION_LEVELS = REGION_LEVELS,
 
@@ -855,6 +874,8 @@ local Config = {
 	-- playtest (see TestArena). Off so the world stays clear for building;
 	-- in Studio, type /arena in chat to spawn them on demand.
 	TEST_ARENA = false,
+
+	PRODUCTS = PRODUCTS,
 
 	-- Saving
 	FREE_CHARACTER_SLOTS = 2,

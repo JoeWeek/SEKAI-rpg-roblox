@@ -6,6 +6,8 @@
 --   menu.show()             the scene and the name, still loading
 --   menu.setAccount(...)    fills it in; with no characters yet it opens on
 --                           making one
+--   menu.addSlot(...)       the same characters, with a slot more
+--   menu.setSlotPrice(199)  puts the next slot on sale
 --   menu.say(problem)       why something was refused
 --   menu.hide()
 --
@@ -37,6 +39,7 @@ export type Actions = {
 	play: (characterId: string) -> (),
 	create: (class: Types.ClassName, name: string) -> (),
 	delete: (characterId: string, typed: string) -> (),
+	buySlot: () -> (),
 	settings: (() -> ())?,
 }
 
@@ -44,6 +47,8 @@ export type MainMenu = {
 	show: () -> (),
 	hide: () -> (),
 	setAccount: (account: Types.AccountSummary) -> (),
+	addSlot: (account: Types.AccountSummary) -> (),
+	setSlotPrice: (robux: number) -> (),
 	say: (problem: string) -> (),
 	-- The avatar is there to be seen.
 	isReady: () -> boolean,
@@ -58,6 +63,8 @@ local MIN_SCALE, MAX_SCALE = 0.48, 1.4
 -- doesn't make it bigger than this.
 local PHONE_SCALE = 0.8
 local COLUMN_HEIGHT = 515
+-- What the column holds besides the characters: the name, Settings and gaps.
+local COLUMN_REST = 210
 local SIDE = 72 -- from the screen's left edge
 local DISPLAY_ORDER = 5 -- under the windows (the settings open over it)
 
@@ -201,18 +208,21 @@ function MainMenu.new(actions: Actions): MainMenu
 	Widgets.hoverBounce(play, 1.05)
 	local playScale = make("UIScale", { Name = "Fit", Parent = playHolder })
 
-	local list = CharacterList.new(column, function(character)
-		Stage.hold(character.weapon)
+	local list
+	list = CharacterList.new(column, function(character)
+		if list and list.frame.Visible then
+			Stage.dress(character.weapon, character.worn)
+		end
 	end, function()
 		setView("Create")
 	end, function()
 		setView("Delete")
-	end)
+	end, actions.buySlot)
 
 	local form = CreateForm.new(
 		column,
 		function(class)
-			Stage.hold(Weapons.STARTER[class])
+			Stage.dress(Weapons.STARTER[class], {})
 		end,
 		actions.create,
 		function()
@@ -271,7 +281,11 @@ function MainMenu.new(actions: Actions): MainMenu
 			delete.reset(character)
 			main = delete.back
 		elseif view == "List" then
-			Stage.hold(if character then character.weapon else nil)
+			if character then
+				Stage.dress(character.weapon, character.worn)
+			else
+				Stage.dress(nil, {})
+			end
 		end
 		-- A gamepad needs something picked to start from.
 		if UserInputService:GetLastInputType().Name:find("^Gamepad") and view ~= "Loading" then
@@ -285,6 +299,7 @@ function MainMenu.new(actions: Actions): MainMenu
 		local scale = scaleFor(size)
 		columnScale.Scale = scale
 		playScale.Scale = scale
+		list.setRoom(size.Y / scale - COLUMN_REST)
 		column.Position = UDim2.new(0, math.min(SIDE * scale, size.X * 0.05), 0.5, 0)
 		playHolder.Position = UDim2.new(0.74, 0, 1, -math.floor(size.Y * 0.075))
 		if UserInputService.OnScreenKeyboardVisible then
@@ -322,6 +337,11 @@ function MainMenu.new(actions: Actions): MainMenu
 			list.set(now)
 			setView(if #now.characters == 0 then "Create" else "List")
 		end,
+		addSlot = function(now)
+			account = now
+			list.addSlot(now)
+		end,
+		setSlotPrice = list.setPrice,
 		say = function(problem)
 			if form.frame.Visible then
 				form.say(problem)
