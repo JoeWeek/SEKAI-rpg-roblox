@@ -46,7 +46,7 @@ local function send(player: Player?, kind: string, ...: any)
 	end
 end
 
--- Puts him in `arena`, kneeling until someone comes close.
+-- Puts him in `arena`, under its floor until someone comes close.
 function CastellanService.open(arena: Arena.Arena)
 	CastellanService.close()
 	fight = Fight.new(arena, send)
@@ -81,6 +81,15 @@ function CastellanService.beat(): boolean
 	end
 	MobService.setDamageTaken(fight.model, 1)
 	return MobService.damage(fight.model, math.huge) > 0
+end
+
+-- Testing: starts the fight over from his opening. False if there's no fight.
+function CastellanService.replay(): boolean
+	if fight == nil or fight.isOver() then
+		return false
+	end
+	fight.replay()
+	return true
 end
 
 local SHORT_NAMES: { [string]: Castellan.AttackId } = {
@@ -163,6 +172,11 @@ function CastellanService.init()
 end
 
 function CastellanService.start()
+	Remotes.get("BossRequest").OnServerEvent:Connect(function(player: Player, kind: unknown)
+		if kind == "Skip" and fight then
+			fight.skip(player)
+		end
+	end)
 	task.spawn(Timeline.load)
 end
 

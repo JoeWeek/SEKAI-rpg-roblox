@@ -47,6 +47,8 @@ export type Attack = {
 --   "Blocked", model                             (to one player) your hit did nothing
 --   "Clear",   model                             the fight stopped: drop every effect
 --   "Died",    model
+--   "Skips",   model, votes, needed              who wants to skip his opening
+-- And back (BossRequest): "Skip", a vote to skip the opening.
 -- Times are Workspace:GetServerTimeNow() times, so a warning ends for
 -- everyone at the moment the server checks who's in it.
 export type Warning = {
@@ -91,6 +93,18 @@ Castellan.ATTRIBUTES = table.freeze({
 	WARDED = "Warded", -- true while he can't be hurt
 	FIRE = "GravefireFrom", -- server time the outer floor started to burn
 	CENTER = "ArenaCenter", -- Vector3, the middle of the arena's floor
+	OPENING = "OpeningFrom", -- server time his opening started, while it plays
+	RISEN = "Risen", -- true once he's out of the ground
+})
+
+-- His opening: the first time someone comes in, he climbs out of a ravine
+-- that opens in the floor (Client/Combat/CastellanIntro). Everyone sees it at
+-- the same time and nobody can be hurt; it can be voted off. On later tries
+-- he only gets up off his knees and roars.
+Castellan.OPENING = table.freeze({
+	LENGTH = 18.4, -- seconds
+	SHORT = 2.4, -- the roar on its own
+	HALL_TAG = "ThroneHall", -- the hall's folder, for its floor and fires
 })
 
 Castellan.HEALTH = 6000

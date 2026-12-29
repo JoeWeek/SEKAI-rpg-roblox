@@ -3,7 +3,8 @@
 -- (tagged "Boss"), poses it, plays the effects the server announces
 -- (BossEvent, see Shared/Combat/Castellan) and puts its health at the top of
 -- the screen. What lasts (the ward, the burning floor, whether the fight is
--- on) is read from the model's attributes, so joining halfway works too.
+-- on, his opening) is read from the model's attributes, so joining halfway
+-- works too.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -14,15 +15,20 @@ local Workspace = game:GetService("Workspace")
 local Castellan = require(ReplicatedStorage.Shared.Combat.Castellan)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local CastellanFx = require(script.Parent.Parent.Combat.CastellanFx)
+local CastellanIntro = require(script.Parent.Parent.Combat.CastellanIntro)
 local CastellanPoses = require(script.Parent.Parent.Combat.CastellanPoses)
+local CastellanRise = require(script.Parent.Parent.Combat.CastellanRise)
 local Fx = require(script.Parent.Parent.Combat.Fx)
-local RigPoser = require(script.Parent.Parent.Combat.RigPoser)
+local Performer = require(script.Parent.Parent.Combat.Performer)
 local BossBar = require(script.Parent.Parent.UI.BossBar)
 
 type Boss = {
 	model: Model,
 	show: CastellanFx.Show,
-	poser: RigPoser.Poser,
+	performer: Performer.Performer,
+	pace: number, -- of the attack he's in
+	poses: number, -- how many the server has named so far
+	scene: CastellanIntro.Scene?, -- his opening, while it plays
 	connections: { RBXScriptConnection },
 }
 
@@ -36,6 +42,10 @@ local BODY_RADIUS = 3.4
 local EASE_OUT_SPEED = 26 -- studs a second
 local OVERHEAD = 9 -- his middle this far above yours
 
+local FLINCH_EVERY = 0.12 -- seconds
+local SEES = 140 -- studs
+local COMING_ROUND = 0.85 -- seconds before a stun ends that he shakes it off
+
 local BossController = {}
 
 local bosses: { [Model]: Boss } = {}
@@ -47,17 +57,62 @@ local function toClock(serverTime: number): number
 	return os.clock() + (serverTime - Workspace:GetServerTimeNow())
 end
 
+-- The face of whoever's nearest him: who he looks at.
+local function nearestFace(model: Model): Vector3?
+	local root = model.PrimaryPart
+	if root == nil then
+		return nil
+	end
+	local nearest: Vector3? = nil
+	local closest = SEES
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local head = if character then character:FindFirstChild("Head") else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if head and head:IsA("BasePart") and humanoid and humanoid.Health > 0 then
+			local distance = (head.Position - root.Position).Magnitude
+			if distance < closest then
+				nearest, closest = head.Position, distance
+			end
+		end
+	end
+	return nearest
+end
+
+local function centerOf(model: Model): Vector3
+	local center = model:GetAttribute(NAMES.CENTER)
+	return if typeof(center) == "Vector3" then center else Vector3.zero
+end
+
+local function endScene(boss: Boss)
+	local scene = boss.scene
+	if scene then
+		boss.scene = nil
+		scene.stop()
+	end
+end
+
+-- How he waits for someone: under the floor until his opening, then on his
+-- knees.
+local function rest(boss: Boss)
+	local motion = if boss.model:GetAttribute(NAMES.RISEN) == true
+		then CastellanPoses.MOTIONS.Dormant
+		else CastellanRise.BURIED
+	boss.performer.play(motion, os.clock(), 1)
+end
+
 local function forget(model: Model)
 	local boss = bosses[model]
 	if boss == nil then
 		return
 	end
 	bosses[model] = nil
+	endScene(boss)
 	for _, connection in boss.connections do
 		connection:Disconnect()
 	end
 	boss.show.destroy()
-	boss.poser.destroy()
+	boss.performer.destroy()
 	bar.hide()
 end
 
@@ -72,13 +127,34 @@ local function follow(model: Model)
 	local boss: Boss = {
 		model = model,
 		show = CastellanFx.new(model),
-		poser = RigPoser.attach(model, CastellanPoses.ambient),
+		performer = Performer.attach(model, CastellanPoses.SPEC),
+		pace = 1,
+		poses = 0,
+		scene = nil,
 		connections = {},
 	}
 	bosses[model] = boss
+	boss.performer.watch(function()
+		return if model:GetAttribute(NAMES.FIGHTING) == true then nearestFace(model) else nil
+	end)
 
+	local lastHealth = humanoid.Health
+	local lastFlinch = 0
 	local function updateHealth(instant: boolean?)
 		bar.set(humanoid.Health, humanoid.MaxHealth, instant)
+		-- A blow rocks him, a big one more.
+		local lost = lastHealth - humanoid.Health
+		lastHealth = humanoid.Health
+		local now = os.clock()
+		if instant or lost <= 0 or now - lastFlinch < FLINCH_EVERY then
+			return
+		end
+		local from = nearestFace(model)
+		if from then
+			lastFlinch = now
+			local share = lost / math.max(humanoid.MaxHealth, 1)
+			boss.performer.flinch(from, math.clamp(0.25 + share * 14, 0.25, 0.9))
+		end
 	end
 	local function fighting()
 		if model:GetAttribute(NAMES.FIGHTING) == true then
@@ -95,11 +171,21 @@ local function follow(model: Model)
 	end
 	local function fire()
 		local since = model:GetAttribute(NAMES.FIRE)
-		local center = model:GetAttribute(NAMES.CENTER)
-		boss.show.fire(
-			if typeof(since) == "number" then since else nil,
-			if typeof(center) == "Vector3" then center else Vector3.zero
-		)
+		boss.show.fire(if typeof(since) == "number" then since else nil, centerOf(model))
+	end
+	local function opening()
+		endScene(boss)
+		local from = model:GetAttribute(NAMES.OPENING)
+		if
+			typeof(from) ~= "number"
+			or Workspace:GetServerTimeNow() > from + Castellan.OPENING.LENGTH - 0.2
+		then
+			return
+		end
+		boss.performer.play(CastellanRise.MOTION, toClock(from), 1)
+		boss.scene = CastellanIntro.play(model, boss.show, centerOf(model), from, function()
+			Remotes.get("BossRequest"):FireServer("Skip")
+		end)
 	end
 	boss.connections = {
 		humanoid:GetPropertyChangedSignal("Health"):Connect(function()
@@ -111,12 +197,18 @@ local function follow(model: Model)
 		model:GetAttributeChangedSignal(NAMES.FIGHTING):Connect(fighting),
 		model:GetAttributeChangedSignal(NAMES.WARDED):Connect(ward),
 		model:GetAttributeChangedSignal(NAMES.FIRE):Connect(fire),
+		model:GetAttributeChangedSignal(NAMES.OPENING):Connect(opening),
+		model:GetAttributeChangedSignal(NAMES.RISEN):Connect(function()
+			if model:GetAttribute(NAMES.RISEN) ~= true and boss.scene == nil then
+				rest(boss) -- starting over from his opening
+			end
+		end),
 	}
 	if model:GetAttribute(NAMES.FIGHTING) == true then
 		fighting()
 	else
-		-- Kneeling until someone wakes him.
-		boss.poser.play(CastellanPoses.MOTIONS.Dormant, os.clock(), 1)
+		rest(boss)
+		opening()
 	end
 	if model:GetAttribute(NAMES.WARDED) == true then
 		ward()
@@ -133,24 +225,29 @@ local function onBossEvent(kind: string, model: Model?, ...: any)
 	if boss == nil then
 		return -- too far away to have streamed in
 	end
-	local show, poser = boss.show, boss.poser
+	local show, performer = boss.show, boss.performer
 	local a, b, c = ...
 	if kind == "Pose" then
 		local motion = CastellanPoses.MOTIONS[a]
 		if Castellan.animationOf(a) then
-			poser.release() -- the server plays the real one
+			performer.release() -- the server plays the real one
 		elseif motion then
-			poser.play(motion, toClock(b), c)
+			performer.play(motion, toClock(b), c)
 		end
+		boss.pace = c
+		boss.poses += 1
 		if a == "Roar" then
 			show.roar(b)
+			endScene(boss)
+			boss.scene = CastellanIntro.short(boss.model, centerOf(boss.model), b)
 		end
 	elseif kind == "Warn" then
 		show.warn(a)
 	elseif kind == "Hook" then
-		show.hook(a)
+		show.hook(a, boss.pace)
 	elseif kind == "Hooked" then
 		show.hooked(a, b)
+		performer.play(CastellanPoses.MOTIONS.Yank, os.clock(), 1)
 	elseif kind == "Stuck" then
 		show.stuck(a, b)
 	elseif kind == "Freed" then
@@ -161,6 +258,12 @@ local function onBossEvent(kind: string, model: Model?, ...: any)
 		show.knocked(a, b)
 	elseif kind == "Stunned" then
 		show.stunned(a)
+		local stun = boss.poses
+		task.delay(a - Workspace:GetServerTimeNow() - COMING_ROUND, function()
+			if bosses[boss.model] == boss and boss.poses == stun then
+				performer.play(CastellanPoses.MOTIONS.Recover, os.clock(), 1)
+			end
+		end)
 	elseif kind == "AnchorBroke" then
 		show.anchorBroke(a)
 	elseif kind == "Blocked" then
@@ -169,12 +272,18 @@ local function onBossEvent(kind: string, model: Model?, ...: any)
 			lastBlocked = now
 			Fx.floatText(boss.model, "IMMUNE", BLOCKED_COLOR, false)
 		end
+	elseif kind == "Skips" then
+		if boss.scene then
+			boss.scene.votes(a, b)
+		end
 	elseif kind == "Clear" then
 		show.clear()
-		poser.play(CastellanPoses.MOTIONS.Dormant, os.clock(), 1)
+		endScene(boss)
+		rest(boss)
 	elseif kind == "Died" then
+		endScene(boss)
 		show.died()
-		poser.play(CastellanPoses.MOTIONS.Death, os.clock(), 1)
+		performer.play(CastellanPoses.MOTIONS.Death, os.clock(), 1)
 	end
 end
 

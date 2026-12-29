@@ -33,6 +33,7 @@
 --   /boss <attack>         his next attack, e.g. /boss hook. Names: cleave,
 --                          hook, slam, ward, whirl, fire
 --   /boss win              beat him on the spot
+--   /boss intro            start over, from him climbing out of the floor
 --   /chest [clear]         the dungeon's chest with one of everything in it;
 --                          clear: with what one clear pays
 --   /give <item> [count]   put an item in your bag, by id or name, e.g.
@@ -357,12 +358,13 @@ commands.boss = function(player, args)
 		local ok = if percent
 			then CastellanService.setHealthShare(percent / 100)
 			elseif option == "win" then CastellanService.beat()
+			elseif option == "intro" then CastellanService.replay()
 			else CastellanService.force(option)
 		say(
 			player,
 			if ok
 				then `boss: {option}`
-				else "usage: /boss, /boss off, /boss win, /boss <percent>, /boss <cleave|hook|slam|ward|whirl|fire>"
+				else "usage: /boss, /boss off, /boss win, /boss intro, /boss <percent>, /boss <cleave|hook|slam|ward|whirl|fire>"
 		)
 	end
 end
