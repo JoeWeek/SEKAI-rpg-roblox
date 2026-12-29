@@ -50,6 +50,7 @@ local MenuView = require(ReplicatedStorage.Shared.MenuView)
 local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local WornArmor = require(ReplicatedStorage.Shared.Items.WornArmor)
 local Types = require(ReplicatedStorage.Shared.Types)
 local RateLimiter = require(script.Parent.Parent.Lib.RateLimiter)
 local DungeonService = require(script.Parent.DungeonService)
@@ -125,6 +126,7 @@ local function sendAccount(player: Player, kind: "Account" | "SlotBought")
 			class = character.class,
 			level = CharLevel.levelFromXp(character.charXp),
 			weapon = if weapon then weapon.id else nil,
+			worn = WornArmor.fromEquipped(character.equipped),
 			lastPlayedAt = character.lastPlayedAt,
 		})
 	end

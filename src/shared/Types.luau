@@ -150,6 +150,7 @@ export type CharacterSummary = {
 	class: ClassName,
 	level: number,
 	weapon: string?, -- the item id in its Weapon slot
+	worn: { [string]: string }, -- the armour that shows: slot -> item id
 	lastPlayedAt: number, -- os.time()
 }
 

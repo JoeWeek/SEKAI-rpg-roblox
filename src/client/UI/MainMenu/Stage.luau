@@ -1,12 +1,13 @@
 --!strict
 -- Stage: what the main menu shows behind its buttons: the village plaza
--- (Shared/MenuView) with your own avatar standing in it, holding the
--- selected character's weapon. Only you see it; there's no body on the
+-- (Shared/MenuView) with your own avatar standing in it, in the selected
+-- character's armour and holding their weapon. Only you see it; there's no body on the
 -- server while the menu is open.
 --
 --   Stage.show()          takes the camera; the avatar appears once it and
 --                         the ground under it have loaded (Stage.isReady)
---   Stage.hold(weaponId)  puts that weapon in its hand (nil: nothing)
+--   Stage.dress(weaponId, worn)  puts that weapon in its hand (nil:
+--                         nothing) and that armour on it (slot -> item id)
 --   Stage.hide()          gives the camera back
 
 local Players = game:GetService("Players")
@@ -14,9 +15,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AvatarLook = require(ReplicatedStorage.Shared.AvatarLook)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local WornArmor = require(ReplicatedStorage.Shared.Items.WornArmor)
 local MenuView = require(ReplicatedStorage.Shared.MenuView)
 script.Parent.Parent:WaitForChild("Settings")
 local Settings = require(script.Parent.Parent.Settings)
@@ -31,8 +34,6 @@ local BIND = "SekaiMenuCamera"
 local TURN = math.rad(-14) -- the avatar's turn away from the camera
 local GROUND_REACH = 24 -- studs below MenuView.STAND to look for the ground
 local BREATHE_ID = "rbxassetid://507766388" -- Roblox's own idle
-local PLAIN_SKIN = Color3.fromHex("#c99a78")
-local PLAIN_CLOTHES = Color3.fromHex("#4a3f36")
 
 local LIGHT_AT = Vector3.new(-2.5, 3.5, -6) -- up and to the side, in front of the avatar
 
@@ -48,36 +49,25 @@ local avatar: Model? = nil -- kept for the next visit; `rig` is a copy
 local rig: Model? = nil
 local ready = false
 local weaponId: string? = nil
+local armor: WornArmor.Worn = {}
 local held: Model? = nil
 local hidden: { [Model]: true } = {}
 local nextClear = 0
 
 -- The avatar -----------------------------------------------------------------
 
+-- The body the server will give them (see AvatarLook), or someone plain if
+-- Roblox couldn't say what they look like.
 local function newRig(): Model?
-	-- (Studio's test players look like whoever is signed in, so it isn't
-	-- always their own id.)
-	local lookId = if player.CharacterAppearanceId > 0
-		then player.CharacterAppearanceId
-		else player.UserId
+	local look = AvatarLook.describeAsync(AvatarLook.idOf(player)) or AvatarLook.plain()
 	local ok, result = pcall(function(): Model
-		local look = Players:GetHumanoidDescriptionFromUserIdAsync(lookId)
 		return Players:CreateHumanoidModelFromDescriptionAsync(look, Enum.HumanoidRigType.R15)
 	end)
 	if not ok then
-		-- Roblox couldn't say what they look like: someone plain.
-		ok, result = pcall(function(): Model
-			local plain = Instance.new("HumanoidDescription")
-			for _, part in { "Head", "LeftArm", "RightArm" } do
-				(plain :: any)[`{part}Color`] = PLAIN_SKIN
-			end
-			for _, part in { "Torso", "LeftLeg", "RightLeg" } do
-				(plain :: any)[`{part}Color`] = PLAIN_CLOTHES
-			end
-			return Players:CreateHumanoidModelFromDescriptionAsync(plain, Enum.HumanoidRigType.R15)
-		end)
+		return nil
 	end
-	return if ok then result else nil
+	AvatarLook.tidy(result)
+	return result
 end
 
 local function playPose(model: Model)
@@ -238,6 +228,7 @@ local function setUp()
 	rig = model
 	playPose(model)
 	drawWeapon()
+	WornArmor.wear(model, armor)
 	task.wait(0.3) -- the pose and the sword are in place by then
 	ready = true
 end
@@ -306,12 +297,15 @@ function Stage.isReady(): boolean
 	return ready
 end
 
-function Stage.hold(id: string?)
-	if id == weaponId then
-		return
+function Stage.dress(id: string?, worn: WornArmor.Worn)
+	armor = worn
+	if rig then
+		WornArmor.wear(rig, worn)
 	end
-	weaponId = id
-	drawWeapon()
+	if id ~= weaponId then
+		weaponId = id
+		drawWeapon()
+	end
 end
 
 function Stage.hide()
