@@ -375,9 +375,8 @@ local function show(model: Model): Show
 	end
 	-- The hook leaves his hand while the chain is out.
 	local function holdHook(held: boolean)
-		for _, name in { "Hook", "HookBend", "HookPoint" } do
-			local piece = part(name)
-			if piece then
+		for _, piece in model:GetChildren() do
+			if piece:IsA("BasePart") and piece.Name:sub(1, 4) == "Hook" then
 				piece.LocalTransparencyModifier = if held then 0 else 1
 			end
 		end
@@ -1015,6 +1014,75 @@ local function show(model: Model): Show
 		end
 	end
 
+	-- He burns with it: cold flames on his horns, eyes, shoulders and cleaver
+	-- (the attachments named Kindle on his model), left hanging in the air
+	-- behind him as he moves.
+	local function kindle()
+		for _, spot in model:GetDescendants() do
+			if not spot:IsA("Attachment") or spot.Name ~= "Kindle" then
+				continue
+			end
+			-- How big, for the part it's on.
+			local size = spot:GetAttribute("Size")
+			local scale = if typeof(size) == "number" then size else 1
+
+			local flames = Instance.new("ParticleEmitter")
+			flames.Name = "KindleFlames"
+			flames.Texture = VfxPack.FLAME
+			flames.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+			flames.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+			flames.Color = ColorSequence.new(FIRE_TIP, FIRE_CORE)
+			flames.LightEmission = 1
+			flames.LightInfluence = 0
+			flames.Brightness = 2
+			flames.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1.3 * scale, 0.3 * scale),
+				NumberSequenceKeypoint.new(1, 0.2 * scale),
+			})
+			flames.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.2, 0.3),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			flames.Lifetime = NumberRange.new(0.35, 0.65)
+			flames.Rate = 16
+			flames.Speed = NumberRange.new(0.5, 2)
+			flames.SpreadAngle = Vector2.new(180, 180)
+			flames.Acceleration = Vector3.new(0, 9, 0)
+			flames.Rotation = NumberRange.new(-20, 20)
+			flames.Parent = spot
+			table.insert(fireParts, flames)
+
+			local embers = Instance.new("ParticleEmitter")
+			embers.Name = "KindleEmbers"
+			embers.Texture = VfxPack.GLOW
+			embers.Color = ColorSequence.new(FIRE_TIP)
+			embers.LightEmission = 1
+			embers.LightInfluence = 0
+			embers.Brightness = 2
+			embers.Size = NumberSequence.new(0.26 * scale, 0)
+			embers.Lifetime = NumberRange.new(0.6, 1.2)
+			embers.Rate = 3
+			embers.Speed = NumberRange.new(1, 4)
+			embers.SpreadAngle = Vector2.new(180, 180)
+			embers.Drag = 1
+			embers.Acceleration = Vector3.new(0, 6, 0)
+			embers.Parent = spot
+			table.insert(fireParts, embers)
+		end
+		local blade = part("Blade")
+		if blade then
+			local light = Instance.new("PointLight")
+			light.Name = "KindleLight"
+			light.Color = FIRE_TIP
+			light.Brightness = 0.8
+			light.Range = 14
+			light.Shadows = false
+			light.Parent = blade
+			table.insert(fireParts, light)
+		end
+	end
+
 	local function ignite(warning: Warning)
 		at(warning.hits, function()
 			Fx.shockwave(warning.at, Castellan.ARENA.RADIUS, FIRE_CORE, 0.55)
@@ -1190,6 +1258,7 @@ local function show(model: Model): Show
 			putOut()
 			if since then
 				burn(center)
+				kindle()
 			end
 		end,
 		died = function()
