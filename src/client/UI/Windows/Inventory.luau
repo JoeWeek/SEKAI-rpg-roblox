@@ -36,6 +36,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Bag = require(ReplicatedStorage.Shared.Items.Bag)
 local Enhance = require(ReplicatedStorage.Shared.Items.Enhance)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
+local WornArmor = require(ReplicatedStorage.Shared.Items.WornArmor)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local Consumables = require(script.Parent.Parent.Consumables)
 local Hotbar = require(script.Parent.Parent.Hotbar)
@@ -714,6 +715,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		local held = character:FindFirstChild("HeldTool")
 		table.insert(parts, if held then tostring(held:GetAttribute("ItemId")) else "-")
 		table.insert(parts, tostring(character:GetAttribute("WeaponDrawn")))
+		table.insert(parts, tostring(character:GetAttribute(WornArmor.ATTRIBUTE)))
 		local key = table.concat(parts, "|")
 		if key ~= avatarKey then
 			avatarKey = key
@@ -1017,6 +1019,18 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			task.defer(refreshAvatar)
 		end
 	end)
+	-- The server puts armour on your character a moment after that.
+	local function watchArmor(character: Model)
+		character:GetAttributeChangedSignal(WornArmor.ATTRIBUTE):Connect(function()
+			if root.Visible then
+				refreshAvatar()
+			end
+		end)
+	end
+	player.CharacterAdded:Connect(watchArmor)
+	if player.Character then
+		watchArmor(player.Character)
+	end
 
 	local function refresh()
 		local level = CharLevel.levelFromXp(getNumber("CharXp"))

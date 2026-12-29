@@ -1,7 +1,7 @@
 --!strict
 -- Armour: helmets, chest pieces, leggings and boots. Worn armour adds its
--- stats to your character (see StatsService). It doesn't show on your
--- character yet.
+-- stats to your character (see StatsService) and shows on it: each piece's
+-- look on the body is in Items/WornLooks.
 
 local IconShapes = require(script.Parent.Parent.IconShapes)
 local ItemTypes = require(script.Parent.Parent.ItemTypes)

@@ -1,12 +1,13 @@
 --!strict
 -- Stage: what the main menu shows behind its buttons: the village plaza
--- (Shared/MenuView) with your own avatar standing in it, holding the
--- selected character's weapon. Only you see it; there's no body on the
+-- (Shared/MenuView) with your own avatar standing in it, in the selected
+-- character's armour and holding their weapon. Only you see it; there's no body on the
 -- server while the menu is open.
 --
 --   Stage.show()          takes the camera; the avatar appears once it and
 --                         the ground under it have loaded (Stage.isReady)
---   Stage.hold(weaponId)  puts that weapon in its hand (nil: nothing)
+--   Stage.dress(weaponId, worn)  puts that weapon in its hand (nil:
+--                         nothing) and that armour on it (slot -> item id)
 --   Stage.hide()          gives the camera back
 
 local Players = game:GetService("Players")
@@ -18,6 +19,7 @@ local AvatarLook = require(ReplicatedStorage.Shared.AvatarLook)
 local Config = require(ReplicatedStorage.Shared.Config)
 local ItemModels = require(ReplicatedStorage.Shared.Items.ItemModels)
 local Weapons = require(ReplicatedStorage.Shared.Items.Weapons)
+local WornArmor = require(ReplicatedStorage.Shared.Items.WornArmor)
 local MenuView = require(ReplicatedStorage.Shared.MenuView)
 script.Parent.Parent:WaitForChild("Settings")
 local Settings = require(script.Parent.Parent.Settings)
@@ -47,6 +49,7 @@ local avatar: Model? = nil -- kept for the next visit; `rig` is a copy
 local rig: Model? = nil
 local ready = false
 local weaponId: string? = nil
+local armor: WornArmor.Worn = {}
 local held: Model? = nil
 local hidden: { [Model]: true } = {}
 local nextClear = 0
@@ -225,6 +228,7 @@ local function setUp()
 	rig = model
 	playPose(model)
 	drawWeapon()
+	WornArmor.wear(model, armor)
 	task.wait(0.3) -- the pose and the sword are in place by then
 	ready = true
 end
@@ -293,12 +297,15 @@ function Stage.isReady(): boolean
 	return ready
 end
 
-function Stage.hold(id: string?)
-	if id == weaponId then
-		return
+function Stage.dress(id: string?, worn: WornArmor.Worn)
+	armor = worn
+	if rig then
+		WornArmor.wear(rig, worn)
 	end
-	weaponId = id
-	drawWeapon()
+	if id ~= weaponId then
+		weaponId = id
+		drawWeapon()
+	end
 end
 
 function Stage.hide()
