@@ -8,7 +8,8 @@
 --   Fight     one fight: runs the attacks, decides every hit
 --   Mover     moves him (server-owned physics, so it looks smooth)
 --   Timeline  when each attack's events land, read from the animations
---   Rig       stand-in models until the finished ones exist
+--   Body      what he's made of
+--   Rig       the fight's models: him, the ward's anchors, shades
 --   Arena     the throne hall and its pillars
 --
 -- The numbers are in Shared/Combat/Castellan; what clients draw is in

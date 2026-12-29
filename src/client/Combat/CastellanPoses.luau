@@ -49,6 +49,7 @@ do
 		Waist = { 8, 14, 0 },
 	}
 	local sweptLeft: { [string]: Turn } = {
+		JawJoint = { -14, 0, 0 },
 		RootJoint = { -14, 58, 0, 0, -2, -1 },
 		Neck = { -4, -46, 0 },
 		RightShoulder = { 36, 66, 0 },
@@ -59,6 +60,7 @@ do
 		Waist = { 14, -18, 0 },
 	}
 	local sweptRight: { [string]: Turn } = {
+		JawJoint = { -14, 0, 0 },
 		RootJoint = { -12, -56, 0, 0, -0.9, -1 },
 		Neck = { -4, 46, 0 },
 		RightShoulder = { 52, -84, 0 },
@@ -97,6 +99,7 @@ do
 		}
 	end
 	local thrown: { [string]: Turn } = {
+		JawJoint = { -18, 0, 0 },
 		RootJoint = { -14, -34, 0, 0, -0.6, -1.4 },
 		Neck = { 2, 32, 0 },
 		LeftShoulder = { 88, 32, 0 },
@@ -120,6 +123,7 @@ do
 	-- Stuck: hauling on the chain, leaning back further with each pull.
 	local function haul(lean: number, drop: number): { [string]: Turn }
 		return {
+			JawJoint = { -lean, 0, 0 },
 			RootJoint = { lean, -26, 0, 0, drop, 1.2 },
 			Neck = { -10, 24, 0 },
 			LeftShoulder = { 86 - lean, 26, 0 },
@@ -171,6 +175,9 @@ do
 		Waist = { 30, 0, 0 },
 	}
 	local overhead: { [string]: Turn } = {
+		JawJoint = { -16, 0, 0 },
+		CapeJoint = { -20, 0, 0 },
+		Cape2Joint = { -14, 0, 0 },
 		RootJoint = { 14, 0, 0 },
 		Neck = { -20, 0, 0 },
 		RightShoulder = { 172, 10, 0 },
@@ -182,6 +189,9 @@ do
 		Tail2Joint = { -22, 0, 0 },
 	}
 	local driven: { [string]: Turn } = {
+		JawJoint = { -28, 0, 0 },
+		CapeJoint = { -58, 0, 0 },
+		Cape2Joint = { -34, 0, 0 },
 		RootJoint = { -40, 0, 0, 0, -3.8, -0.8 },
 		Neck = { 28, 0, 0 },
 		RightShoulder = { 56, 10, 0 },
@@ -263,6 +273,9 @@ poses.Dormant = { hold = true, keys = { { at = 0, joints = kneel } } }
 -- He wakes: up from his knees, arms flung wide, a roar at the roof.
 do
 	local wide: { [string]: Turn } = {
+		JawJoint = { -36, 0, 0 },
+		CapeJoint = { -24, 0, 0 },
+		Cape2Joint = { -18, 0, 0 },
 		RootJoint = { 14, 0, 0, 0, 0.9, 0 },
 		Neck = { 28, 0, 0 },
 		RightShoulder = { 34, 0, 74 },
@@ -286,6 +299,7 @@ end
 do
 	local function daze(roll: number): { [string]: Turn }
 		return {
+			JawJoint = { -20, 0, 0 },
 			RootJoint = { -20, 0, roll, 0, -2.6, 0 },
 			Neck = { -26, 0, roll * 2 },
 			RightShoulder = { 18, 0, 8 },
@@ -311,6 +325,9 @@ do
 	local passes = Castellan.WHIRL.PASSES
 	local function spun(degrees: number): { [string]: Turn }
 		return {
+			JawJoint = { -14, 0, 0 },
+			CapeJoint = { -34, 0, 0 },
+			Cape2Joint = { -20, 0, 0 },
 			RootJoint = { -8, degrees, 0, 0, -1.6, 0 },
 			LeftShoulder = { 58, 6, 0 },
 			RightShoulder = { -30, 0, 46 },
@@ -363,6 +380,7 @@ do
 			{
 				at = ignite - 0.2,
 				joints = {
+					JawJoint = { -30, 0, 0 },
 					RootJoint = { 14, 0, 0, 0, 2.2, 0 },
 					Neck = { 22, 0, 0 },
 					RightShoulder = { 168, 0, 14 },
@@ -374,6 +392,9 @@ do
 			{
 				at = ignite,
 				joints = {
+					JawJoint = { -24, 0, 0 },
+					CapeJoint = { -46, 0, 0 },
+					Cape2Joint = { -30, 0, 0 },
 					RootJoint = { -34, 0, 0, 0, -3.2, 0 },
 					Neck = { 20, 0, 0 },
 					RightShoulder = { 70, 12, 0 },
@@ -398,6 +419,7 @@ poses.Death = {
 		{
 			at = 0.5,
 			joints = {
+				JawJoint = { -16, 0, 0 },
 				RootJoint = { -24, 0, 6, 0, -2.6, 0 },
 				Neck = { -30, 0, 0 },
 				RightShoulder = { 30, 0, 10 },
@@ -409,6 +431,7 @@ poses.Death = {
 		{
 			at = 2.2,
 			joints = {
+				JawJoint = { -36, 0, 0 },
 				RootJoint = { 20, 0, 0, 0, 3.4, 0 },
 				Neck = { 34, 0, 0 },
 				RightShoulder = { 20, 0, 70 },
@@ -439,7 +462,13 @@ function CastellanPoses.ambient(now: number, model: Model): { [string]: Turn }
 		RightElbow = { 14, 0, 0 },
 		LeftShoulder = { 12 - drift * 3, 0, -9 },
 		LeftElbow = { 18, 0, 0 },
+		JawJoint = { -3 - 2 * bob, 0, 0 },
 		CapeJoint = { -7 - 26 * math.max(forward, 0) + drift * 3, 0, 5 * side },
+		Cape2Joint = {
+			-5 - 18 * math.max(forward, 0) + math.sin(now * 1.7 - 1.8) * 5,
+			0,
+			4 * side,
+		},
 		Waist = { -4 - 14 * forward + bob * 2, 0, -8 * side },
 		Tail2Joint = { -8 - 16 * forward + drift * 5, 0, math.sin(now * 1.1) * 4 },
 		Tail3Joint = { -10 - 16 * forward + drift * 8, 0, math.sin(now * 1.1 - 0.8) * 6 },

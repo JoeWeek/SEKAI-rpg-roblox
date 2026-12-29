@@ -3,27 +3,54 @@
 -- its far end: the Castellan's Chain Hook and Chain Whirl. Only for show, on
 -- this client.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local HookShape = require(ReplicatedStorage.Shared.Combat.HookShape)
 local Fx = require(script.Parent.Fx)
 
-local LINK_LENGTH = 1.5
-local LINK_SPACING = 1.15 -- links overlap a little
-local IRON = Color3.fromRGB(86, 82, 80)
-local RUST = Color3.fromRGB(124, 76, 50)
+local LINK_LENGTH = 1.6
+local LINK_WIDTH = 0.8
+local LINK_THICK = 0.26
+local LINK_SPACING = 1.15 -- links go through each other a little
+local COLORS: { [string]: Color3 } = {
+	Iron = Color3.fromRGB(100, 96, 94),
+	Edge = Color3.fromRGB(140, 134, 128),
+	Rust = Color3.fromRGB(130, 78, 50),
+}
 -- Links not in use wait far below everything.
 local AWAY = CFrame.new(0, -400, 0)
 
--- The hook, point forward (-Z): shank, bend and barb.
-local HOOK: { { size: Vector3, cframe: CFrame, color: Color3 } } = {
-	{ size = Vector3.new(0.5, 0.5, 2.4), cframe = CFrame.new(0, 0, -0.6), color = IRON },
-	{ size = Vector3.new(0.5, 1.5, 0.5), cframe = CFrame.new(0, -0.6, -1.9), color = IRON },
+-- The hook he carries, at his size, and its shank.
+local HOOK: { { size: Vector3, cframe: CFrame, wedge: boolean, color: Color3 } } = {
 	{
-		size = Vector3.new(0.42, 0.42, 1.5),
-		cframe = CFrame.new(0, -1.3, -1.35) * CFrame.Angles(math.rad(-16), 0, 0),
-		color = RUST,
+		size = Vector3.new(0.24, 0.24, HookShape.SHANK) * HookShape.SIZE,
+		cframe = CFrame.new(0, 0, -HookShape.SHANK / 2 * HookShape.SIZE),
+		wedge = false,
+		color = COLORS.Iron,
 	},
 }
+for _, piece in HookShape.PIECES do
+	table.insert(HOOK, {
+		size = piece.size * HookShape.SIZE,
+		cframe = piece.cframe.Rotation + piece.cframe.Position * HookShape.SIZE,
+		wedge = piece.wedge,
+		color = COLORS[piece.look],
+	})
+end
+
+-- A link lying flat, along Z: two sides and two ends.
+local LINK: { { size: Vector3, offset: CFrame } } = {}
+for _, side in { -1, 1 } do
+	table.insert(LINK, {
+		size = Vector3.new(LINK_THICK, LINK_THICK, LINK_LENGTH),
+		offset = CFrame.new(side * (LINK_WIDTH - LINK_THICK) / 2, 0, 0),
+	})
+	table.insert(LINK, {
+		size = Vector3.new(LINK_WIDTH, LINK_THICK, LINK_THICK),
+		offset = CFrame.new(0, 0, side * (LINK_LENGTH - LINK_THICK) / 2),
+	})
+end
 
 export type Chain = {
 	-- Lays the chain along `curve` (0 at his hand, 1 at the hook), which is
@@ -34,8 +61,9 @@ export type Chain = {
 
 local ChainDrawer = {}
 
-local function newPart(size: Vector3, color: Color3): Part
-	local part = Instance.new("Part")
+local function newPart(class: "Part" | "WedgePart", size: Vector3, color: Color3): Part
+	-- (A WedgePart has everything used here.)
+	local part = Instance.new(class) :: Part
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
@@ -61,43 +89,46 @@ end
 function ChainDrawer.new(longest: number): Chain
 	local folder = Instance.new("Folder")
 	folder.Name = "Chain"
-	local links: { BasePart } = {}
-	for index = 1, math.ceil(longest / LINK_SPACING) + 1 do
-		local link = newPart(Vector3.new(0.75, 0.24, LINK_LENGTH), IRON)
-		link.Name = `Link{index}`
-		link.Parent = folder
-		table.insert(links, link)
+	-- Every link's pieces in a row, then the hook's.
+	local parts: { BasePart } = {}
+	local links = math.ceil(longest / LINK_SPACING) + 1
+	for index = 1, links do
+		-- Here and there one has rusted.
+		local color = if index % 7 == 3 then COLORS.Rust else COLORS.Iron
+		for _, piece in LINK do
+			local part = newPart("Part", piece.size, color)
+			part.Name = `Link{index}`
+			part.Parent = folder
+			table.insert(parts, part)
+		end
 	end
-	local hook: { BasePart } = {}
 	for _, piece in HOOK do
-		local part = newPart(piece.size, piece.color)
+		local part = newPart(if piece.wedge then "WedgePart" else "Part", piece.size, piece.color)
 		part.Name = "Hook"
 		part.Parent = folder
-		table.insert(hook, part)
+		table.insert(parts, part)
 	end
 	folder.Parent = Fx.folder()
 
-	local parts: { BasePart } = table.clone(links)
-	for _, part in hook do
-		table.insert(parts, part)
-	end
-
 	return {
 		lay = function(curve, length)
-			local used = math.clamp(math.floor(length / LINK_SPACING), 0, #links)
+			local used = math.clamp(math.floor(length / LINK_SPACING), 0, links)
 			local frames: { CFrame } = table.create(#parts, AWAY)
 			for index = 1, used do
 				local share = (index - 0.5) / used
 				local from = curve(math.max(share - 0.5 / used, 0))
 				local to = curve(math.min(share + 0.5 / used, 1))
 				-- Every other link is turned on its side.
-				frames[index] = lookAlong((from + to) / 2, to - from)
+				local link = lookAlong((from + to) / 2, to - from)
 					* CFrame.Angles(0, 0, if index % 2 == 0 then math.pi / 2 else 0)
+				for number, piece in LINK do
+					frames[(index - 1) * #LINK + number] = link * piece.offset
+				end
 			end
 			local tip = curve(1)
 			local frame = lookAlong(tip, tip - curve(0.96))
 			for index, piece in HOOK do
-				frames[#links + index] = frame * piece.cframe
+				frames[links * #LINK + index] = frame * piece.cframe
 			end
 			Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 		end,
