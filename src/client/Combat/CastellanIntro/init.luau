@@ -125,7 +125,7 @@ function CastellanIntro.play(
 			closed = CUES.CLOSED,
 		})
 		else nil
-	local fires = if hall then HallFires.new(hall, center, folder) else nil
+	local fires = if hall then HallFires.new(hall, folder) else nil
 	local along = if ravine then ravine.frame else CFrame.new(center) * CFrame.new(0, 0, -13.2)
 
 	local viewer = if sceneTime() < CUES.LENGTH - 2 then Viewer.new(center, WATCH_REACH) else nil
@@ -579,12 +579,12 @@ function CastellanIntro.play(
 			end
 		end
 		drawn.lay(function(share)
-			local along = share * total
-			local spot = if along < first
-				then from:Lerp(lipAt, along / math.max(first, 0.01))
+			local out = share * total
+			local spot = if out < first
+				then from:Lerp(lipAt, out / math.max(first, 0.01))
 				else (if over then lipAt else from):Lerp(
 					hookAt,
-					(along - first) / math.max(second, 0.01)
+					(out - first) / math.max(second, 0.01)
 				)
 			local bow = math.sin(share * math.pi)
 			-- (Slack lies on the floor, it doesn't sink into it.)

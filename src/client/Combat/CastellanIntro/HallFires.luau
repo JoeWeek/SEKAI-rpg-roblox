@@ -41,7 +41,7 @@ local LIGHT_RANGE = 40
 
 local HallFires = {}
 
-function HallFires.new(hall: Instance, center: Vector3, parent: Instance): HallFires
+function HallFires.new(hall: Instance, parent: Instance): HallFires
 	local coals: { BasePart } = {}
 	local fires: { Fire } = {}
 	for _, instance in hall:GetDescendants() do
