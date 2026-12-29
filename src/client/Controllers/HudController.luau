@@ -110,6 +110,7 @@ local HOTBAR_PADDING = if PHONE then 7 else 10
 local HOTBAR_ROW = if PHONE then 5 else Hotbar.SLOTS -- slots side by side
 local HOTBAR_HEIGHT = SLOT_SIZE + 2 * HOTBAR_PADDING -- with one row
 local BAR_WIDTH = if PHONE then 220 else 470
+local NAV_WIDTH = 285 -- the menu buttons beside the bars on a phone (MenuController)
 local XP_SHOW_TIME = 4 -- seconds the XP bar stays up after a change
 local HEALTH_HEIGHT = if PHONE then 18 else 24
 local MANA_HEIGHT = if PHONE then 11 else 16
@@ -620,6 +621,12 @@ local function buildHud()
 		topbar = strip
 		vitals.AnchorPoint = Vector2.new(0, 0.5)
 		vitals.Position = UDim2.new(0, 6, 0.5, 0)
+		-- (Shorter on a small phone, to end before the menu buttons.)
+		vitals.Size = UDim2.new(1, -NAV_WIDTH - 16, 0, VITALS_HEIGHT)
+		Widgets.make("UISizeConstraint", {
+			MaxSize = Vector2.new(BAR_WIDTH, math.huge),
+			Parent = vitals,
+		})
 		vitals.Parent = strip
 	end
 	healthBar = Widgets.gauge(vitals, "Health", Theme.HEALTH, HEALTH_HEIGHT, {

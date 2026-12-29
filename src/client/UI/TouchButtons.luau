@@ -20,9 +20,7 @@
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 local Device = require(script.Parent.Device)
 local HudEvents = require(script.Parent.HudEvents)
@@ -57,11 +55,8 @@ local TITLE_SIZE = 14
 local NOTE_SIZE = 18
 local SHADE = 0.35 -- how see-through the dark part of a cooldown is
 
-local SLIDE_START = 8 -- pixels a thumb moves before it turns the camera
-local TURN = Vector2.new(1, 0.66) * math.rad(1) -- a pixel, as Roblox's own camera
-local MAX_PITCH = math.rad(80)
-
 local player = Players.LocalPlayer
+local userSettings = UserSettings():GetService("UserGameSettings")
 
 local TouchButtons = {}
 
@@ -70,20 +65,17 @@ TouchButtons.WIDTH = -JUMP.X + (-SPOTS.Throw.at.X + SPOTS.Throw.size / 2) * SCAL
 
 local gui: ScreenGui? = nil
 local releases: { () -> () } = {} -- lets go of every button
-local slid = Vector2.zero -- pixels, since the last frame
+local buttons: { GuiButton } = {}
+local holding = 0 -- how many are held down
 
--- Just before Roblox's camera, which goes on from the way it looks now.
-local function turnCamera()
-	local by = slid * TURN
-	slid = Vector2.zero
-	local camera = Workspace.CurrentCamera
-	if by == Vector2.zero or camera == nil or camera.CameraType ~= Enum.CameraType.Custom then
-		return
+-- A button that isn't Active lets its touch through to Roblox's camera, which
+-- turns with it. Only the first one held does, because two touches zoom, and
+-- none do if you walk by tapping the ground.
+local function letThrough()
+	local taps = userSettings.TouchMovementMode == Enum.TouchMovementMode.ClickToMove
+	for _, button in buttons do
+		button.Active = taps or holding > 0
 	end
-	local pitch, yaw = camera.CFrame:ToOrientation()
-	pitch = math.clamp(pitch - by.Y, -MAX_PITCH, MAX_PITCH)
-	camera.CFrame = CFrame.new(camera.CFrame.Position)
-		* CFrame.fromOrientation(pitch, yaw - by.X, 0)
 end
 
 local function refresh()
@@ -114,7 +106,6 @@ local function screen(): ScreenGui
 	HudEvents.windowChanged:connect(refresh)
 	Device.changed:connect(refresh)
 	player:GetAttributeChangedSignal("DataLoaded"):Connect(refresh)
-	RunService:BindToRenderStep("SekaiTouchTurn", Enum.RenderPriority.Camera.Value - 1, turnCamera)
 	made.Parent = player:WaitForChild("PlayerGui")
 	refresh()
 	return made
@@ -161,12 +152,15 @@ function TouchButtons.add(name: ButtonName, actions: Actions): Button
 	label.TextStrokeTransparency = 0.6
 	label.ZIndex = 2
 
+	table.insert(buttons, button)
+	letThrough()
+
 	local held: InputObject? = nil
-	local last = Vector2.zero -- where the thumb was
-	local sliding = false
 	local function letGo()
 		if held then
 			held = nil
+			holding -= 1
+			letThrough()
 			button.BackgroundColor3 = Theme.PANEL_BOTTOM
 			if actions.release then
 				actions.release()
@@ -177,27 +171,14 @@ function TouchButtons.add(name: ButtonName, actions: Actions): Button
 	button.InputBegan:Connect(function(input: InputObject)
 		if held == nil and isPress(input) then
 			held = input
-			last = Vector2.new(input.Position.X, input.Position.Y)
-			sliding = false
+			holding += 1
+			letThrough()
 			button.BackgroundColor3 = Theme.SLOT_HOVER
 			Widgets.pop(button)
 			actions.press()
 		end
 	end)
-	-- (Not the button's own events: a thumb that slides off is still down.)
-	UserInputService.InputChanged:Connect(function(input: InputObject)
-		if input ~= held then
-			return
-		end
-		local at = Vector2.new(input.Position.X, input.Position.Y)
-		if sliding or (at - last).Magnitude >= SLIDE_START then
-			if sliding then
-				slid += at - last
-			end
-			sliding = true
-			last = at
-		end
-	end)
+	-- (Not the button's own InputEnded: a thumb that slides off is still down.)
 	UserInputService.InputEnded:Connect(function(input)
 		if input == held then
 			letGo()
