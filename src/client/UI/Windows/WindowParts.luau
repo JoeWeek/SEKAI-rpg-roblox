@@ -2,11 +2,17 @@
 -- WindowParts: pieces the Inventory, Profile and Menu windows share (the
 -- header boxes, close button, tab buttons, filter chips, toggles, sliders and
 -- the item tooltip that follows the mouse).
+--
+-- On a phone every window is the same size (PHONE_SIZE), about 3/4 of which
+-- shows on the screen, so its rows and buttons are made taller to stay easy
+-- to tap. Roblox's own buttons cover the top left corner, so nothing goes in
+-- a header's first ROBLOX_BUTTONS pixels.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local Device = require(script.Parent.Parent.Device)
 local Keybinds = require(script.Parent.Parent.Keybinds)
 local Theme = require(script.Parent.Parent.Theme)
 local UiSounds = require(script.Parent.Parent.UiSounds)
@@ -21,7 +27,11 @@ export type Header = {
 }
 
 export type Tooltip = {
-	show: (lines: { { text: string, color: Color3, size: number?, title: boolean? } }) -> (),
+	-- (`beside`: next to this instead of the mouse, as for a touch menu.)
+	show: (
+		lines: { { text: string, color: Color3, size: number?, title: boolean? } },
+		beside: GuiObject?
+	) -> (),
 	hide: () -> (),
 }
 
@@ -33,7 +43,12 @@ export type Tabs = {
 
 local WindowParts = {}
 
-WindowParts.HEADER_HEIGHT = 60
+local PHONE = Device.PHONE
+
+WindowParts.PHONE_SIZE = Vector2.new(880, 470)
+WindowParts.HEADER_HEIGHT = if PHONE then 48 else 60
+WindowParts.BUTTON_HEIGHT = if PHONE then 40 else 44 -- in the header
+local ROBLOX_BUTTONS = 130
 
 -- An X drawn from two bars, `size` across.
 function WindowParts.cross(parent: Instance, size: number, color: Color3): Frame
@@ -69,7 +84,7 @@ function WindowParts.closeButton(
 	local button = Widgets.make("TextButton", {
 		Name = "Close",
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 44),
+		Size = UDim2.fromOffset(0, WindowParts.BUTTON_HEIGHT),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.7,
 		AutoButtonColor = false,
@@ -80,8 +95,9 @@ function WindowParts.closeButton(
 	Widgets.corner(button, 5)
 	local stroke = Widgets.stroke(button, Theme.SILVER, 1, 0.7)
 	Widgets.make("UIPadding", {
-		PaddingLeft = UDim.new(0, 10),
-		PaddingRight = UDim.new(0, 12),
+		-- (Wider without the keycap.)
+		PaddingLeft = UDim.new(0, if Device.TOUCH then 20 else 10),
+		PaddingRight = UDim.new(0, if Device.TOUCH then 20 else 12),
 		Parent = button,
 	})
 	Widgets.list(button, Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center)
@@ -100,8 +116,9 @@ function WindowParts.closeButton(
 	return button
 end
 
--- The header row: a name box on the left, a centre slot (title plate or
--- tabs) and a box on the right that ends with the close button.
+-- The header row: a name box on the left (not on a phone, where Roblox's
+-- buttons are), a centre slot (title plate or tabs) and a box on the right
+-- that ends with the close button.
 function WindowParts.header(parent: Instance, width: number): Header
 	local row = Widgets.make("Frame", {
 		Name = "Header",
@@ -112,6 +129,7 @@ function WindowParts.header(parent: Instance, width: number): Header
 
 	local leftBox, left = Widgets.panel(row, "Who")
 	leftBox.Size = UDim2.fromOffset(300, WindowParts.HEADER_HEIGHT)
+	leftBox.Visible = not PHONE
 	local badge = Widgets.make("Frame", {
 		Name = "Badge",
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -237,8 +255,8 @@ function WindowParts.titleBar(
 	local box, content = Widgets.panel(parent, "Header", true)
 	box.Size = UDim2.fromOffset(width, WindowParts.HEADER_HEIGHT)
 	Widgets.make("UIPadding", {
-		PaddingLeft = UDim.new(0, 22),
-		PaddingRight = UDim.new(0, 8),
+		PaddingLeft = UDim.new(0, if PHONE then ROBLOX_BUTTONS else 22),
+		PaddingRight = UDim.new(0, if PHONE then 4 else 8),
 		Parent = content,
 	})
 	Widgets.list(content, Enum.FillDirection.Horizontal, 16, nil, Enum.VerticalAlignment.Center)
@@ -317,7 +335,10 @@ function WindowParts.tabs(
 	vertical: boolean?
 ): Tabs
 	local box, content = Widgets.panel(parent, "Tabs", not vertical)
-	Widgets.padding(content, if vertical then 14 else 7, if vertical then 14 else 7)
+	local inset = if PHONE then 4 elseif vertical then 14 else 7
+	local padding = if vertical then 14 elseif PHONE then 18 else 26 -- in a button
+	local buttonHeight = if vertical then 44 else WindowParts.BUTTON_HEIGHT
+	Widgets.padding(content, inset, inset)
 	local layout = Widgets.list(
 		content,
 		if vertical then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal,
@@ -336,7 +357,7 @@ function WindowParts.tabs(
 				scale = 1
 			end
 			box.Size = UDim2.fromOffset(
-				layout.AbsoluteContentSize.X / scale + 14,
+				layout.AbsoluteContentSize.X / scale + 2 * inset,
 				WindowParts.HEADER_HEIGHT
 			)
 		end
@@ -363,7 +384,9 @@ function WindowParts.tabs(
 		local button = Widgets.make("TextButton", {
 			Name = option.id,
 			AutomaticSize = if vertical then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
-			Size = if vertical then UDim2.new(1, 0, 0, 44) else UDim2.fromOffset(0, 44),
+			Size = if vertical
+				then UDim2.new(1, 0, 0, buttonHeight)
+				else UDim2.fromOffset(0, buttonHeight),
 			BackgroundTransparency = 1,
 			AutoButtonColor = false,
 			Text = "",
@@ -372,8 +395,8 @@ function WindowParts.tabs(
 		})
 		Widgets.corner(button, 4)
 		Widgets.make("UIPadding", {
-			PaddingLeft = UDim.new(0, if vertical then 14 else 26),
-			PaddingRight = UDim.new(0, if vertical then 14 else 26),
+			PaddingLeft = UDim.new(0, padding),
+			PaddingRight = UDim.new(0, padding),
 			Parent = button,
 		})
 		local text = Widgets.label(button, option.label:upper(), 15, Theme.TEXT, Theme.FONT_TITLE)
@@ -415,6 +438,8 @@ function WindowParts.tabs(
 	}
 end
 
+WindowParts.CHIP_HEIGHT = if PHONE then 40 else 36
+
 -- A row of small buttons that choose what a list shows, starting on the first.
 -- `onPick(index)` runs on a click. With `fill` they share the row's width.
 function WindowParts.chips(
@@ -425,12 +450,12 @@ function WindowParts.chips(
 ): Frame
 	local row = Widgets.make("Frame", {
 		Name = "Filters",
-		Size = UDim2.new(1, 0, 0, 36),
+		Size = UDim2.new(1, 0, 0, WindowParts.CHIP_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = parent,
 	})
 	if not fill then
-		Widgets.list(row, Enum.FillDirection.Horizontal, 6)
+		Widgets.list(row, Enum.FillDirection.Horizontal, if PHONE then 5 else 6)
 	end
 	local chips: { { button: TextButton, stroke: UIStroke } } = {}
 	local selected = 1
@@ -457,10 +482,10 @@ function WindowParts.chips(
 		local button = Widgets.make("TextButton", {
 			Name = label,
 			AutomaticSize = if fill then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
-			Size = UDim2.fromOffset(0, 36),
+			Size = UDim2.fromOffset(0, WindowParts.CHIP_HEIGHT),
 			AutoButtonColor = false,
 			Text = label,
-			TextSize = 13,
+			TextSize = Widgets.textSize(13),
 			FontFace = Theme.FONT_BOLD,
 			LayoutOrder = index,
 			Parent = row,
@@ -475,8 +500,8 @@ function WindowParts.chips(
 			button.Size = UDim2.new(1 / #labels, -lost, 1, 0)
 		else
 			Widgets.make("UIPadding", {
-				PaddingLeft = UDim.new(0, 14),
-				PaddingRight = UDim.new(0, 14),
+				PaddingLeft = UDim.new(0, if PHONE then 9 else 14),
+				PaddingRight = UDim.new(0, if PHONE then 9 else 14),
 				Parent = button,
 			})
 		end
@@ -513,7 +538,7 @@ function WindowParts.toggle(
 ): (TextButton, (boolean) -> ())
 	local button = Widgets.make("TextButton", {
 		Name = "Toggle",
-		Size = UDim2.fromOffset(52, 28),
+		Size = if PHONE then UDim2.fromOffset(64, 34) else UDim2.fromOffset(52, 28),
 		BackgroundColor3 = Theme.TRACK,
 		AutoButtonColor = false,
 		Text = "",
@@ -551,7 +576,6 @@ function WindowParts.slider(
 		Name = "Slider",
 		Size = UDim2.new(1, 0, 0, 10),
 		BackgroundColor3 = Theme.TRACK,
-		Active = true,
 		Parent = parent,
 	})
 	Widgets.corner(track, 3)
@@ -581,7 +605,18 @@ function WindowParts.slider(
 		draw(fraction)
 		onChange(fraction)
 	end
-	track.InputBegan:Connect(function(input)
+	-- The track is thin: a press a little above or below it counts too.
+	local reach = Widgets.make("Frame", {
+		Name = "Reach",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, 16, 0, if PHONE then 40 else 28),
+		BackgroundTransparency = 1,
+		Active = true,
+		ZIndex = 3,
+		Parent = track,
+	})
+	reach.InputBegan:Connect(function(input)
 		if
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
@@ -621,7 +656,7 @@ function WindowParts.choice(
 ): (Frame, (string?) -> ())
 	local frame = Widgets.make("Frame", {
 		Name = "Choice",
-		Size = UDim2.new(1, 0, 0, 28),
+		Size = UDim2.new(1, 0, 0, if PHONE then 38 else 28),
 		BackgroundColor3 = Theme.TRACK,
 		Parent = parent,
 	})
@@ -644,7 +679,7 @@ function WindowParts.choice(
 			Size = UDim2.new(1 / #options, -2, 1, 0),
 			AutoButtonColor = false,
 			Text = option.label,
-			TextSize = 13,
+			TextSize = Widgets.textSize(13),
 			FontFace = Theme.FONT_BOLD,
 			LayoutOrder = index,
 			Parent = frame,
@@ -689,8 +724,21 @@ function WindowParts.tooltip(gui: ScreenGui): Tooltip
 	Widgets.padding(card, 14, 12)
 	Widgets.list(card, Enum.FillDirection.Vertical, 3)
 	local follow: RBXScriptConnection? = nil
+	local neighbour: GuiObject? = nil
 
 	local function place()
+		local other = neighbour
+		if other then
+			local corner, screen = other.Position, gui.AbsoluteSize
+			local width, height = card.Size.X.Offset, card.AbsoluteSize.Y
+			local x = corner.X.Offset + other.Size.X.Offset + 8
+			if x + width > screen.X - 8 then
+				x = corner.X.Offset - 8 - width
+			end
+			local y = math.clamp(corner.Y.Offset, 8, math.max(8, screen.Y - height - 8))
+			card.Position = UDim2.fromOffset(x, y)
+			return
+		end
 		local mouse = UserInputService:GetMouseLocation()
 		local viewport = gui.AbsoluteSize
 		local x = mouse.X + 18
@@ -702,7 +750,8 @@ function WindowParts.tooltip(gui: ScreenGui): Tooltip
 	end
 
 	return {
-		show = function(lines)
+		show = function(lines, beside)
+			neighbour = beside
 			for _, child in card:GetChildren() do
 				if child:IsA("TextLabel") then
 					child:Destroy()
@@ -724,7 +773,9 @@ function WindowParts.tooltip(gui: ScreenGui): Tooltip
 			edge.Color = lines[1] and lines[1].color or Theme.SILVER
 			card.Visible = true
 			place()
-			if follow == nil then
+			if beside then
+				task.defer(place) -- once its lines have given it its height
+			elseif follow == nil then
 				follow = UserInputService.InputChanged:Connect(function(input)
 					if input.UserInputType == Enum.UserInputType.MouseMovement then
 						place()
@@ -752,13 +803,14 @@ export type MenuOption = {
 }
 
 export type ContextMenu = {
+	frame: Frame,
 	open: (title: string, color: Color3, options: { MenuOption }, at: Vector2) -> (),
 	close: () -> (),
 	isOpen: () -> boolean,
 }
 
 local MENU_WIDTH = 200
-local MENU_ROW = 32
+local MENU_ROW = if Device.TOUCH then 40 else 32
 
 -- Where the mouse (or a touch) is, in pixels from the top-left corner of
 -- the whole screen: the space Position offsets use in a ScreenGui with
@@ -787,8 +839,9 @@ end
 
 -- The small menu that opens where you click an item: the item's name, then
 -- one row per choice. Clicking anywhere else closes it. Parent it to a
--- ScreenGui with IgnoreGuiInset on (positions are screen pixels).
-function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMenu
+-- ScreenGui with IgnoreGuiInset on (positions are screen pixels). `onClose`
+-- runs whenever it goes away.
+function WindowParts.contextMenu(gui: ScreenGui, onClose: (() -> ())?): ContextMenu
 	local box = Widgets.make("Frame", {
 		Name = "ContextMenu",
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -852,6 +905,9 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 			row:Destroy()
 		end
 		table.clear(rows)
+		if onClose then
+			onClose()
+		end
 	end
 
 	local function contains(at: Vector2): boolean
@@ -905,9 +961,6 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 					return
 				end
 				close()
-				if onPick then
-					onPick()
-				end
 				option.run()
 			end)
 			table.insert(rows, row)
@@ -941,6 +994,7 @@ function WindowParts.contextMenu(gui: ScreenGui, onPick: (() -> ())?): ContextMe
 	end)
 
 	return {
+		frame = box,
 		open = open,
 		close = close,
 		isOpen = function()

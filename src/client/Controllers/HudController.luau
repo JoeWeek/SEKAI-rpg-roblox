@@ -22,6 +22,11 @@
 --   * A small character XP bar with your level, above the health bar. It
 --     only shows for a few seconds after your XP changes.
 --
+-- A phone has its thumbs at the bottom, so the bars go up into the strip
+-- beside Roblox's own buttons, with the XP bar under them, and the hotbar
+-- sits between the thumbstick and the attack buttons (UI/TouchButtons), in
+-- rows of five.
+--
 -- Skill levels and stats are in the Profile window, the Warrior's moves in
 -- the Skills window (MenuController). The skill keys are CombatController's
 -- list in the bottom right.
@@ -48,7 +53,9 @@ local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
 for _, name in
 	{
+		"Device",
 		"Theme",
+		"TouchButtons",
 		"Widgets",
 		"HudEvents",
 		"Hotbar",
@@ -62,6 +69,7 @@ do
 	uiFolder:WaitForChild(name)
 end
 local Consumables = require(script.Parent.Parent.UI.Consumables)
+local Device = require(script.Parent.Parent.UI.Device)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local ItemIcon = require(script.Parent.Parent.UI.ItemIcon)
@@ -69,6 +77,7 @@ local ItemText = require(script.Parent.Parent.UI.ItemText)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local TouchButtons = require(script.Parent.Parent.UI.TouchButtons)
 local UiSounds = require(script.Parent.Parent.UI.UiSounds)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
 
@@ -94,14 +103,17 @@ type SlotView = {
 	wait: TextLabel?,
 }
 
-local SLOT_SIZE = 54
+local PHONE = Device.PHONE
+local SLOT_SIZE = if PHONE then 40 else 54
 local SLOT_GAP = 6
-local BAR_WIDTH = 470
-local HOTBAR_HEIGHT = SLOT_SIZE + 20
+local HOTBAR_PADDING = if PHONE then 7 else 10
+local HOTBAR_ROW = if PHONE then 5 else Hotbar.SLOTS -- slots side by side
+local HOTBAR_HEIGHT = SLOT_SIZE + 2 * HOTBAR_PADDING -- with one row
+local BAR_WIDTH = if PHONE then 220 else 470
 local XP_SHOW_TIME = 4 -- seconds the XP bar stays up after a change
-local HEALTH_HEIGHT = 24
-local MANA_HEIGHT = 16
-local VITALS_GAP = 7
+local HEALTH_HEIGHT = if PHONE then 18 else 24
+local MANA_HEIGHT = if PHONE then 11 else 16
+local VITALS_GAP = if PHONE then 5 else 7
 local VITALS_HEIGHT = HEALTH_HEIGHT + VITALS_GAP + MANA_HEIGHT
 local BAR_SECTIONS = 8
 
@@ -117,12 +129,19 @@ local STAMINA_FULL_HOLD = 0.5 -- seconds it stays after filling up
 -- hide it.
 local STAMINA_IDLE_HIDE = 2.5
 
+-- Level-ups: how far down the screen a skill's and the character's show (so
+-- one can stand over the other), and how big.
+local SKILL_BANNER = if PHONE then 0.36 else 0.24
+local CHARACTER_BANNER = 0.12
+local BANNER_SCALE = if PHONE then 0.72 else 1
+
 local player = Players.LocalPlayer
 
 local HudController = {}
 
 local screenGui: ScreenGui
 local bottom: Frame
+local topbar: ScreenGui? = nil -- where a phone's bars are
 local healthBar: Widgets.Bar
 local manaBar: Widgets.Bar
 local staminaGui: BillboardGui
@@ -401,8 +420,10 @@ local function buildSlot(index: number, item: HotbarItem): SlotView
 		view.wait = wait
 	end
 	button.MouseEnter:Connect(function()
-		setHover(view, item, true)
-		UiSounds.play("Hover")
+		if not Device.byTouch() then
+			setHover(view, item, true)
+			UiSounds.play("Hover")
+		end
 	end)
 	button.MouseLeave:Connect(function()
 		setHover(view, item, false)
@@ -458,8 +479,15 @@ local function rebuildHotbar()
 		end
 	end
 	hotbarBox.Visible = count > 0
-	local width = 20 + count * SLOT_SIZE + math.max(count - 1, 0) * SLOT_GAP
-	hotbarBox.Size = UDim2.fromOffset(width, HOTBAR_HEIGHT)
+	local across, down = math.min(count, HOTBAR_ROW), math.ceil(count / HOTBAR_ROW)
+	local width = 2 * HOTBAR_PADDING + across * (SLOT_SIZE + SLOT_GAP) - SLOT_GAP
+	hotbarBox.Size =
+		UDim2.fromOffset(width, HOTBAR_HEIGHT + math.max(down - 1, 0) * (SLOT_SIZE + SLOT_GAP))
+	if PHONE then
+		-- In the middle, or as near it as the attack buttons leave room for.
+		local most = screenGui.AbsoluteSize.X - TouchButtons.WIDTH - 8 - width / 2
+		hotbarBox.Position = UDim2.new(0.5, math.min(0, most - screenGui.AbsoluteSize.X / 2), 1, 0)
+	end
 
 	local weaponView = slotViews[1]
 	if weaponView then
@@ -562,12 +590,14 @@ local function buildHud()
 	bottom = Widgets.make("Frame", {
 		Name = "Bottom",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -14),
-		Size = UDim2.fromOffset(660, 160),
+		Position = UDim2.new(0.5, 0, 1, if PHONE then -6 else -14),
+		Size = if PHONE then UDim2.new(1, 0, 0, 160) else UDim2.fromOffset(660, 160),
 		BackgroundTransparency = 1,
 		Parent = screenGui,
 	})
-	Widgets.autoScale(bottom, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
+	if not PHONE then -- (a phone's sizes are its own)
+		Widgets.autoScale(bottom, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
+	end
 
 	-- Bottom up: hotbar, then mana under health, then the XP bar.
 	local vitalsBottom = HOTBAR_HEIGHT + VITALS_GAP
@@ -579,6 +609,19 @@ local function buildHud()
 		BackgroundTransparency = 1,
 		Parent = bottom,
 	})
+	if PHONE then
+		local strip = Widgets.make("ScreenGui", {
+			Name = "SekaiVitals",
+			ResetOnSpawn = false,
+			ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+			Enabled = false,
+		})
+		topbar = strip
+		vitals.AnchorPoint = Vector2.new(0, 0.5)
+		vitals.Position = UDim2.new(0, 6, 0.5, 0)
+		vitals.Parent = strip
+	end
 	healthBar = Widgets.gauge(vitals, "Health", Theme.HEALTH, HEALTH_HEIGHT, {
 		text = true,
 		trail = true,
@@ -592,14 +635,15 @@ local function buildHud()
 	hotbarBox, hotbarContent = Widgets.panel(bottom, "Hotbar", true, false)
 	hotbarBox.AnchorPoint = Vector2.new(0.5, 1)
 	hotbarBox.Position = UDim2.fromScale(0.5, 1)
-	Widgets.padding(hotbarContent, 10, 10)
-	Widgets.list(
+	Widgets.padding(hotbarContent, HOTBAR_PADDING, HOTBAR_PADDING)
+	local row = Widgets.list(
 		hotbarContent,
 		Enum.FillDirection.Horizontal,
 		SLOT_GAP,
 		Enum.HorizontalAlignment.Left,
 		Enum.VerticalAlignment.Center
 	)
+	row.Wraps = PHONE
 
 	-- Character XP above the health bar: "LV 12  [=====-----]  2,140 /
 	-- 4,687 XP". A CanvasGroup, so the whole row fades in and out at once.
@@ -613,6 +657,12 @@ local function buildHud()
 		Visible = false,
 		Parent = bottom,
 	})
+	if topbar then
+		xpRow.AnchorPoint = Vector2.zero
+		xpRow.Position = UDim2.new(0, 6, 1, 4)
+		xpRow.Size = UDim2.fromOffset(300, 16)
+		xpRow.Parent = topbar
+	end
 	levelLabel = Widgets.label(xpRow, "LV 0", 13, Theme.TITLE, Theme.FONT_TITLE)
 	levelLabel.Size = UDim2.fromOffset(56, 16)
 	xpBar = Widgets.gauge(xpRow, "Bar", Theme.XP, 12, { sections = BAR_SECTIONS })
@@ -625,12 +675,12 @@ local function buildHud()
 	xpLabel.Size = UDim2.fromOffset(120, 16)
 	xpLabel.TextXAlignment = Enum.TextXAlignment.Right
 
-	-- XP popups stack on the right.
+	-- XP popups stack on the right, clear of a touch player's buttons.
 	popupList = Widgets.make("Frame", {
 		Name = "XpPopups",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -24, 0.5, 0),
-		Size = UDim2.fromOffset(300, 220),
+		Position = UDim2.new(1, if Device.TOUCH then -(TouchButtons.WIDTH + 12) else -24, 0.5, 0),
+		Size = UDim2.fromOffset(300, if PHONE then 130 else 220),
 		BackgroundTransparency = 1,
 		Parent = screenGui,
 	})
@@ -643,6 +693,9 @@ local function buildHud()
 	)
 
 	screenGui.Parent = player:WaitForChild("PlayerGui")
+	if topbar then
+		topbar.Parent = screenGui.Parent
+	end
 	buildStaminaLine()
 end
 
@@ -668,6 +721,15 @@ local function showXpBar()
 	end)
 end
 
+-- The bars that aren't part of the bottom of the screen.
+local function showBars()
+	local shown = screenGui.Enabled and HudEvents.openWindow == nil
+	staminaGui.Enabled = shown
+	if topbar then
+		topbar.Enabled = shown
+	end
+end
+
 local function refresh()
 	refreshQueued = false
 	local charXp = getNumber("CharXp")
@@ -687,7 +749,7 @@ local function refresh()
 	lastCharLevel = charLevel
 	refreshVitals()
 	screenGui.Enabled = player:GetAttribute("DataLoaded") == true
-	staminaGui.Enabled = screenGui.Enabled and HudEvents.openWindow == nil
+	showBars()
 end
 
 local function queueRefresh()
@@ -821,7 +883,7 @@ local function showBanner(titleText: string, color: Color3, lines: { string }, h
 	TweenService:Create(
 		pop,
 		TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Scale = 1 }
+		{ Scale = BANNER_SCALE }
 	):Play()
 
 	task.delay(2.4, function()
@@ -853,7 +915,7 @@ local function showSkillLevelUp(skill: SkillName, newLevel: number, levelsGained
 	end
 	lastSkillLevelUp = os.clock()
 	UiSounds.play("SkillLevelUp")
-	showBanner(`{skill:upper()} LEVEL {newLevel}`, Theme.SKILL_COLORS[skill], lines, 0.24)
+	showBanner(`{skill:upper()} LEVEL {newLevel}`, Theme.SKILL_COLORS[skill], lines, SKILL_BANNER)
 end
 
 local function showCharLevelUp(newLevel: number, oldLevel: number)
@@ -880,7 +942,7 @@ local function showCharLevelUp(newLevel: number, oldLevel: number)
 	end
 	local function show()
 		UiSounds.play("CharLevelUp")
-		showBanner(`LEVEL {newLevel}`, Theme.TITLE, lines, 0.12)
+		showBanner(`LEVEL {newLevel}`, Theme.TITLE, lines, CHARACTER_BANNER)
 	end
 	local wait = lastSkillLevelUp + CHAR_LEVEL_UP_WAIT - os.clock()
 	if wait > 0 then
@@ -1013,7 +1075,7 @@ function HudController.start()
 	end)
 	HudEvents.windowChanged:connect(function(window)
 		bottom.Visible = window == nil
-		staminaGui.Enabled = screenGui.Enabled and window == nil
+		showBars()
 		if player:GetAttribute("DataLoaded") ~= true then
 			table.clear(heldLevelUps) -- at the main menu: they were another character's
 		elseif window == nil then

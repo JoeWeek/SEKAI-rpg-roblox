@@ -22,9 +22,10 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local QuestDefs = require(ReplicatedStorage.Shared.Quests.QuestDefs)
 local QuestLogic = require(ReplicatedStorage.Shared.Quests.QuestLogic)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Popup", "QuestState", "Theme", "Widgets", "UiSounds" } do
+for _, name in { "Device", "Popup", "QuestState", "Theme", "Widgets", "UiSounds" } do
 	uiFolder:WaitForChild(name)
 end
+local Device = require(script.Parent.Parent.UI.Device)
 local Popup = require(script.Parent.Parent.UI.Popup)
 local QuestState = require(script.Parent.Parent.UI.QuestState)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -35,9 +36,12 @@ local Sfx = require(script.Parent.Parent.Audio.Sfx)
 
 local make = Widgets.make
 
+local PHONE = Device.PHONE
 local WIDTH, HEIGHT = 780, 560
+local SHEET = if PHONE then Vector2.new(600, 316) else Vector2.new(440, 360)
 local JOB_PAPER = Vector2.new(196, 150)
 local PAPER = Vector2.new(150, 122)
+local BUTTON_BOTTOM = if PHONE then -14 else -18
 local MOST_NOTICES = 4 -- villagers' notes at a time
 local FEATURE: Types.Feature = "DailyQuests"
 
@@ -414,9 +418,9 @@ local function build()
 		Visible = false,
 		Parent = body,
 	})
-	sheet = parchment(reader, "Sheet", UDim2.fromOffset(440, 360))
+	sheet = parchment(reader, "Sheet", UDim2.fromOffset(SHEET.X, SHEET.Y))
 	sheet.AnchorPoint = Vector2.new(0.5, 0)
-	sheet.Position = UDim2.new(0.5, 0, 0, 22)
+	sheet.Position = UDim2.new(0.5, 0, 0, if PHONE then 16 else 22)
 	make("UIScale", { Parent = sheet })
 	pin(sheet)
 	readerTitle = make("TextLabel", {
@@ -487,12 +491,12 @@ local function build()
 	})
 	local back = Popup.button(reader, "Back")
 	back.AnchorPoint = Vector2.new(1, 1)
-	back.Position = UDim2.new(0.5, -8, 1, -18)
+	back.Position = UDim2.new(0.5, -8, 1, BUTTON_BOTTOM)
 	back.Size = UDim2.fromOffset(150, 42)
 	back.Activated:Connect(backToBoard)
 	takeButton = Popup.button(reader, "Take the job", true)
 	takeButton.AnchorPoint = Vector2.new(0, 1)
-	takeButton.Position = UDim2.new(0.5, 8, 1, -18)
+	takeButton.Position = UDim2.new(0.5, 8, 1, BUTTON_BOTTOM)
 	takeButton.Size = UDim2.fromOffset(220, 42)
 	takeButton.Activated:Connect(function()
 		local action = onTake

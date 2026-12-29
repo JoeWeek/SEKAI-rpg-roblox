@@ -29,13 +29,14 @@ local Minigame = require(ReplicatedStorage.Shared.Fishing.Minigame)
 local combatFolder = script.Parent.Parent:WaitForChild("Combat")
 combatFolder:WaitForChild("MoveAnimator")
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Theme", "Widgets", "HudEvents" } do
+for _, name in { "Device", "Theme", "Widgets", "HudEvents" } do
 	uiFolder:WaitForChild(name)
 end
 script.Parent:WaitForChild("GatherController")
 local GatherController = require(script.Parent.GatherController)
 local EffectLevel = require(script.Parent.Parent.Combat.EffectLevel)
 local MoveAnimator = require(script.Parent.Parent.Combat.MoveAnimator)
+local Device = require(script.Parent.Parent.UI.Device)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
@@ -61,7 +62,7 @@ type Line = {
 }
 
 local FLY_TIME = 0.55
-local METER_HEIGHT = 320
+local METER_HEIGHT = if Device.PHONE then 240 else 320
 local METER_WIDTH = 56
 local DROPLET = "rbxassetid://100381433996833"
 local RIPPLE = "rbxassetid://107144135250194"
@@ -429,6 +430,11 @@ end
 
 -- Minigame ------------------------------------------------------------------------
 
+local function hintText(): string
+	local hold = if Device.byTouch() then "Hold Attack" else "Hold"
+	return `{hold} to lift the bar. Keep the fish inside it.`
+end
+
 local function buildMeter()
 	gameGui = make("ScreenGui", {
 		Name = "SekaiFishing",
@@ -439,8 +445,9 @@ local function buildMeter()
 		Parent = player:WaitForChild("PlayerGui"),
 	})
 	local box, content = Widgets.panel(gameGui, "Meter", true)
-	box.AnchorPoint = Vector2.new(0, 0.5)
-	box.Position = UDim2.new(0.5, 110, 0.5, 0)
+	-- Beside you: on the left on a touch screen, where no buttons are.
+	box.AnchorPoint = Vector2.new(if Device.TOUCH then 1 else 0, 0.5)
+	box.Position = UDim2.new(0.5, if Device.TOUCH then -110 else 110, 0.5, 0)
 	box.Size = UDim2.fromOffset(METER_WIDTH + 64, METER_HEIGHT + 70)
 	local scale = Widgets.autoScale(box, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
 	local title = Widgets.title(content, "Reel", 15)
@@ -534,13 +541,7 @@ local function buildMeter()
 	})
 	Widgets.corner(progressFill, 4)
 
-	local hint = Widgets.label(
-		gameGui,
-		"Hold to lift the bar. Keep the fish inside it.",
-		14,
-		Theme.TEXT,
-		Theme.FONT_BOLD
-	)
+	local hint = Widgets.label(gameGui, hintText(), 14, Theme.TEXT, Theme.FONT_BOLD)
 	hint.AnchorPoint = Vector2.new(0.5, 0)
 	hint.Position = UDim2.new(0.5, 0, 1, 8)
 	hint.Size = UDim2.fromOffset(320, 18)
@@ -612,7 +613,7 @@ local function stepFight(dt: number)
 		task.delay(0.6, function()
 			if phase ~= "reeling" then
 				stopFight()
-				meter.hint.Text = "Hold to lift the bar. Keep the fish inside it."
+				meter.hint.Text = hintText()
 			end
 		end)
 	end

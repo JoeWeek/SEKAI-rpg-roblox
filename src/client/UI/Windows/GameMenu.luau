@@ -3,7 +3,8 @@
 --
 --   Settings    sound volumes, XP popups, damage numbers, place markers
 --   Graphics    presets, shadows, effects, brightness... (GraphicsPage)
---   Controls    every key; click one to change it (ControlsPage)
+--   Controls    every key; click one to change it (ControlsPage). Not on a
+--               phone, which has none
 --   Main menu   leaves the world, to switch characters (MainMenuController);
 --               not in the dungeon's own place
 --
@@ -13,6 +14,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
+local Device = require(script.Parent.Parent.Device)
 local HudEvents = require(script.Parent.Parent.HudEvents)
 local Widgets = require(script.Parent.Parent.Widgets)
 local ControlsPage = require(script.Parent.ControlsPage)
@@ -27,9 +29,11 @@ export type View = {
 	show: (page: string) -> (), -- "Settings", "Graphics" or "Controls"
 }
 
-local WIDTH = 780
-local HEIGHT = 580
-local NAV_WIDTH = 210
+local PHONE = Device.PHONE
+local WIDTH = if PHONE then WindowParts.PHONE_SIZE.X else 780
+local HEIGHT = if PHONE then WindowParts.PHONE_SIZE.Y else 580
+local NAV_WIDTH = if PHONE then 190 else 210
+local GAP = if PHONE then 8 else 14
 
 local SECTIONS = {
 	{ id = "Settings", label = "Settings" },
@@ -51,50 +55,34 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 		Parent = parent,
 	})
 
-	-- Header: ◆ MENU ────────── [P] X
-	local headerBox, header = Widgets.panel(root, "Header", true)
-	headerBox.Size = UDim2.fromOffset(WIDTH, WindowParts.HEADER_HEIGHT)
-	Widgets.make("UIPadding", {
-		PaddingLeft = UDim.new(0, 22),
-		PaddingRight = UDim.new(0, 8),
-		Parent = header,
-	})
-	local titleRow = Widgets.titleRule(header, "Menu")
-	titleRow.AnchorPoint = Vector2.new(0, 0.5)
-	titleRow.Position = UDim2.fromScale(0, 0.5)
-	titleRow.Size = UDim2.new(1, -110, 0, 28)
-	local closeHolder = Widgets.make("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.fromScale(1, 0.5),
-		Size = UDim2.fromOffset(90, 44),
-		BackgroundTransparency = 1,
-		Parent = header,
-	})
-	Widgets.list(closeHolder, Enum.FillDirection.Horizontal, 0, Enum.HorizontalAlignment.Right)
-	WindowParts.closeButton(closeHolder, "Menu", close)
+	WindowParts.titleBar(root, WIDTH, "Menu", "Menu", close)
 
-	local bodyTop = WindowParts.HEADER_HEIGHT + 14
+	local bodyTop = WindowParts.HEADER_HEIGHT + GAP
 	local bodyHeight = HEIGHT - bodyTop
 
-	local pages: { [string]: Frame } = {}
+	local pages: { [string]: GuiObject } = {}
 	local contentBox, content = Widgets.panel(root, "Content")
-	contentBox.Position = UDim2.fromOffset(NAV_WIDTH + 14, bodyTop)
-	contentBox.Size = UDim2.fromOffset(WIDTH - NAV_WIDTH - 14, bodyHeight)
-	Widgets.make("UIPadding", {
-		PaddingLeft = UDim.new(0, 24),
-		PaddingRight = UDim.new(0, 24),
-		PaddingTop = UDim.new(0, 20),
-		PaddingBottom = UDim.new(0, 20),
-		Parent = content,
-	})
-	local function page(id: string, gap: number?): Frame
-		local frame = Widgets.make("Frame", {
-			Name = id,
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			Visible = false,
-			Parent = content,
-		})
+	contentBox.Position = UDim2.fromOffset(NAV_WIDTH + GAP, bodyTop)
+	contentBox.Size = UDim2.fromOffset(WIDTH - NAV_WIDTH - GAP, bodyHeight)
+	if not PHONE then
+		Widgets.padding(content, 24, 20)
+	end
+	-- (A phone's pages scroll.)
+	local function page(id: string, gap: number?): GuiObject
+		local frame: GuiObject
+		if PHONE then
+			frame = WindowParts.scroll(content)
+			frame.Name = id
+			frame.Visible = false
+		else
+			frame = Widgets.make("Frame", {
+				Name = id,
+				Size = UDim2.fromScale(1, 1),
+				BackgroundTransparency = 1,
+				Visible = false,
+				Parent = content,
+			})
+		end
 		Widgets.list(frame, Enum.FillDirection.Vertical, gap or 14)
 		pages[id] = frame
 		return frame
@@ -120,6 +108,9 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	if Places.isDungeon() then
 		table.remove(sections) -- no main menu there
 	end
+	if PHONE then
+		table.remove(sections, 3) -- Controls
+	end
 	nav = WindowParts.tabs(root, sections, show, true)
 	nav.frame.Position = UDim2.fromOffset(0, bodyTop)
 	nav.frame.Size = UDim2.fromOffset(NAV_WIDTH, bodyHeight)
@@ -137,7 +128,9 @@ function GameMenu.build(parent: Instance, close: () -> ()): View
 	SettingRows.toggle(settingsPage, 10, "Show place markers", "showPlaceMarkers")
 
 	GraphicsPage.build(page("Graphics", 6))
-	stopListening = ControlsPage.build(page("Controls"))
+	if not PHONE then
+		stopListening = ControlsPage.build(page("Controls"))
+	end
 
 	show("Settings")
 

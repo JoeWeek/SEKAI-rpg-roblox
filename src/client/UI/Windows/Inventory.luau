@@ -25,6 +25,10 @@
 -- show only one kind of item, packed the same way.
 --
 -- Moves show straight away and the server checks them (UI/Items).
+--
+-- By touch, a tap opens the menu with the tooltip beside it. On a phone the
+-- bag scrolls and the hotbar is under it in the same box; hold an item for a
+-- moment to drag it. The stats are only in the Profile there.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,6 +41,7 @@ local Bag = require(ReplicatedStorage.Shared.Items.Bag)
 local Enhance = require(ReplicatedStorage.Shared.Items.Enhance)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local Device = require(script.Parent.Parent.Device)
 local Consumables = require(script.Parent.Parent.Consumables)
 local Hotbar = require(script.Parent.Parent.Hotbar)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
@@ -83,6 +88,8 @@ type Drag = {
 	stack: Stack,
 	start: Vector2,
 	ghost: Frame?,
+	-- A phone's bag: moving before this is scrolling (os.clock()).
+	holdUntil: number?,
 }
 
 export type View = {
@@ -91,21 +98,26 @@ export type View = {
 	closed: () -> (),
 }
 
-local WIDTH = 1152
-local HEIGHT = 672
-local BODY_TOP = WindowParts.HEADER_HEIGHT + 16
-local LEFT_WIDTH = 360
-local EQUIP_HEIGHT = 420
-local GRID_COLUMNS = 10
-local GRID_ROWS = Bag.SLOTS // GRID_COLUMNS
-local EQUIP_SLOT = 60
-local EQUIP_SLOT_GAP = 27
-local HOTBAR_SLOT = 58
-local HOTBAR_GAP = 8
+local PHONE = Device.PHONE
+local WIDTH = if PHONE then WindowParts.PHONE_SIZE.X else 1152
+local HEIGHT = if PHONE then WindowParts.PHONE_SIZE.Y else 672
+local GAP = if PHONE then 8 else 16
+local BODY_TOP = WindowParts.HEADER_HEIGHT + GAP
+local LEFT_WIDTH = if PHONE then 296 else 360
+local EQUIP_HEIGHT = if PHONE then HEIGHT - BODY_TOP else 420
+local AVATAR_WIDTH = if PHONE then 132 else 170
+local GRID_PADDING = if PHONE then 14 else 18
+local GRID_COLUMNS = if PHONE then 8 else 10
+local GRID_GAP = if PHONE then 6 else 8
+local EQUIP_SLOT = if PHONE then 62 else 60
+local EQUIP_SLOT_GAP = if PHONE then 26 else 27
+local HOTBAR_SLOT = if PHONE then 48 else 58
+local HOTBAR_GAP = if PHONE then 6 else 8
 local HOTBAR_WIDTH = Hotbar.SLOTS * HOTBAR_SLOT + (Hotbar.SLOTS - 1) * HOTBAR_GAP + 40
 local HOTBAR_HEIGHT = HOTBAR_SLOT + 66
-local TOTAL_HEIGHT = HEIGHT + 16 + HOTBAR_HEIGHT
+local TOTAL_HEIGHT = if PHONE then HEIGHT else HEIGHT + 16 + HOTBAR_HEIGHT
 local DRAG_START = 6 -- pixels the pointer moves before a press becomes a drag
+local HOLD_TIME = 0.3 -- seconds to hold an item before it drags in a phone's bag
 local FADED = 0.75 -- icon transparency for hotbar keys you have none of
 
 local LEFT_SLOTS = { "Helmet", "Chest", "Legs", "Boots" }
@@ -174,6 +186,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	WindowParts.closeButton(header.right, "Inventory", close)
 
 	local cells: { Cell } = {}
+	local cellsFrame: GuiObject
 	local bagCells: { Cell } = {}
 	local equipCells: { Cell } = {}
 	local hotbarCells: { Cell } = {}
@@ -251,7 +264,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		Name = "Avatar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 40),
-		Size = UDim2.fromOffset(170, 330),
+		Size = UDim2.fromOffset(AVATAR_WIDTH, 330),
 		BackgroundTransparency = 1,
 		Ambient = Color3.fromRGB(150, 140, 130),
 		LightColor = Color3.fromRGB(255, 240, 220),
@@ -263,7 +276,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		Name = "Shadow",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, 360),
-		Size = UDim2.fromOffset(140, 18),
+		Size = UDim2.fromOffset(AVATAR_WIDTH - 30, 18),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.55,
 		Parent = equip,
@@ -309,34 +322,36 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	buildColumn(LEFT_SLOTS, 0)
 	buildColumn(RIGHT_SLOTS, 1)
 
-	local statsBox, stats = Widgets.panel(root, "Stats")
-	statsBox.Position = UDim2.fromOffset(0, BODY_TOP + EQUIP_HEIGHT + 16)
-	statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, HEIGHT - BODY_TOP - EQUIP_HEIGHT - 16)
-	-- Nine stats, three to a row: 3 * 41 + 2 * 6 = 135 of the 136 there.
-	Widgets.padding(stats, 14, 12)
-	Widgets.make("UIGridLayout", {
-		CellSize = UDim2.new(1 / 3, -4, 0, 41),
-		CellPadding = UDim2.fromOffset(6, 6),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Parent = stats,
-	})
 	local statValues: { [string]: TextLabel } = {}
-	for index, stat: StatName in Config.STATS do
-		local tile = WindowParts.row(stats, 41, index)
-		local name = Widgets.label(tile, statLabel(stat), 12, Theme.MUTED, Theme.FONT_BOLD)
-		name.Position = UDim2.fromOffset(10, 4)
-		name.Size = UDim2.new(1, -14, 0, 15)
-		local value = Widgets.label(tile, "0", 16, Theme.TEXT, Theme.FONT_HEAVY)
-		value.Position = UDim2.fromOffset(10, 19)
-		value.Size = UDim2.new(1, -14, 0, 19)
-		statValues[stat] = value
+	if not PHONE then
+		local statsBox, stats = Widgets.panel(root, "Stats")
+		statsBox.Position = UDim2.fromOffset(0, BODY_TOP + EQUIP_HEIGHT + 16)
+		statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, HEIGHT - BODY_TOP - EQUIP_HEIGHT - 16)
+		-- Nine stats, three to a row: 3 * 41 + 2 * 6 = 135 of the 136 there.
+		Widgets.padding(stats, 14, 12)
+		Widgets.make("UIGridLayout", {
+			CellSize = UDim2.new(1 / 3, -4, 0, 41),
+			CellPadding = UDim2.fromOffset(6, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = stats,
+		})
+		for index, stat: StatName in Config.STATS do
+			local tile = WindowParts.row(stats, 41, index)
+			local name = Widgets.label(tile, statLabel(stat), 12, Theme.MUTED, Theme.FONT_BOLD)
+			name.Position = UDim2.fromOffset(10, 4)
+			name.Size = UDim2.new(1, -14, 0, 15)
+			local value = Widgets.label(tile, "0", 16, Theme.TEXT, Theme.FONT_HEAVY)
+			value.Position = UDim2.fromOffset(10, 19)
+			value.Size = UDim2.new(1, -14, 0, 19)
+			statValues[stat] = value
+		end
 	end
 
 	-- Right: the bag.
 	local gridBox, grid = Widgets.panel(root, "Items", true)
-	gridBox.Position = UDim2.fromOffset(LEFT_WIDTH + 16, BODY_TOP)
-	gridBox.Size = UDim2.fromOffset(WIDTH - LEFT_WIDTH - 16, HEIGHT - BODY_TOP)
-	Widgets.padding(grid, 18, 18)
+	gridBox.Position = UDim2.fromOffset(LEFT_WIDTH + GAP, BODY_TOP)
+	gridBox.Size = UDim2.fromOffset(WIDTH - LEFT_WIDTH - GAP, HEIGHT - BODY_TOP)
+	Widgets.padding(grid, GRID_PADDING, GRID_PADDING)
 	local gridTitle = Widgets.titleRule(grid, "Items")
 	local countLabel = Widgets.label(gridTitle, `0 / {Bag.SLOTS}`, 12, Theme.MUTED)
 	countLabel.AutomaticSize = Enum.AutomaticSize.X
@@ -354,23 +369,54 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	end)
 	chips.Position = UDim2.fromOffset(0, 36)
 
-	local cellsFrame = Widgets.make("Frame", {
-		Name = "Grid",
-		Position = UDim2.fromOffset(0, 86),
-		Size = UDim2.new(1, 0, 1, -86 - 22),
-		BackgroundTransparency = 1,
-		Parent = grid,
-	})
-	local cellGap = 8
-	local cellSize =
-		math.floor(((WIDTH - LEFT_WIDTH - 16 - 36) - (GRID_COLUMNS - 1) * cellGap) / GRID_COLUMNS)
+	local gridWidth = WIDTH - LEFT_WIDTH - GAP - 2 * GRID_PADDING
+	if PHONE then
+		-- The count goes beside the coins, so the bag gets the title's room.
+		countLabel.LayoutOrder = -2
+		countLabel.Parent = header.right
+		gridTitle.Visible = false
+		chips.Position = UDim2.new()
+		local top = WindowParts.CHIP_HEIGHT + 8
+		cellsFrame = Widgets.make("ScrollingFrame", {
+			Name = "Grid",
+			Position = UDim2.fromOffset(0, top),
+			Size = UDim2.new(1, 0, 1, -(top + HOTBAR_SLOT + 36)),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 4,
+			ScrollBarImageColor3 = Theme.SILVER,
+			ScrollBarImageTransparency = 0.5,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			CanvasSize = UDim2.new(),
+			Parent = grid,
+		})
+		-- (Room for the slots' edges and the scroll bar.)
+		Widgets.make("UIPadding", {
+			PaddingLeft = UDim.new(0, 1),
+			PaddingTop = UDim.new(0, 1),
+			PaddingBottom = UDim.new(0, 1),
+			Parent = cellsFrame,
+		})
+		gridWidth -= 10
+	else
+		cellsFrame = Widgets.make("Frame", {
+			Name = "Grid",
+			Position = UDim2.fromOffset(0, 86),
+			Size = UDim2.new(1, 0, 1, -86 - 22),
+			BackgroundTransparency = 1,
+			Parent = grid,
+		})
+	end
+	local cellSize = math.floor((gridWidth - (GRID_COLUMNS - 1) * GRID_GAP) / GRID_COLUMNS)
 	Widgets.make("UIGridLayout", {
 		CellSize = UDim2.fromOffset(cellSize, cellSize),
-		CellPadding = UDim2.fromOffset(cellGap, cellGap),
+		CellPadding = UDim2.fromOffset(GRID_GAP, GRID_GAP),
+		FillDirectionMaxCells = GRID_COLUMNS,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = cellsFrame,
 	})
-	for index = 1, GRID_COLUMNS * GRID_ROWS do
+	for index = 1, Bag.SLOTS do
 		local button, stroke = Widgets.slot(cellsFrame, `Cell{index}`, cellSize)
 		button.LayoutOrder = index
 		local cell = makeCell(button, stroke, { kind = "bag", index = index }, 0.86)
@@ -381,12 +427,25 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		bagCells[index] = cell
 	end
 
-	-- Below: the hotbar, a box of its own.
-	local hotbarBox, hotbarContent = Widgets.panel(root, "Hotbar", true)
-	hotbarBox.AnchorPoint = Vector2.new(0.5, 0)
-	hotbarBox.Position = UDim2.new(0.5, 0, 0, HEIGHT + 16)
-	hotbarBox.Size = UDim2.fromOffset(HOTBAR_WIDTH, HOTBAR_HEIGHT)
-	Widgets.padding(hotbarContent, 20, 14)
+	-- Below: the hotbar, a box of its own (on a phone, the bottom of the bag's).
+	local hotbarContent: Frame
+	if PHONE then
+		hotbarContent = Widgets.make("Frame", {
+			Name = "Hotbar",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+			Size = UDim2.new(1, 0, 0, HOTBAR_SLOT + 28),
+			BackgroundTransparency = 1,
+			Parent = grid,
+		})
+	else
+		local hotbarBox, content = Widgets.panel(root, "Hotbar", true)
+		hotbarBox.AnchorPoint = Vector2.new(0.5, 0)
+		hotbarBox.Position = UDim2.new(0.5, 0, 0, HEIGHT + 16)
+		hotbarBox.Size = UDim2.fromOffset(HOTBAR_WIDTH, HOTBAR_HEIGHT)
+		Widgets.padding(content, 20, 14)
+		hotbarContent = content
+	end
 	Widgets.titleRule(hotbarContent, "Hotbar")
 	local hotbarRow = Widgets.make("Frame", {
 		Name = "Slots",
@@ -428,8 +487,11 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	-- can stand for the same bag slot, so the cell, not its spot, says
 	-- which one the pointer is on.)
 	local function cellAt(at: Vector2): Cell?
+		local inBag = WindowParts.isOver(parent, cellsFrame, at)
 		for _, cell in cells do
-			if WindowParts.isOver(parent, cell.button, at) then
+			if cell.spot.kind == "bag" and not inBag then
+				continue -- (scrolled out of sight)
+			elseif WindowParts.isOver(parent, cell.button, at) then
 				return cell
 			end
 		end
@@ -497,7 +559,8 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		end
 	end
 
-	local function showTooltip(spot: Spot)
+	-- `beside`: the menu it goes with, when there's no mouse.
+	local function showTooltip(spot: Spot, beside: GuiObject?)
 		local stack = stackAt(spot)
 		if stack == nil then
 			return
@@ -507,7 +570,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			tooltip.show({
 				{ text = "Unknown item", color = Theme.DIM, size = 15, title = true },
 				{ text = stack.id, color = Theme.MUTED, size = 12 },
-			})
+			}, beside)
 			return
 		end
 		local plus = stack.plus or 0
@@ -560,6 +623,10 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			table.insert(lines, { text = `{stack.n} in your bag`, color = Theme.MUTED, size = 12 })
 		end
 		local key = Hotbar.slotOf(def.id)
+		if beside then
+			tooltip.show(lines, beside)
+			return
+		end
 		if key and spot.kind ~= "hotbar" then
 			table.insert(
 				lines,
@@ -835,6 +902,9 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		UiSounds.play("Hover")
 		local title = if def then Enhance.name(def, plus) else stack.id
 		menu.open(title, rarityColor(def), options, at)
+		if Device.byTouch() then
+			showTooltip(spot, menu.frame)
+		end
 	end
 
 	-- Dragging --------------------------------------------------------------------
@@ -845,7 +915,57 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		if current and current.ghost then
 			current.ghost:Destroy()
 		end
+		if cellsFrame:IsA("ScrollingFrame") then
+			cellsFrame.ScrollingEnabled = true
+		end
 		paintTargets(nil)
+	end
+
+	-- The dragged item, under the pointer.
+	local function makeGhost(current: Drag, at: Vector2): Frame
+		tooltip.hide()
+		menu.close()
+		local made = Widgets.make("Frame", {
+			Name = "DragGhost",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(at.X, at.Y),
+			Size = UDim2.fromOffset(HOTBAR_SLOT, HOTBAR_SLOT),
+			BackgroundColor3 = Theme.SLOT_HOVER,
+			BackgroundTransparency = 0.15,
+			ZIndex = 70,
+			Parent = parent,
+		})
+		Widgets.corner(made, Theme.SLOT_RADIUS)
+		local def = ItemDefs.get(current.stack.id)
+		Widgets.stroke(made, rarityColor(def), 1, 0)
+		local icon = Widgets.make("ViewportFrame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(170, 160, 150),
+			LightColor = Color3.fromRGB(255, 244, 228),
+			ZIndex = 71,
+			Parent = made,
+		})
+		if def == nil or not ItemIcon.item(icon, def) then
+			icon:Destroy()
+			local gem = Widgets.diamond(made, 18, rarityColor(def), Theme.SILVER)
+			gem.AnchorPoint = Vector2.new(0.5, 0.5)
+			gem.Position = UDim2.fromScale(0.5, 0.5)
+			gem.ZIndex = 71
+		end
+		current.ghost = made
+		return made
+	end
+
+	-- A phone's bag: the item comes loose once it has been held a moment.
+	local function pickUpAfterHold(current: Drag)
+		task.wait(HOLD_TIME)
+		if drag == current and current.ghost == nil and root.Visible then
+			if cellsFrame:IsA("ScrollingFrame") then
+				cellsFrame.ScrollingEnabled = false
+			end
+			Widgets.pop(makeGhost(current, current.start))
+		end
 	end
 
 	-- Does what dropping the dragged item on `to` (nil = outside) means.
@@ -909,37 +1029,11 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			if (at - current.start).Magnitude < DRAG_START then
 				return
 			end
-			tooltip.hide()
-			menu.close()
-			local made = Widgets.make("Frame", {
-				Name = "DragGhost",
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Size = UDim2.fromOffset(HOTBAR_SLOT, HOTBAR_SLOT),
-				BackgroundColor3 = Theme.SLOT_HOVER,
-				BackgroundTransparency = 0.15,
-				ZIndex = 70,
-				Parent = parent,
-			})
-			Widgets.corner(made, Theme.SLOT_RADIUS)
-			local def = ItemDefs.get(current.stack.id)
-			Widgets.stroke(made, rarityColor(def), 1, 0)
-			local icon = Widgets.make("ViewportFrame", {
-				Size = UDim2.fromScale(1, 1),
-				BackgroundTransparency = 1,
-				Ambient = Color3.fromRGB(170, 160, 150),
-				LightColor = Color3.fromRGB(255, 244, 228),
-				ZIndex = 71,
-				Parent = made,
-			})
-			if def == nil or not ItemIcon.item(icon, def) then
-				icon:Destroy()
-				local gem = Widgets.diamond(made, 18, rarityColor(def), Theme.SILVER)
-				gem.AnchorPoint = Vector2.new(0.5, 0.5)
-				gem.Position = UDim2.fromScale(0.5, 0.5)
-				gem.ZIndex = 71
+			if current.holdUntil and os.clock() < current.holdUntil then
+				endDrag() -- scrolling
+				return
 			end
-			current.ghost = made
-			ghost = made
+			ghost = makeGhost(current, at)
 		end
 		if ghost then
 			ghost.Position = UDim2.fromOffset(at.X, at.Y)
@@ -975,7 +1069,7 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 	for _, cell in cells do
 		local spot = cell.spot
 		cell.button.MouseEnter:Connect(function()
-			if drag ~= nil or menu.isOpen() or popup.isOpen() then
+			if drag ~= nil or menu.isOpen() or popup.isOpen() or Device.byTouch() then
 				return
 			end
 			cell.button.BackgroundColor3 = Theme.SLOT_HOVER
@@ -996,13 +1090,19 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 			if stack == nil or (spot.kind == "hotbar" and spot.index == 1) then
 				return
 			end
-			drag = {
+			local mustHold = spot.kind == "bag" and cellsFrame:IsA("ScrollingFrame")
+			local started: Drag = {
 				-- A copy: a bag cell's slot can change while you drag.
 				from = { kind = spot.kind, index = spot.index },
 				stack = table.clone(stack),
 				start = pointer(input),
 				ghost = nil,
+				holdUntil = if mustHold then os.clock() + HOLD_TIME else nil,
 			}
+			drag = started
+			if mustHold then
+				task.spawn(pickUpAfterHold, started)
+			end
 		end)
 		cell.button.MouseButton2Click:Connect(function()
 			if drag == nil and not popup.isOpen() then
@@ -1024,7 +1124,10 @@ function Inventory.build(parent: ScreenGui, close: () -> (), tooltip: WindowPart
 		refreshItems()
 		refreshAvatar()
 		for _, stat: StatName in Config.STATS do
-			statValues[stat].Text = ItemText.value(stat, PlayerStats.get(stat))
+			local value = statValues[stat]
+			if value then
+				value.Text = ItemText.value(stat, PlayerStats.get(stat))
+			end
 		end
 	end
 

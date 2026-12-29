@@ -13,6 +13,7 @@ local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
 local PartyRules = require(ReplicatedStorage.Shared.Dungeon.PartyRules)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local Device = require(script.Parent.Device)
 local ItemIcon = require(script.Parent.ItemIcon)
 local PartyList = require(script.Parent.PartyList)
 local PartyParts = require(script.Parent.PartyParts)
@@ -38,15 +39,19 @@ type Seat = {
 
 type Tile = { value: TextLabel }
 
-local SIZE = Vector2.new(960, 664)
-local PAD = 20
-local SEAT_HEIGHT = 226
-local SEAT_GAP = 14
-local LOWER_TOP = PAD + SEAT_HEIGHT + 18
-local LIST_WIDTH = 540
-local SIDE_LEFT = PAD + LIST_WIDTH + 24
-local PRIZE = 56
-local BUTTON_HEIGHT = 48
+local PHONE = Device.PHONE
+local SIZE = if PHONE then WindowParts.PHONE_SIZE else Vector2.new(960, 664)
+local PAD = if PHONE then 12 else 20
+local SEAT_HEIGHT = if PHONE then 112 else 226
+local SEAT_GAP = if PHONE then 8 else 14
+local LOWER_TOP = PAD + SEAT_HEIGHT + (if PHONE then 8 else 18)
+local LIST_WIDTH = if PHONE then 490 else 540
+local SIDE_LEFT = PAD + LIST_WIDTH + (if PHONE then 14 else 24)
+local PRIZE = if PHONE then 46 else 56
+local TILE = if PHONE then 43 else 46
+local TILE_GAP = if PHONE then 6 else 8
+local TILES_TOP = PRIZE + (if PHONE then 25 else 28)
+local BUTTON_HEIGHT = if PHONE then 46 else 48
 
 local me = Players.LocalPlayer
 
@@ -105,7 +110,7 @@ local function buildSeat(
 		Name = "Shade",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, 92),
+		Size = UDim2.new(1, 0, 0, if PHONE then 66 else 92),
 		BackgroundColor3 = Theme.PANEL_BOTTOM,
 		BorderSizePixel = 0,
 		ZIndex = 2,
@@ -142,7 +147,7 @@ local function buildSeat(
 		Name = "Remove",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -7, 0, 7),
-		Size = UDim2.fromOffset(26, 26),
+		Size = if PHONE then UDim2.fromOffset(38, 38) else UDim2.fromOffset(26, 26),
 		BackgroundColor3 = Theme.TRACK,
 		BackgroundTransparency = 0.25,
 		AutoButtonColor = false,
@@ -281,7 +286,7 @@ function PartyWindow.new(
 	Widgets.list(prizes, Enum.FillDirection.Horizontal, 8)
 
 	local tiles: { [string]: Tile } = {}
-	local tileWidth = (sideWidth - 16) / 3
+	local tileWidth = (sideWidth - 2 * TILE_GAP) / 3
 	for index, info in
 		{
 			{ "level", "Recommended" },
@@ -292,12 +297,14 @@ function PartyWindow.new(
 			{ "full", "Full XP today" },
 		}
 	do
-		local tile = WindowParts.row(side, 46, index)
-		tile.Size = UDim2.fromOffset(tileWidth, 46)
-		tile.Position =
-			UDim2.fromOffset((index - 1) % 3 * (tileWidth + 8), PRIZE + 28 + (index - 1) // 3 * 54)
+		local tile = WindowParts.row(side, TILE, index)
+		tile.Size = UDim2.fromOffset(tileWidth, TILE)
+		tile.Position = UDim2.fromOffset(
+			(index - 1) % 3 * (tileWidth + TILE_GAP),
+			TILES_TOP + (index - 1) // 3 * (TILE + TILE_GAP)
+		)
 		local label = Widgets.label(tile, info[2], 12, Theme.MUTED)
-		label.Position = UDim2.fromOffset(0, 5)
+		label.Position = UDim2.fromOffset(0, if PHONE then 3 else 5)
 		label.TextXAlignment = Enum.TextXAlignment.Center
 		local value = Widgets.label(tile, "", 16, Theme.TEXT, Theme.FONT_HEAVY)
 		value.Position = UDim2.fromOffset(0, 21)
@@ -309,8 +316,8 @@ function PartyWindow.new(
 	local openRow = make("Frame", {
 		Name = "Open",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -(BUTTON_HEIGHT + 14)),
-		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.new(0, 0, 1, -(BUTTON_HEIGHT + (if PHONE then 6 else 14))),
+		Size = UDim2.new(1, 0, 0, if PHONE then 34 else 30),
 		BackgroundTransparency = 1,
 		Parent = side,
 	})

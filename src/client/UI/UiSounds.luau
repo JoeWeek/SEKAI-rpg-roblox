@@ -25,6 +25,7 @@ local Players = game:GetService("Players")
 
 script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx")
 local Sfx = require(script.Parent.Parent.Audio.Sfx)
+local Device = require(script.Parent.Device)
 
 export type SoundName =
 	"Hover"
@@ -67,6 +68,9 @@ local started = false
 
 -- Plays a UI sound.
 function UiSounds.play(name: SoundName)
+	if name == "Hover" and Device.byTouch() then
+		return -- a finger doesn't hover: it's about to click
+	end
 	Sfx.play(SFX[name])
 end
 

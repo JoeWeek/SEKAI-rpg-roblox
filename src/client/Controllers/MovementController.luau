@@ -3,7 +3,7 @@
 -- animations.
 --
 --   Sprint  hold Left Shift (or the Sprint key from Menu -> Controls) /
---           click the left stick (L3) / "Run" on touch
+--           click the left stick (L3) / "Run" on touch (UI/TouchButtons)
 --
 -- Sprinting multiplies your walk speed (the Speed stat, which Foraging
 -- raises) by Config.SPRINT_SPEED_MULTIPLIER and widens the camera a little.
@@ -45,11 +45,11 @@ local uiFolder = script.Parent.Parent:WaitForChild("UI")
 uiFolder:WaitForChild("HudEvents")
 uiFolder:WaitForChild("Keybinds")
 uiFolder:WaitForChild("Settings")
-uiFolder:WaitForChild("Theme")
+uiFolder:WaitForChild("TouchButtons")
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Settings = require(script.Parent.Parent.UI.Settings)
-local Theme = require(script.Parent.Parent.UI.Theme)
+local TouchButtons = require(script.Parent.Parent.UI.TouchButtons)
 
 local MOVING = 0.1 -- MoveDirection length that counts as moving
 local TOGGLE_STOP_GRACE = 0.25 -- seconds standing still before a switched-on sprint ends
@@ -59,6 +59,7 @@ local player = Players.LocalPlayer
 local MovementController = {}
 
 local holdAction: InputAction
+local runButton: TouchButtons.Button
 local toggled = false -- switched on with L3 or the touch button
 local toggleMoved = false -- you've moved since switching it on
 local stillFor = 0
@@ -95,49 +96,17 @@ local function bind(action: InputAction, name: string, key: Enum.KeyCode): Input
 	return binding
 end
 
-local function buildTouchButton(): TextButton
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "SekaiSprintButton"
-	gui.ResetOnSpawn = false
-
-	local button = Instance.new("TextButton")
-	button.Name = "Run"
-	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Position = UDim2.new(1, -150, 1, -240)
-	button.Size = UDim2.fromOffset(62, 62)
-	button.BackgroundColor3 = Theme.PANEL_BOTTOM
-	button.BackgroundTransparency = 0.25
-	button.Text = "Run"
-	button.TextSize = 16
-	button.FontFace = Theme.FONT_BOLD
-	button.TextColor3 = Theme.TEXT
-	button.AutoButtonColor = false
-	button.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = Theme.SILVER
-	stroke.Transparency = 0.5
-	stroke.Thickness = 1.5
-	stroke.Parent = button
-
-	-- Accent ring while sprinting.
-	RunService.Heartbeat:Connect(function()
-		local on = toggled or ramp > 0
-		stroke.Color = if on then Theme.ACCENT else Theme.SILVER
-		stroke.Transparency = if on then 0 else 0.5
-	end)
-
-	local function updateVisible()
-		gui.Enabled = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+local function toggleSprint()
+	if typing() then
+		return
 	end
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateVisible)
-	updateVisible()
-
-	gui.Parent = player:WaitForChild("PlayerGui")
-	return button
+	if not toggled and exhausted then
+		HudEvents.notEnough:fire("Stamina")
+		return
+	end
+	toggled = not toggled
+	toggleMoved = false
+	stillFor = 0
 end
 
 local function buildInputs()
@@ -168,23 +137,8 @@ local function buildInputs()
 	toggle.Type = Enum.InputActionType.Bool
 	toggle.Parent = context
 	bind(toggle, "GamepadBinding", Enum.KeyCode.ButtonL3)
-	local touch = Instance.new("InputBinding")
-	touch.Name = "TouchBinding"
-	touch.UIButton = buildTouchButton()
-	touch.Parent = toggle
-
-	toggle.Pressed:Connect(function()
-		if typing() then
-			return
-		end
-		if not toggled and exhausted then
-			HudEvents.notEnough:fire("Stamina")
-			return
-		end
-		toggled = not toggled
-		toggleMoved = false
-		stillFor = 0
-	end)
+	toggle.Pressed:Connect(toggleSprint)
+	runButton = TouchButtons.add("Run", { press = toggleSprint })
 
 	context.Parent = script
 	holdAction = hold
@@ -248,6 +202,7 @@ local function onHeartbeat(dt: number)
 	MoveSpeed.set("Sprint", 1 + (Config.SPRINT_SPEED_MULTIPLIER - 1) * amount)
 	updateCamera(amount)
 	Locomotion.update(dt, amount)
+	runButton.light(toggled or ramp > 0)
 end
 
 function MovementController.start()

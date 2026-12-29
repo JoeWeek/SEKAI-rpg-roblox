@@ -7,15 +7,18 @@
 --   SettingRows.toggle(page, order, "Moving leaves", "leaves")
 --   SettingRows.choice(page, order, "Effects", "effects", { "Low", "High" })
 
+local Device = require(script.Parent.Parent.Device)
 local Settings = require(script.Parent.Parent.Settings)
 local Theme = require(script.Parent.Parent.Theme)
 local Widgets = require(script.Parent.Parent.Widgets)
 local WindowParts = require(script.Parent.WindowParts)
 
-local ROW_HEIGHT = 32
-local LABEL_WIDTH = 170
+local PHONE = Device.PHONE
+local ROW_HEIGHT = if PHONE then 42 else 32
+local LABEL_WIDTH = if PHONE then 190 else 170
 local AMOUNT_WIDTH = 60
-local CHOICE_WIDTH = 270
+local CHOICE_WIDTH = if PHONE then 330 else 270
+local CHOICE_HEIGHT = if PHONE then 38 else 28
 
 local SettingRows = {}
 
@@ -105,7 +108,7 @@ function SettingRows.choices(
 	local holder = Widgets.make("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.fromScale(1, 0.5),
-		Size = UDim2.fromOffset(CHOICE_WIDTH, 28),
+		Size = UDim2.fromOffset(CHOICE_WIDTH, CHOICE_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = row,
 	})

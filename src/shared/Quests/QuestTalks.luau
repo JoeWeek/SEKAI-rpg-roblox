@@ -12,7 +12,7 @@
 --
 -- Keep each entry to about 140 characters so it fits the box. <Dodge> and
 -- the like turn into the key the player has set for that action
--- (Client/UI/Keybinds).
+-- (Client/UI/Keybinds), and [click|tap] into one or the other (NpcDefs).
 
 export type QuestTalk = {
 	offer: { string },
@@ -32,7 +32,7 @@ local TALKS: { [string]: QuestTalk } = {
 			"I can't hold them back alone. So show me what you've got. Three training dummies, right over there.",
 		},
 		yes = "I'm ready.",
-		accepted = "Left-click to swing. Keep it held for the full combo. <Dodge> gets you out of trouble. Begin.",
+		accepted = "[Left-click|Tap Attack] to swing. Keep it held for the full combo. <Dodge> gets you out of trouble. Begin.",
 		no = "Not yet.",
 		declined = "Then come back when you are. The yard is always open.",
 		active = "Three dummies. Don't overthink it. Swing.",

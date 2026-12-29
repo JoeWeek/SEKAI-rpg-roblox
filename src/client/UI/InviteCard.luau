@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 
 local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
 local PartyRules = require(ReplicatedStorage.Shared.Dungeon.PartyRules)
+local Device = require(script.Parent.Device)
 local Keybinds = require(script.Parent.Keybinds)
 local PartyParts = require(script.Parent.PartyParts)
 local Popup = require(script.Parent.Popup)
@@ -28,8 +29,9 @@ export type InviteCard = {
 }
 
 local WIDTH = 380
-local HEIGHT = 136
-local TOP = 140 -- below the short notes at the top of the screen
+local BUTTON_HEIGHT = if Device.TOUCH then 46 else 32
+local HEIGHT = 104 + BUTTON_HEIGHT
+local TOP = if Device.PHONE then 100 else 140 -- below the short notes at the top of the screen
 local FACE = 64
 local ACTION = "SekaiPartyInvite"
 local SLIDE = TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
@@ -105,7 +107,7 @@ function InviteCard.new(level: () -> number, answer: (from: number, yes: boolean
 	local buttons = make("Frame", {
 		Name = "Buttons",
 		Position = UDim2.fromOffset(14, 88),
-		Size = UDim2.new(1, -28, 0, 32),
+		Size = UDim2.new(1, -28, 0, BUTTON_HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = content,
 	})

@@ -17,7 +17,9 @@
 --
 -- A line:
 --   text     what they say, about 140 characters at most. <Dodge> and the
---            like turn into the player's key for that action.
+--            like turn into the player's key for that action. Of [click|tap]
+--            only the first part shows, or only the second on a phone or a
+--            tablet, where the buttons on the screen are Attack, Dodge...
 --   id       a name other lines' choices can jump to
 --   action   "gift": the server hands over the NPC's gift and lessons when
 --            this line shows (only once; it re-checks everything)
@@ -99,7 +101,7 @@ local NPCS: { [string]: NpcDef } = {
 				action = "gift",
 			},
 			{
-				text = "Hold it, mosey on up to the corn and left-click. Berries and apples come off the same way.",
+				text = "Hold it, mosey on up to the corn and [left-click|tap Attack]. Berries and apples come off the same way.",
 			},
 			{
 				text = "Wheat's a mite stubborn, though. You'll want a copper sickle for that one.",
@@ -137,7 +139,7 @@ local NPCS: { [string]: NpcDef } = {
 				action = "gift",
 			},
 			{
-				text = "Hold it and left-click a rock with ore in it. A few swings and it pops loose. You'll be wonderful at this.",
+				text = "Hold it and [left-click|tap Attack at] a rock with ore in it. A few swings and it pops loose. You'll be wonderful at this.",
 			},
 			{
 				text = "Coal and copper are easy pickings. Iron only gives in to a copper pickaxe, so save that fun for later.",
@@ -216,7 +218,7 @@ local NPCS: { [string]: NpcDef } = {
 				action = "gift",
 			},
 			{
-				text = "Hold it, find a small oak and left-click. Nice, even strokes. The old giants need a copper axe, so leave those for now.",
+				text = "Hold it, find a small oak and [left-click|tap Attack]. Nice, even strokes. The old giants need a copper axe, so leave those for now.",
 			},
 			{
 				text = "The stump grows back in time. The forest gives, as long as we're patient with it.",
@@ -254,7 +256,7 @@ local NPCS: { [string]: NpcDef } = {
 				action = "gift",
 			},
 			{
-				text = "Hold left-click, let go to cast, then wait. When the float dips, click. Keep the fish in the green bar till it tires.",
+				text = "Hold [left-click|Attack], let go to cast, then wait. When the float dips, [click|tap]. Keep the fish in the green bar till it tires.",
 			},
 			{
 				text = "Some days nothing bites. That's alright. That's fishing.",

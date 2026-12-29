@@ -13,6 +13,9 @@
 --   popup.close()
 --   popup.onClosed = function() ... end
 --
+-- On a phone it's never taller than PHONE_HEIGHT, so give what's in it sizes
+-- that also fit in that.
+--
 -- While a popup is open it is HudEvents.openWindow, so the HUD hides,
 -- prompts hide, the menus stay shut and clicks don't swing the sword. The
 -- world isn't blurred, so you still see the furnace work.
@@ -25,6 +28,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Device = require(script.Parent.Device)
 local HudEvents = require(script.Parent.HudEvents)
 local Keybinds = require(script.Parent.Keybinds)
 local Theme = require(script.Parent.Theme)
@@ -48,15 +52,20 @@ local player = Players.LocalPlayer
 
 local Popup = {}
 
+local PHONE_HEIGHT = WindowParts.PHONE_SIZE.Y
+
 local TITLE_HEIGHT = WindowParts.HEADER_HEIGHT
-local GAP = 10
-local MARGIN = 60
+local GAP = if Device.PHONE then 8 else 10
+local MARGIN = if Device.PHONE then 12 else 60
 local CLEAR_WAIT = 3 -- seconds openWhenClear waits before giving up
 -- holdButton: seconds before it starts repeating, and between repeats.
 local HOLD_DELAY = 0.4
 local HOLD_EVERY = 0.06
 
 function Popup.new(name: string, size: Vector2, title: string): Popup
+	if Device.PHONE then
+		size = Vector2.new(size.X, math.min(size.Y, PHONE_HEIGHT))
+	end
 	local gui = Widgets.make("ScreenGui", {
 		Name = `Sekai{name}`,
 		ResetOnSpawn = false,

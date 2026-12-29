@@ -12,7 +12,7 @@ local LEVELS = { "Low", "Medium", "High" }
 
 local GraphicsPage = {}
 
-function GraphicsPage.build(page: Frame)
+function GraphicsPage.build(page: GuiObject)
 	Widgets.titleRule(page, "Quality", 1)
 	-- Nothing is marked when the rows below don't match a preset.
 	local mark = SettingRows.choices(page, 2, "Preset", LEVELS, function(id)

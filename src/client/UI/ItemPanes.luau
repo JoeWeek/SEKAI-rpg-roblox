@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
+local Device = require(script.Parent.Device)
 local ItemIcon = require(script.Parent.ItemIcon)
 local ItemText = require(script.Parent.ItemText)
 local Popup = require(script.Parent.Popup)
@@ -47,6 +48,7 @@ local PAD = 16
 local LIST_WIDTH = 236
 local ROW_HEIGHT = 66
 local ICON = 76
+local STEP = if Device.TOUCH then 46 else 36 -- the stepper's buttons
 
 local function drawIcon(viewport: ViewportFrame, itemId: string)
 	local def = ItemDefs.get(itemId)
@@ -240,7 +242,7 @@ end
 function ItemPanes.stepper(parent: Instance, mostText: string, onStep: (step: Step) -> ()): Stepper
 	local frame = make("Frame", {
 		Name = "Amount",
-		Size = UDim2.new(1, 0, 0, 36),
+		Size = UDim2.new(1, 0, 0, STEP),
 		BackgroundTransparency = 1,
 		Parent = parent,
 	})
@@ -253,14 +255,14 @@ function ItemPanes.stepper(parent: Instance, mostText: string, onStep: (step: St
 		local button = Popup.holdButton(frame, text, function()
 			onStep(step)
 		end)
-		button.Size = UDim2.fromOffset(36, 36)
+		button.Size = UDim2.fromOffset(STEP, STEP)
 		button.LayoutOrder = order
 	end
 
 	stepButton("-", -1, 2)
 	local count = make("TextLabel", {
 		Name = "Count",
-		Size = UDim2.fromOffset(52, 36),
+		Size = UDim2.fromOffset(52, STEP),
 		BackgroundColor3 = Theme.TRACK,
 		Text = "1",
 		TextSize = 18,
@@ -273,7 +275,7 @@ function ItemPanes.stepper(parent: Instance, mostText: string, onStep: (step: St
 	Widgets.stroke(count, Theme.SILVER, 1, 0.6)
 	stepButton("+", 1, 4)
 	local most = Popup.button(frame, mostText)
-	most.Size = UDim2.fromOffset(64, 36)
+	most.Size = UDim2.fromOffset(64, STEP)
 	most.LayoutOrder = 5
 	most.Activated:Connect(function()
 		onStep("Most")

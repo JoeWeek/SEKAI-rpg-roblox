@@ -1,7 +1,8 @@
 --!strict
 -- The Map window (M): the region from above, north up.
 --
---   * Drag to move it, the wheel or + and - to zoom. It opens on you.
+--   * Drag to move it; the wheel, two fingers or + and - to zoom. It opens
+--     on you.
 --   * You're the arrow. A ruby diamond is the quest you're following,
 --     silver ones the others you're on, and "!" / "?" stand on the NPCs who
 --     want a word (the same signs as over their heads).
@@ -21,6 +22,7 @@ local DailyJobs = require(ReplicatedStorage.Shared.Quests.DailyJobs)
 local QuestDefs = require(ReplicatedStorage.Shared.Quests.QuestDefs)
 local QuestLogic = require(ReplicatedStorage.Shared.Quests.QuestLogic)
 local Landmarks = require(ReplicatedStorage.Shared.World.Landmarks)
+local Device = require(script.Parent.Parent.Device)
 local Discoveries = require(script.Parent.Parent.Discoveries)
 local QuestState = require(script.Parent.Parent.QuestState)
 local Theme = require(script.Parent.Parent.Theme)
@@ -34,14 +36,22 @@ export type View = {
 	closed: () -> (),
 }
 
-local HEIGHT = 720
-local SIDE_WIDTH = 270
-local GAP = 14
+local PHONE = Device.PHONE
+local HEIGHT = if PHONE then WindowParts.PHONE_SIZE.Y else 720
+local SIDE_WIDTH = if PHONE then 220 else 270
+local GAP = if PHONE then 8 else 14
 local TOP = WindowParts.HEADER_HEIGHT + GAP
-local SHEET = HEIGHT - TOP -- the map is this many pixels square
-local WIDTH = SHEET + GAP + SIDE_WIDTH
-local FRAME = 8 -- the edge around the picture
-local VIEW = SHEET - FRAME * 2
+-- The map's box: square, or all the room there is on a phone.
+local SHEET = Vector2.new(
+	if PHONE then WindowParts.PHONE_SIZE.X - GAP - SIDE_WIDTH else HEIGHT - TOP,
+	HEIGHT - TOP
+)
+local WIDTH = SHEET.X + GAP + SIDE_WIDTH
+local FRAME = if PHONE then 6 else 8 -- the edge around the picture
+local VIEW = SHEET - Vector2.new(FRAME, FRAME) * 2
+local PICTURE = math.max(VIEW.X, VIEW.Y) -- the (square) picture at zoom 1
+local ROW = if PHONE then 40 else 34
+local ZOOM_BUTTON = if Device.TOUCH then 48 else 38
 
 local ZOOM_MIN, ZOOM_MAX = 1, 5
 local ZOOM_START = 2.2
@@ -83,11 +93,11 @@ function Map.build(parent: Instance, close: () -> ()): View
 	-- The sheet -------------------------------------------------------------------
 	local sheetBox, sheet = Widgets.panel(root, "Sheet")
 	sheetBox.Position = UDim2.fromOffset(0, TOP)
-	sheetBox.Size = UDim2.fromOffset(SHEET, SHEET)
+	sheetBox.Size = UDim2.fromOffset(SHEET.X, SHEET.Y)
 	local window = Widgets.make("Frame", {
 		Name = "Window",
 		Position = UDim2.fromOffset(FRAME, FRAME),
-		Size = UDim2.fromOffset(VIEW, VIEW),
+		Size = UDim2.fromOffset(VIEW.X, VIEW.Y),
 		BackgroundColor3 = GROUND,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
@@ -99,7 +109,7 @@ function Map.build(parent: Instance, close: () -> ()): View
 	-- signs and names keep their size.
 	local canvas = Widgets.make("Frame", {
 		Name = "Canvas",
-		Size = UDim2.fromOffset(VIEW, VIEW),
+		Size = UDim2.fromOffset(PICTURE, PICTURE),
 		BackgroundTransparency = 1,
 		Parent = window,
 	})
@@ -126,12 +136,12 @@ function Map.build(parent: Instance, close: () -> ()): View
 
 	local function place()
 		-- Never past the picture's edges.
-		local half = 0.5 / zoom
-		centre =
-			Vector2.new(math.clamp(centre.X, half, 1 - half), math.clamp(centre.Y, half, 1 - half))
-		local size = VIEW * zoom
+		local size = PICTURE * zoom
+		local half = VIEW / size / 2
+		centre = centre:Max(half):Min(Vector2.one - half)
 		canvas.Size = UDim2.fromOffset(size, size)
-		canvas.Position = UDim2.fromOffset(VIEW / 2 - centre.X * size, VIEW / 2 - centre.Y * size)
+		canvas.Position =
+			UDim2.fromOffset(VIEW.X / 2 - centre.X * size, VIEW.Y / 2 - centre.Y * size)
 		for _, name in villageNames do
 			name.Visible = zoom >= NAMES_FROM
 		end
@@ -142,9 +152,10 @@ function Map.build(parent: Instance, close: () -> ()): View
 
 	-- Zooms by `factor`, keeping the spot under `at` (0..1 of the window) still.
 	local function zoomBy(factor: number, at: Vector2)
-		local before = centre + (at - Vector2.new(0.5, 0.5)) / zoom
+		local off = (at - Vector2.new(0.5, 0.5)) * VIEW / PICTURE
+		local before = centre + off / zoom
 		zoom = math.clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX)
-		centre = before - (at - Vector2.new(0.5, 0.5)) / zoom
+		centre = before - off / zoom
 		place()
 	end
 
@@ -287,12 +298,14 @@ function Map.build(parent: Instance, close: () -> ()): View
 
 	-- Moving it -----------------------------------------------------------------
 	local dragFrom: Vector2? = nil
+	local dragging: InputObject? = nil -- the finger that drags
+	local pinchZoom: number? = nil -- the zoom two fingers started from
 	local dragCentre = centre
 	local moves: { RBXScriptConnection } = {}
 
 	-- Screen pixels per window pixel (the window shrinks on small screens).
 	local function shrink(): number
-		return math.max(window.AbsoluteSize.X / VIEW, 0.01)
+		return math.max(window.AbsoluteSize.X / VIEW.X, 0.01)
 	end
 	window.InputBegan:Connect(function(input)
 		if
@@ -300,9 +313,24 @@ function Map.build(parent: Instance, close: () -> ()): View
 			or input.UserInputType == Enum.UserInputType.Touch
 		then
 			dragFrom = Vector2.new(input.Position.X, input.Position.Y)
+			dragging = input
 			dragCentre = centre
 		end
 	end)
+	window.TouchPinch:Connect(
+		function(fingers: { Vector2 }, scale: number, _speed: number, state: Enum.UserInputState)
+			if state == Enum.UserInputState.Begin then
+				pinchZoom = zoom
+			end
+			dragFrom = nil
+			local from = pinchZoom
+			if from and #fingers >= 2 then
+				local middle = (fingers[1] + fingers[2]) / 2
+				local at = (middle - window.AbsolutePosition) / window.AbsoluteSize
+				zoomBy(from * scale / zoom, at)
+			end
+		end
+	)
 	window.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
 			local corner = window.AbsolutePosition
@@ -315,14 +343,14 @@ function Map.build(parent: Instance, close: () -> ()): View
 		Name = "Zoom",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -20, 1, -20),
-		Size = UDim2.fromOffset(38, 82),
+		Size = UDim2.fromOffset(ZOOM_BUTTON, 2 * ZOOM_BUTTON + 6),
 		BackgroundTransparency = 1,
 		ZIndex = 12,
 		Parent = sheet,
 	})
 	Widgets.list(buttons, Enum.FillDirection.Vertical, 6)
 	local function zoomButton(words: string, factor: number, order: number)
-		local button, edge = Widgets.slot(buttons, words, 38)
+		local button, edge = Widgets.slot(buttons, words, ZOOM_BUTTON)
 		button.Text = words
 		button.TextSize = 24
 		button.FontFace = Theme.FONT_HEAVY
@@ -344,8 +372,8 @@ function Map.build(parent: Instance, close: () -> ()): View
 
 	-- The places --------------------------------------------------------------------
 	local sideBox, side = Widgets.panel(root, "Places")
-	sideBox.Position = UDim2.fromOffset(SHEET + GAP, TOP)
-	sideBox.Size = UDim2.fromOffset(SIDE_WIDTH, SHEET)
+	sideBox.Position = UDim2.fromOffset(SHEET.X + GAP, TOP)
+	sideBox.Size = UDim2.fromOffset(SIDE_WIDTH, SHEET.Y)
 	local list = WindowParts.scroll(side)
 	Widgets.list(list, Enum.FillDirection.Vertical, 5)
 	local heading = Widgets.titleRule(list, "Places", 0)
@@ -358,7 +386,7 @@ function Map.build(parent: Instance, close: () -> ()): View
 	for index, landmark in Landmarks.LIST do
 		local row = Widgets.make("TextButton", {
 			Name = landmark.id,
-			Size = UDim2.new(1, 0, 0, 34),
+			Size = UDim2.new(1, 0, 0, ROW),
 			BackgroundColor3 = Theme.ROW,
 			AutoButtonColor = false,
 			Text = "",
@@ -411,28 +439,25 @@ function Map.build(parent: Instance, close: () -> ()): View
 		table.insert(moves, RunService.RenderStepped:Connect(drawYou))
 		table.insert(
 			moves,
-			UserInputService.InputChanged:Connect(function(input)
+			UserInputService.InputChanged:Connect(function(input: InputObject)
 				local from = dragFrom
 				if
 					from
 					and (
 						input.UserInputType == Enum.UserInputType.MouseMovement
-						or input.UserInputType == Enum.UserInputType.Touch
+						or input == dragging
 					)
 				then
 					local moved = Vector2.new(input.Position.X, input.Position.Y) - from
-					centre = dragCentre - moved / shrink() / (VIEW * zoom)
+					centre = dragCentre - moved / shrink() / (PICTURE * zoom)
 					place()
 				end
 			end)
 		)
 		table.insert(
 			moves,
-			UserInputService.InputEnded:Connect(function(input)
-				if
-					input.UserInputType == Enum.UserInputType.MouseButton1
-					or input.UserInputType == Enum.UserInputType.Touch
-				then
+			UserInputService.InputEnded:Connect(function(input: InputObject)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input == dragging then
 					dragFrom = nil
 				end
 			end)
