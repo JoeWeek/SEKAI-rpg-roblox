@@ -7,8 +7,10 @@
 --
 -- Inside the character, one model per slot:
 --   WornHelmet (Model, attribute ItemId)
---     Head     every part is named after the body part it's fixed to, so it
---              moves with every animation
+--     HeadPlate1, HeadPlate2...  each part is fixed to the body part it's
+--                named after, so it moves with every animation. Never name one
+--                exactly like a body part: Roblox's animations look for
+--                those by name and complain about finding several.
 --
 -- They're fixed with RigidConstraints, like Roblox does with hats. Welds
 -- would hold them too, but Roblox breaks every weld in a character that dies,
@@ -90,13 +92,13 @@ local function putOn(character: Model, slot: string, id: string, look: WornLooks
 	local model = Instance.new("Model")
 	model.Name = MODEL_PREFIX .. slot
 	model:SetAttribute("ItemId", id)
-	for _, spec in look do
+	for index, spec in look do
 		local body = character:FindFirstChild(spec.on)
 		if body == nil or not body:IsA("BasePart") then
 			continue
 		end
 		local part = ItemModels.part(spec)
-		part.Name = spec.on
+		part.Name = `{spec.on}Plate{index}`
 		part.CFrame = body.CFrame * spec.offset
 		part.CanCollide = false
 		part.CanQuery = false
