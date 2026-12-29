@@ -270,47 +270,42 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 			Parent = content,
 		})
 	end
-	-- A line of things from the left; `gap` between them.
-	local function line(parent: Frame, gap: number)
-		Widgets.list(parent, Enum.FillDirection.Horizontal, gap, nil, Enum.VerticalAlignment.Center)
+	-- A line of things from the left, and a text in one.
+	local function line(name: string, row: Frame): Frame
+		local frame = Widgets.make("Frame", {
+			Name = name,
+			Size = UDim2.fromScale(0.6, 1),
+			BackgroundTransparency = 1,
+			Parent = row,
+		})
+		Widgets.list(frame, Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center)
+		return frame
 	end
-	local function text(parent: Frame, size: number, color: Color3, order: number): TextLabel
-		local label = Widgets.label(parent, "", size, color, Theme.FONT_BOLD)
+	local function words(row: Frame, color: Color3, order: number): TextLabel
+		local label = Widgets.label(row, "", 17, color, Theme.FONT_BOLD)
 		label.AutomaticSize = Enum.AutomaticSize.X
-		label.Size = UDim2.fromOffset(0, size + 6)
+		label.Size = UDim2.fromOffset(0, 23)
 		label.LayoutOrder = order
 		return label
 	end
 
 	local usual = footer("Buttons")
-	local offer = Widgets.make("Frame", {
-		Name = "Offer",
-		Size = UDim2.fromScale(0.6, 1),
-		BackgroundTransparency = 1,
-		Parent = usual,
-	})
-	line(offer, 9)
+	local offer = line("Offer", usual)
 	local reset = Popup.button(offer, "Reset points")
 	reset.Name = "Reset"
 	reset.Size = UDim2.fromOffset(180, BUTTON_HEIGHT)
 	local offerCoin = WindowParts.coin(offer, 16)
 	offerCoin.LayoutOrder = 2
-	local offerPrice = text(offer, 17, Theme.TEXT, 3)
+	local offerPrice = words(offer, Theme.TEXT, 3)
 	offerPrice.Name = "Price"
 
 	local question = footer("Question")
 	question.Visible = false
-	local asks = Widgets.make("Frame", {
-		Name = "Asks",
-		Size = UDim2.fromScale(0.6, 1),
-		BackgroundTransparency = 1,
-		Parent = question,
-	})
-	line(asks, 9)
-	local askText = text(asks, 17, Theme.TITLE, 1)
+	local asks = line("Asks", question)
+	local askText = words(asks, Theme.TITLE, 1)
 	local askCoin = WindowParts.coin(asks, 16)
 	askCoin.LayoutOrder = 2
-	local askPrice = text(asks, 17, Theme.TITLE, 3)
+	local askPrice = words(asks, Theme.TITLE, 3)
 	local yes = Popup.button(question, "Reset", true)
 	yes.Name = "Yes"
 	yes.AnchorPoint = Vector2.new(1, 0)
