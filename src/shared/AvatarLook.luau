@@ -8,12 +8,15 @@
 -- What stays theirs: skin colours, face, hair, hats, glasses, shirt and
 -- pants. What's left off is anything that changes the body's outline or
 -- would stick out through armour: things on the back, shoulders, neck,
--- front and waist, and 3D clothes. A giant hat is shrunk to a normal size.
+-- front and waist, 3D clothes, and hats as big as the player.
 --
 --   AvatarLook.idOf(player)          whose avatar a player looks like
 --   AvatarLook.describeAsync(userId) that avatar on the standard body, or
 --                                    nil if Roblox couldn't say (yields)
+--   AvatarLook.convertAsync(look)    puts any description on it (yields)
 --   AvatarLook.plain()               someone plain, for when it couldn't
+--   AvatarLook.tidy(model)           call on the finished character: takes
+--                                    off what turns out to be giant
 --   AvatarLook.isStandard(model)     whether a character has that body
 --
 -- Used by SpawnService for everyone's character, and by the main menu's
@@ -49,14 +52,11 @@ local KEPT: { [Enum.AccessoryType]: true } = {
 	[Enum.AccessoryType.Eyebrow] = true,
 	[Enum.AccessoryType.Eyelash] = true,
 }
--- How far they may reach past the body before they're shrunk to fit, in % of
--- its 4 x 5.2 x 1.2 studs, on each side.
-local ACCESSORY_BOUNDS = Vector3.new(0, 25, 130)
+local GIANT = 4 -- studs, on any side: bigger ones are left off
 
 local PLAIN_SKIN = Color3.fromHex("#c99a78")
 local PLAIN_CLOTHES = Color3.fromHex("#4a3f36")
 
--- Sizes any description leaves this module with.
 local function standardise(look: HumanoidDescription)
 	for name, value in SCALES do
 		(look :: any)[name] = value
@@ -66,18 +66,14 @@ local function standardise(look: HumanoidDescription)
 	end
 end
 
--- Roblox's own avatar rules, for what a description can't say: always R15,
--- and nothing giant on the head.
+-- Roblox's own avatar rules, for what a description can't say: always R15.
+-- (With these it also skips the experience's Avatar Settings, so nothing set
+-- there can change the body again.)
 local function addRules(look: HumanoidDescription)
 	local rules = Instance.new("AvatarRules")
 	local body = Instance.new("AvatarBodyRules")
 	body.AvatarType = Enum.GameAvatarType.R15
 	body.Parent = rules
-	local accessories = Instance.new("AvatarAccessoryRules")
-	accessories.AccessoryMode = Enum.AvatarSettingsAccessoryMode.CustomLimit
-	accessories.LimitMethod = Enum.AvatarSettingsAccessoryLimitMethod.Scale
-	accessories.LimitBounds = ACCESSORY_BOUNDS
-	accessories.Parent = rules
 	rules.Parent = look
 	look.UseAvatarSettings = true
 end
@@ -136,19 +132,23 @@ function AvatarLook.idOf(player: Player): number
 	return if player.CharacterAppearanceId > 0 then player.CharacterAppearanceId else player.UserId
 end
 
+function AvatarLook.convertAsync(look: HumanoidDescription)
+	standardise(look)
+	local kept = {}
+	for _, accessory in look:GetAccessories(true) do
+		if KEPT[accessory.AccessoryType] then
+			table.insert(kept, accessory)
+		end
+	end
+	look:SetAccessories(kept, true)
+	fixHead(look)
+	addRules(look)
+end
+
 function AvatarLook.describeAsync(userId: number): HumanoidDescription?
 	local ok, result = pcall(function(): HumanoidDescription
 		local look = Players:GetHumanoidDescriptionFromUserIdAsync(userId)
-		standardise(look)
-		local kept = {}
-		for _, accessory in look:GetAccessories(true) do
-			if KEPT[accessory.AccessoryType] then
-				table.insert(kept, accessory)
-			end
-		end
-		look:SetAccessories(kept, true)
-		fixHead(look)
-		addRules(look)
+		AvatarLook.convertAsync(look)
 		return look
 	end)
 	return if ok then result else nil
@@ -165,6 +165,18 @@ function AvatarLook.plain(): HumanoidDescription
 	end
 	addRules(look)
 	return look
+end
+
+function AvatarLook.tidy(model: Model)
+	for _, child in model:GetChildren() do
+		local handle = if child:IsA("Accessory") then child:FindFirstChild("Handle") else nil
+		if handle and handle:IsA("BasePart") then
+			local size = handle.Size
+			if math.max(size.X, size.Y, size.Z) > GIANT then
+				child:Destroy()
+			end
+		end
+	end
 end
 
 -- The standard body's parts, to check a character against (and what
@@ -188,7 +200,6 @@ local PART_SIZES: { [string]: Vector3 } = {
 table.freeze(PART_SIZES)
 AvatarLook.PART_SIZES = PART_SIZES
 
--- Used by the tests and the /body chat command.
 function AvatarLook.isStandard(model: Model): boolean
 	for name, size in PART_SIZES do
 		local part = model:FindFirstChild(name)
