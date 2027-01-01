@@ -17,6 +17,7 @@ local SkillMath = require(ReplicatedStorage.Shared.SkillMath)
 local Types = require(ReplicatedStorage.Shared.Types)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local LevelTags = require(ReplicatedStorage.Shared.Progression.LevelTags)
+local Device = require(script.Parent.Parent.Device)
 local ItemText = require(script.Parent.Parent.ItemText)
 local PlayerStats = require(script.Parent.Parent.PlayerStats)
 local Theme = require(script.Parent.Parent.Theme)
@@ -41,12 +42,16 @@ type SkillRow = {
 	bar: Widgets.Bar,
 }
 
-local WIDTH = 1152
-local HEIGHT = 672
-local BODY_TOP = WindowParts.HEADER_HEIGHT + 16
+local PHONE = Device.PHONE
+local WIDTH = if PHONE then WindowParts.PHONE_SIZE.X else 1152
+local HEIGHT = if PHONE then WindowParts.PHONE_SIZE.Y else 672
+local GAP = if PHONE then 8 else 16
+local BODY_TOP = WindowParts.HEADER_HEIGHT + GAP
 local BODY_HEIGHT = HEIGHT - BODY_TOP
-local LEFT_WIDTH = 360
-local CHARACTER_HEIGHT = 230
+local PADDING = if PHONE then 14 else 18
+local LEFT_WIDTH = if PHONE then 312 else 360
+local CHARACTER_HEIGHT = if PHONE then 176 else 230
+local STAT_ROW = if PHONE then 31 else 27
 
 local TABS = {
 	{ id = "Levels", label = "Levels" },
@@ -127,13 +132,13 @@ function Profile.build(parent: Instance, close: () -> ()): View
 
 	local charBox, char = Widgets.panel(skillsPage, "Character")
 	charBox.Size = UDim2.fromOffset(LEFT_WIDTH, CHARACTER_HEIGHT)
-	Widgets.padding(char, 18, 18)
+	Widgets.padding(char, PADDING, PADDING)
 	Widgets.titleRule(char, "Character")
 
 	-- Level in a diamond badge.
 	local badge = Widgets.make("Frame", {
 		Name = "LevelBadge",
-		Position = UDim2.fromOffset(0, 38),
+		Position = UDim2.fromOffset(0, if PHONE then 28 else 38),
 		Size = UDim2.fromOffset(72, 72),
 		BackgroundTransparency = 1,
 		Parent = char,
@@ -155,18 +160,19 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	lvNumber.TextXAlignment = Enum.TextXAlignment.Center
 
 	local xpCaption = Widgets.label(char, "Character XP", 12, Theme.MUTED)
-	xpCaption.Position = UDim2.fromOffset(90, 44)
+	local captionTop = if PHONE then 32 else 44
+	xpCaption.Position = UDim2.fromOffset(90, captionTop)
 	xpCaption.Size = UDim2.new(1, -90, 0, 16)
 	local xpNumbers = Widgets.label(char, "", 12, Theme.MUTED)
-	xpNumbers.Position = UDim2.fromOffset(90, 44)
+	xpNumbers.Position = UDim2.fromOffset(90, captionTop)
 	xpNumbers.Size = UDim2.new(1, -90, 0, 16)
 	xpNumbers.TextXAlignment = Enum.TextXAlignment.Right
 	local charBar = Widgets.bar(char, "XpBar", Theme.XP, 10)
-	charBar.frame.Position = UDim2.fromOffset(94, 66)
+	charBar.frame.Position = UDim2.fromOffset(94, captionTop + 22)
 	charBar.frame.Size = UDim2.new(1, -98, 0, 10)
 	local tagLabel = Widgets.label(char, "", 12, Theme.MUTED)
 	tagLabel.RichText = true
-	tagLabel.Position = UDim2.fromOffset(90, 84)
+	tagLabel.Position = UDim2.fromOffset(90, captionTop + 40)
 	tagLabel.Size = UDim2.new(1, -90, 0, 16)
 
 	local unlockRow = WindowParts.row(char, 38, 1)
@@ -177,17 +183,21 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	unlockLabel.Position = UDim2.fromOffset(12, 0)
 	unlockLabel.Size = UDim2.new(1, -24, 1, 0)
 
-	local statsBox, statsContent = Widgets.panel(skillsPage, "Stats")
-	statsBox.Position = UDim2.fromOffset(0, CHARACTER_HEIGHT + 16)
-	statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, BODY_HEIGHT - CHARACTER_HEIGHT - 16)
-	Widgets.padding(statsContent, 18, 18)
+	local statsBox: Frame, statsContent: GuiObject = Widgets.panel(skillsPage, "Stats")
+	statsBox.Position = UDim2.fromOffset(0, CHARACTER_HEIGHT + GAP)
+	statsBox.Size = UDim2.fromOffset(LEFT_WIDTH, BODY_HEIGHT - CHARACTER_HEIGHT - GAP)
+	if PHONE then
+		statsContent = WindowParts.scroll(statsContent)
+	else
+		Widgets.padding(statsContent, PADDING, PADDING)
+	end
 	-- Nine rows: 24 (title) + 9 * 27 + 9 * 5 (gaps) = 312 of the 314 there.
 	Widgets.list(statsContent, Enum.FillDirection.Vertical, 5)
 	Widgets.titleRule(statsContent, "Stats", 0)
 	local statValues: { [string]: TextLabel } = {}
 	local statTotals: { [string]: TextLabel } = {}
 	for index, stat: StatName in Config.STATS do
-		local row = WindowParts.row(statsContent, 27, index)
+		local row = WindowParts.row(statsContent, STAT_ROW, index)
 		local dot = Widgets.diamond(row, 7, Theme.STAT_COLORS[stat])
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
 		dot.Position = UDim2.new(0, 16, 0.5, 0)
@@ -211,16 +221,21 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	end
 
 	local skillsBox, skillsContent = Widgets.panel(skillsPage, "Skills", true)
-	skillsBox.Position = UDim2.fromOffset(LEFT_WIDTH + 16, 0)
-	skillsBox.Size = UDim2.fromOffset(WIDTH - LEFT_WIDTH - 16, BODY_HEIGHT)
-	Widgets.padding(skillsContent, 20, 18)
-	Widgets.list(skillsContent, Enum.FillDirection.Vertical, 12)
-	Widgets.titleRule(skillsContent, "Skills", 0)
+	skillsBox.Position = UDim2.fromOffset(LEFT_WIDTH + GAP, 0)
+	skillsBox.Size = UDim2.fromOffset(WIDTH - LEFT_WIDTH - GAP, BODY_HEIGHT)
+	Widgets.padding(skillsContent, PADDING + 2, PADDING)
+	Widgets.list(skillsContent, Enum.FillDirection.Vertical, if PHONE then 6 else 12)
+	if not PHONE then
+		Widgets.titleRule(skillsContent, "Skills", 0)
+	end
+	-- A phone's rows are lower: the bonus goes under the name.
+	local rowHeight = if PHONE then 59 else 70
+	local textLeft = if PHONE then 66 else 76
 
 	local skillRows: { [string]: SkillRow } = {}
 	for index, skill: SkillName in Config.SKILLS do
 		local color = Theme.SKILL_COLORS[skill]
-		local row = WindowParts.row(skillsContent, 70, index)
+		local row = WindowParts.row(skillsContent, rowHeight, index)
 		local tile = Widgets.make("Frame", {
 			Name = "Tile",
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -238,7 +253,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 		-- "COMBAT  +35% Strength" on one line.
 		local nameLine = Widgets.make("Frame", {
 			Name = "NameLine",
-			Position = UDim2.fromOffset(76, 10),
+			Position = UDim2.fromOffset(textLeft, if PHONE then 5 else 10),
 			Size = UDim2.new(1, -350, 0, 22),
 			BackgroundTransparency = 1,
 			Parent = row,
@@ -256,14 +271,18 @@ function Profile.build(parent: Instance, close: () -> ()): View
 		bonus.AutomaticSize = Enum.AutomaticSize.X
 		bonus.Size = UDim2.fromOffset(0, 16)
 		bonus.LayoutOrder = 2
+		if PHONE then
+			bonus.Position = UDim2.fromOffset(textLeft, 26)
+			bonus.Parent = row
+		end
 		local xp = Widgets.label(row, "", 12, Theme.MUTED)
 		xp.AnchorPoint = Vector2.new(1, 0)
-		xp.Position = UDim2.new(1, -96, 0, 14)
+		xp.Position = UDim2.new(1, -96, 0, if PHONE then 8 else 14)
 		xp.Size = UDim2.fromOffset(160, 16)
 		xp.TextXAlignment = Enum.TextXAlignment.Right
 		local bar = Widgets.bar(row, "Bar", { color, color:Lerp(Color3.new(0, 0, 0), 0.35) }, 9)
-		bar.frame.Position = UDim2.fromOffset(76, 42)
-		bar.frame.Size = UDim2.new(1, -76 - 100, 0, 9)
+		bar.frame.Position = UDim2.fromOffset(textLeft, if PHONE then 46 else 42)
+		bar.frame.Size = UDim2.new(1, -textLeft - 100, 0, if PHONE then 8 else 9)
 		local level = Widgets.label(row, "", 18, color, Theme.FONT_TITLE)
 		level.AnchorPoint = Vector2.new(1, 0.5)
 		level.Position = UDim2.new(1, -14, 0.5, 0)
@@ -286,7 +305,7 @@ function Profile.build(parent: Instance, close: () -> ()): View
 	local collectionsPage = page("Collections")
 	local collectionsBox, collections = Widgets.panel(collectionsPage, "Collections", true)
 	collectionsBox.Size = UDim2.fromOffset(WIDTH, BODY_HEIGHT)
-	Widgets.padding(collections, 24, 20)
+	Widgets.padding(collections, if PHONE then 14 else 24, if PHONE then 12 else 20)
 	local refreshLog = CollectionLog.build(collections)
 
 	show("Levels")

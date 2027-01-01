@@ -61,7 +61,7 @@ local CAPTURE = "SekaiRebind"
 local ControlsPage = {}
 
 -- Fills `page`. Returns the function that gives up a change in progress.
-function ControlsPage.build(page: Frame): () -> ()
+function ControlsPage.build(page: GuiObject): () -> ()
 	local list = Widgets.make("ScrollingFrame", {
 		Name = "Keys",
 		Size = UDim2.new(1, 0, 1, -(FOOTER_HEIGHT + 14)),

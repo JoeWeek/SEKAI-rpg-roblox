@@ -29,9 +29,12 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local NpcDefs = require(ReplicatedStorage.Shared.Npc.NpcDefs)
 local Talk = require(ReplicatedStorage.Shared.Npc.Talk)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "DialogueBox", "Hotbar", "HudEvents", "Keybinds", "Settings", "UiSounds" } do
+for _, name in
+	{ "Device", "DialogueBox", "Hotbar", "HudEvents", "Keybinds", "Settings", "UiSounds" }
+do
 	uiFolder:WaitForChild(name)
 end
+local Device = require(script.Parent.Parent.UI.Device)
 local DialogueBox = require(script.Parent.Parent.UI.DialogueBox)
 local Hotbar = require(script.Parent.Parent.UI.Hotbar)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
@@ -195,9 +198,11 @@ end
 
 -- "<Dodge>" in a line -> the player's key for it.
 local function withKeys(text: string): string
+	local byTouch = Device.byTouch()
+	text = text:gsub("%[(.-)|(.-)%]", if byTouch then "%2" else "%1")
 	local shown = text:gsub("<(%a+)>", function(action: string): string
-		if PlayerSettings.DEFAULT_KEYS[action :: Keybinds.Action] == nil then
-			return action
+		if byTouch or PlayerSettings.DEFAULT_KEYS[action :: Keybinds.Action] == nil then
+			return action -- what its button on the screen says
 		end
 		return Keybinds.textFor(action :: Keybinds.Action)
 	end)

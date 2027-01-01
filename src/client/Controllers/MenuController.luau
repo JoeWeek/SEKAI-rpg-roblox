@@ -1,6 +1,6 @@
 --!strict
--- MenuController: the menu buttons in the bottom left and the windows they
--- open.
+-- MenuController: the menu buttons in the bottom left (on phones and tablets
+-- the top right, clear of the thumbs) and the windows they open.
 --
 --   Tab  Menu       settings, graphics and controls (GameMenu)
 --   I    Inventory  equipment, stats, items and the hotbar (Inventory)
@@ -41,7 +41,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "Theme", "Widgets", "HudEvents", "UiSounds", "Windows", "Keybinds" } do
+for _, name in { "Device", "Theme", "Widgets", "HudEvents", "UiSounds", "Windows", "Keybinds" } do
 	uiFolder:WaitForChild(name)
 end
 local windowsFolder = uiFolder:WaitForChild("Windows")
@@ -65,6 +65,7 @@ do
 	windowsFolder:WaitForChild(name)
 end
 local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
+local Device = require(script.Parent.Parent.UI.Device)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Theme = require(script.Parent.Parent.UI.Theme)
@@ -98,7 +99,7 @@ local KEY_ACTIONS: { WindowName } = { "Inventory", "Profile", "Skills", "Quests"
 -- Windows the dungeon's own place doesn't have.
 local WORLD_ONLY: { [WindowName]: true } = { Quests = true, Map = true }
 
--- The bottom-left buttons, left to right.
+-- The menu buttons, left to right.
 local BUTTONS: { { id: WindowName, label: string } } = {
 	{ id = "Menu", label = "Menu" },
 	{ id = "Inventory", label = "Inventory" },
@@ -107,12 +108,12 @@ local BUTTONS: { { id: WindowName, label: string } } = {
 	{ id = "Quests", label = "Quests" },
 	{ id = "Map", label = "Map" },
 }
-local BUTTON_SIZE = 44
-local BUTTON_GAP = 10
+local BUTTON_SIZE = if Device.TOUCH then 40 else 44
+local BUTTON_GAP = if Device.TOUCH then 7 else 10
 
 -- Room kept around a window on small screens.
-local WINDOW_MARGIN_X = 80
-local WINDOW_MARGIN_Y = 60
+local WINDOW_MARGIN_X = if Device.PHONE then 16 else 80
+local WINDOW_MARGIN_Y = if Device.PHONE then 12 else 60
 local MIN_WINDOW_SCALE = 0.35
 
 local DIM_TRANSPARENCY = 0.45
@@ -517,7 +518,7 @@ local function buildWindowsGui()
 	toast = Widgets.make("Frame", {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 90),
+		Position = UDim2.new(0.5, 0, 0, if Device.PHONE then 62 else 90),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 40),
 		BackgroundColor3 = Color3.new(1, 1, 1),
@@ -546,6 +547,9 @@ local function buildNav()
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Enabled = false,
 	})
+	if Device.TOUCH then
+		navGui.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+	end
 	local buttons = {}
 	for _, info in BUTTONS do
 		if isHere(info.id) then
@@ -560,8 +564,13 @@ local function buildNav()
 		BackgroundTransparency = 1,
 		Parent = navGui,
 	})
-	nav.Position = UDim2.new(0, 16, 1, -16)
-	Widgets.autoScale(nav, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
+	if Device.TOUCH then
+		nav.AnchorPoint = Vector2.new(1, 0.5)
+		nav.Position = UDim2.new(1, -10, 0.5, 0)
+	else
+		nav.Position = UDim2.new(0, 16, 1, -16)
+		Widgets.autoScale(nav, Widgets.HUD_DESIGN_HEIGHT, Widgets.HUD_MIN_SCALE)
+	end
 	Widgets.list(nav, Enum.FillDirection.Horizontal, BUTTON_GAP)
 
 	for index, info in buttons do
@@ -599,6 +608,9 @@ local function buildNav()
 		plate.set(info.label, Theme.TITLE)
 		plate.frame.Visible = false
 		button.MouseEnter:Connect(function()
+			if Device.byTouch() then
+				return -- a finger doesn't hover
+			end
 			edge.Transparency = 0.1
 			fill.Color = ColorSequence.new(Color3.fromHex("#3a3027"), Color3.fromHex("#1e1813"))
 			plate.frame.Visible = true

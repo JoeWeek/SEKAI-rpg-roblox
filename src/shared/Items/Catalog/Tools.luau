@@ -65,7 +65,7 @@ local rows: { ItemTypes.ItemRow } = {
 		tool = "Rod",
 		tier = 0,
 		sellable = false,
-		note = "A simple rod for the lake. Click to cast, click again when a fish bites.",
+		note = "A simple rod for the lake. Cast it, then hook the fish when one bites.",
 		icon = IconShapes.rod(),
 	},
 	-- Copper tools (tier I): forged at the Smith from copper bars.

@@ -21,6 +21,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Signal = require(ReplicatedStorage.Shared.Signal)
+local Device = require(script.Parent.Device)
 local Hotbar = require(script.Parent.Hotbar)
 local Keybinds = require(script.Parent.Keybinds)
 local Theme = require(script.Parent.Theme)
@@ -31,9 +32,10 @@ local make = Widgets.make
 
 -- Letters per second while a line types out.
 local TYPE_SPEED = 45
+local BUTTON_HEIGHT = if Device.TOUCH then 48 else 38
 local BOX_WIDTH = 780
-local BOX_HEIGHT = 168
-local BOTTOM_GAP = 34
+local BOX_HEIGHT = 130 + BUTTON_HEIGHT
+local BOTTOM_GAP = if Device.PHONE then 8 else 34
 local SLIDE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 export type DialogueBox = {
@@ -61,7 +63,7 @@ local function button(
 	local b = make("TextButton", {
 		Name = "Button",
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 38),
+		Size = UDim2.fromOffset(0, BUTTON_HEIGHT),
 		BackgroundColor3 = Theme.ROW,
 		BackgroundTransparency = 0.1,
 		AutoButtonColor = false,
@@ -74,7 +76,7 @@ local function button(
 	})
 	Widgets.corner(b, 5)
 	local stroke = Widgets.stroke(b, Theme.SILVER, 1, 0.55)
-	Widgets.padding(b, 14, 0)
+	Widgets.padding(b, if Device.TOUCH then 22 else 14, 0)
 	Widgets.list(b, Enum.FillDirection.Horizontal, 9, nil, Enum.VerticalAlignment.Center)
 	if gamepad or action then
 		local cap = Widgets.keycap(b, gamepad or "")
@@ -169,7 +171,7 @@ function DialogueBox.new(): DialogueBox
 	local text = make("TextLabel", {
 		Name = "Text",
 		Position = UDim2.fromOffset(0, 30),
-		Size = UDim2.new(1, 0, 1, -84),
+		Size = UDim2.new(1, 0, 1, -(46 + BUTTON_HEIGHT)),
 		BackgroundTransparency = 1,
 		Text = "",
 		TextSize = 20,
@@ -189,7 +191,7 @@ function DialogueBox.new(): DialogueBox
 		Name = "Buttons",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, 0, 1, -14),
-		Size = UDim2.new(1, 0, 0, 38),
+		Size = UDim2.new(1, 0, 0, BUTTON_HEIGHT),
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 		Parent = content,

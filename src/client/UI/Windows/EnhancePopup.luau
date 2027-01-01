@@ -27,6 +27,7 @@ local Enhance = require(ReplicatedStorage.Shared.Items.Enhance)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
 local ItemPanes = require(script.Parent.Parent.ItemPanes)
+local Device = require(script.Parent.Parent.Device)
 local Items = require(script.Parent.Parent.Items)
 local ItemText = require(script.Parent.Parent.ItemText)
 local Theme = require(script.Parent.Parent.Theme)
@@ -47,21 +48,22 @@ type Shown = { def: ItemDefs.ItemDef, plus: number, worn: boolean }
 
 local EnhancePopup = {}
 
-local WIDTH = 1060
-local BODY_HEIGHT = 520
-local BODY_TOP = WindowParts.HEADER_HEIGHT + 10
-local PAD = 24
-local SIDE_WIDTH = 300 -- the column on each side of the item
-local PICTURE = 420
-local GLOW = 330
+local PHONE = Device.PHONE
+local WIDTH = if PHONE then WindowParts.PHONE_SIZE.X else 1060
+local BODY_TOP = WindowParts.HEADER_HEIGHT + (if PHONE then 8 else 10)
+local BODY_HEIGHT = if PHONE then WindowParts.PHONE_SIZE.Y - BODY_TOP else 520
+local PAD = if PHONE then 16 else 24
+local SIDE_WIDTH = if PHONE then 282 else 300 -- the column on each side of the item
+local PICTURE = if PHONE then 290 else 420
+local GLOW = if PHONE then 220 else 330
 local GLOW_CLEAR = 0.9 -- how see-through its light is
-local ROW = 40
+local ROW = if PHONE then 36 else 40
 local ROW_GAP = 6
 -- The item swings this far to each side, once every SWAY_TIME seconds.
 local SWAY = math.rad(28)
 local SWAY_TIME = 6
 local PIP = 14
-local PIP_GAP = 13
+local PIP_GAP = if PHONE then 11 else 13
 local PIP_ROW = 46 -- as tall as the Enhance button beside it
 local AMBIENT = Color3.fromRGB(170, 160, 150)
 local LIGHT = Color3.fromRGB(255, 244, 228)
@@ -252,6 +254,12 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		BackgroundTransparency = 1,
 		Parent = detail,
 	})
+	if PHONE then
+		-- Over the level: the other side is too short for them and the cost.
+		stats.AnchorPoint = Vector2.new(0, 1)
+		stats.Position = UDim2.new(0, 0, 1, -(24 + ROW_GAP + PIP_ROW + 14))
+		stats.Parent = about
+	end
 	Widgets.list(stats, Enum.FillDirection.Vertical, ROW_GAP)
 	Widgets.titleRule(stats, "Stats", 0)
 	local rows: { GuiObject } = {}
@@ -550,7 +558,7 @@ function EnhancePopup.build(root: Frame): EnhancePopup
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0, WindowParts.HEADER_HEIGHT / 2),
-		Size = UDim2.fromOffset(44, 44),
+		Size = UDim2.fromOffset(WindowParts.BUTTON_HEIGHT + 8, WindowParts.BUTTON_HEIGHT),
 		BackgroundColor3 = Theme.PANEL_BOTTOM,
 		AutoButtonColor = false,
 		Text = "",

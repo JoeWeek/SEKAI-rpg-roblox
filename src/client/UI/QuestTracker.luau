@@ -18,6 +18,7 @@ local DailyJobs = require(ReplicatedStorage.Shared.Quests.DailyJobs)
 local Places = require(ReplicatedStorage.Shared.Dungeon.Places)
 local QuestDefs = require(ReplicatedStorage.Shared.Quests.QuestDefs)
 local QuestLogic = require(ReplicatedStorage.Shared.Quests.QuestLogic)
+local Device = require(script.Parent.Device)
 local HudEvents = require(script.Parent.HudEvents)
 local QuestState = require(script.Parent.QuestState)
 local Theme = require(script.Parent.Theme)
@@ -30,8 +31,8 @@ type Entry = {
 	lines: { QuestLogic.Line },
 }
 
-local WIDTH = 280
-local MOST_ENTRIES = 4
+local WIDTH = if Device.PHONE then 250 else 280
+local MOST_ENTRIES = if Device.PHONE then 2 else 4 -- (a phone's Run button is under it)
 local BULLET = 5
 
 local player = Players.LocalPlayer
@@ -231,7 +232,7 @@ function QuestTracker.start()
 	list = Widgets.make("Frame", {
 		Name = "Quests",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 0, 12),
+		Position = if Device.PHONE then UDim2.new(1, -4, 0, 4) else UDim2.new(1, -16, 0, 12),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Size = UDim2.fromOffset(WIDTH, 0),
 		BackgroundTransparency = 1,

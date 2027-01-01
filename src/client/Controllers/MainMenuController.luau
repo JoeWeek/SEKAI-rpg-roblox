@@ -16,7 +16,6 @@
 -- While it's up it is HudEvents.openWindow, so the HUD, prompts, menu keys
 -- and sword all wait, like for any other window.
 
-local GuiService = game:GetService("GuiService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -70,16 +69,6 @@ local function openCurtain()
 	Curtain.open()
 end
 
--- What Roblox draws over the game itself.
-local function setRobloxUi(on: boolean)
-	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, on)
-	GuiService.TouchControlsEnabled = on
-	local buttons = player:WaitForChild("PlayerGui"):FindFirstChild("ContextActionGui")
-	if buttons and buttons:IsA("ScreenGui") then
-		buttons.Enabled = on
-	end
-end
-
 local function show()
 	if shown then
 		return
@@ -87,7 +76,7 @@ local function show()
 	shown = true
 	HudEvents.openWindow = WINDOW
 	HudEvents.windowChanged:fire(WINDOW)
-	setRobloxUi(false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
 	menu.show()
 end
 
@@ -97,7 +86,7 @@ local function hide()
 	end
 	shown = false
 	menu.hide()
-	setRobloxUi(true)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, true)
 	HudEvents.openWindow = nil
 	HudEvents.windowChanged:fire(nil)
 end

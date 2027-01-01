@@ -17,7 +17,10 @@
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Device = require(script.Parent.Device)
 local Theme = require(script.Parent.Theme)
+
+local PHONE_TEXT = 14 -- the smallest text on a phone (windows are drawn at 3/4)
 
 local Widgets = {}
 
@@ -70,6 +73,11 @@ function Widgets.stroke(
 	})
 end
 
+-- The size to write `size` text in here.
+function Widgets.textSize(size: number): number
+	return if Device.PHONE then math.max(size, PHONE_TEXT) else size
+end
+
 -- Top-to-bottom colour fade on a GuiObject whose BackgroundColor3 is white.
 function Widgets.gradient(parent: GuiObject, top: Color3, bottom: Color3): UIGradient
 	return make("UIGradient", {
@@ -106,6 +114,7 @@ function Widgets.list(
 	})
 end
 
+-- (On a phone, windows shrink, so small print starts out bigger.)
 function Widgets.label(
 	parent: Instance,
 	text: string,
@@ -113,6 +122,7 @@ function Widgets.label(
 	color: Color3,
 	font: Font?
 ): TextLabel
+	size = Widgets.textSize(size)
 	return make("TextLabel", {
 		BackgroundTransparency = 1,
 		Text = text,
@@ -877,7 +887,7 @@ end
 
 -- The HUD's scale (bottom bars, hotbar, skill bar, menu buttons all match).
 Widgets.HUD_DESIGN_HEIGHT = 900
-Widgets.HUD_MIN_SCALE = 0.6
+Widgets.HUD_MIN_SCALE = if Device.PHONE then 0.8 else 0.6
 
 -- Grows `gui` a little with a springy bounce while the mouse is over it,
 -- and eases it back after.
@@ -885,7 +895,9 @@ function Widgets.hoverBounce(gui: GuiObject, grow: number?)
 	local scale = make("UIScale", { Name = "HoverScale", Parent = gui })
 	local bigger = grow or 1.08
 	gui.MouseEnter:Connect(function()
-		TweenService:Create(scale, Theme.POP, { Scale = bigger }):Play()
+		if not Device.byTouch() then
+			TweenService:Create(scale, Theme.POP, { Scale = bigger }):Play()
+		end
 	end)
 	gui.MouseLeave:Connect(function()
 		TweenService:Create(scale, Theme.SMOOTH, { Scale = 1 }):Play()

@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 
 local Keep = require(ReplicatedStorage.Shared.Dungeon.Keep)
 local PartyRules = require(ReplicatedStorage.Shared.Dungeon.PartyRules)
+local Device = require(script.Parent.Device)
 local Friends = require(script.Parent.Friends)
 local HudEvents = require(script.Parent.HudEvents)
 local PartyParts = require(script.Parent.PartyParts)
@@ -61,10 +62,10 @@ local TABS: { { id: Tab, label: string } } = {
 	{ id = "Friends", label = "Friends" },
 	{ id = "Open", label = "Open parties" },
 }
-local TAB_HEIGHT = 34
+local TAB_HEIGHT = if Device.PHONE then 38 else 34
 local ROW_HEIGHT = 50
 local FACE = 36
-local BUTTON = Vector2.new(98, 32)
+local BUTTON = if Device.PHONE then Vector2.new(108, 40) else Vector2.new(98, 32)
 local STATE_WORDS: { [PartyRules.InviteState]: string } = {
 	Waiting = "Invited",
 	Coming = "On the way",

@@ -12,7 +12,10 @@
 --                                               action had H)
 --   Keybinds.changed:connect(function() ... end)   fires after any change
 --   Keybinds.text(Enum.KeyCode.LeftShift)    -> "Shift"
---   Keybinds.label(keycap, "Interact")       keeps a keycap's text in step
+--   Keybinds.label(keycap, "Interact")       keeps a keycap's text in step,
+--                                            and hides it for touch players
+--                                            (or says a third argument, the
+--                                            name of their button)
 --
 -- Gamepad buttons stay fixed: whatever binds an action adds its own.
 
@@ -22,6 +25,7 @@ local UserInputService = game:GetService("UserInputService")
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Device = require(script.Parent.Device)
 
 export type Action = PlayerSettings.Action
 
@@ -320,12 +324,16 @@ function Keybinds.textFor(action: Action): string
 end
 
 -- Keeps `cap.Text` showing the action's key until the label is destroyed.
-function Keybinds.label(cap: TextLabel, action: Action)
+-- There are no keys to show while someone plays by touch.
+function Keybinds.label(cap: TextLabel, action: Action, touchName: string?)
 	local function update()
-		cap.Text = Keybinds.textFor(action)
+		local byTouch = Device.byTouch()
+		cap.Text = if byTouch and touchName then touchName else Keybinds.textFor(action)
+		cap.Visible = touchName ~= nil or not byTouch
 	end
 	update()
 	cap.Destroying:Connect(Keybinds.changed:connect(update))
+	cap.Destroying:Connect(Device.changed:connect(update))
 end
 
 return Keybinds

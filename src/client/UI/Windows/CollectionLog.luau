@@ -10,6 +10,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Types = require(ReplicatedStorage.Shared.Types)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local Log = require(ReplicatedStorage.Shared.Progression.CollectionLog)
+local Device = require(script.Parent.Parent.Device)
 local Discoveries = require(script.Parent.Parent.Discoveries)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
 local Theme = require(script.Parent.Parent.Theme)
@@ -22,8 +23,11 @@ type Slot = {
 	set: (found: boolean) -> (),
 }
 
-local SLOT = 58
-local SLOT_GAP = 7
+local PHONE = Device.PHONE
+local SLOT = if PHONE then 44 else 58
+local SLOT_GAP = if PHONE then 5 else 7
+local PAGES_TOP = if PHONE then 32 else 40
+local INSET = if PHONE then 12 else 18
 local SHADE = Color3.new(0, 0, 0)
 local FEATURE: Types.Feature = "CollectionLog"
 
@@ -94,17 +98,34 @@ function CollectionLog.build(content: Frame): () -> ()
 	locked.Position = UDim2.fromScale(0.5, 0.5)
 	locked.TextXAlignment = Enum.TextXAlignment.Center
 
-	-- Two columns of pages.
-	local grid = Widgets.make("Frame", {
+	-- Two columns of pages (that scroll on a phone).
+	local grid = Widgets.make(if PHONE then "ScrollingFrame" else "Frame", {
 		Name = "Pages",
-		Position = UDim2.fromOffset(0, 40),
-		Size = UDim2.new(1, 0, 1, -40),
+		Position = UDim2.fromOffset(0, PAGES_TOP),
+		Size = UDim2.new(1, 0, 1, -PAGES_TOP),
 		BackgroundTransparency = 1,
 		Parent = content,
 	})
+	if grid:IsA("ScrollingFrame") then
+		grid.BorderSizePixel = 0
+		grid.ScrollBarThickness = 4
+		grid.ScrollBarImageColor3 = Theme.SILVER
+		grid.ScrollingDirection = Enum.ScrollingDirection.Y
+		grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		grid.CanvasSize = UDim2.new()
+		Widgets.make("UIPadding", {
+			PaddingLeft = UDim.new(0, 1),
+			PaddingRight = UDim.new(0, 9),
+			PaddingTop = UDim.new(0, 1),
+			PaddingBottom = UDim.new(0, 1),
+			Parent = grid,
+		})
+	end
 	Widgets.make("UIGridLayout", {
-		CellPadding = UDim2.fromOffset(16, 14),
-		CellSize = UDim2.new(0.5, -8, 1 / math.ceil(#Log.PAGES / 2), -10),
+		CellPadding = if PHONE then UDim2.fromOffset(8, 8) else UDim2.fromOffset(16, 14),
+		CellSize = if PHONE
+			then UDim2.new(0.5, -4, 0, SLOT + 50)
+			else UDim2.new(0.5, -8, 1 / math.ceil(#Log.PAGES / 2), -10),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Parent = grid,
 	})
@@ -121,19 +142,19 @@ function CollectionLog.build(content: Frame): () -> ()
 		Widgets.corner(card, 5)
 		Widgets.stroke(card, Theme.ROW_EDGE, 1, 0)
 		local name = Widgets.label(card, page.name, 17, Theme.TITLE, Theme.FONT_TITLE)
-		name.Position = UDim2.fromOffset(18, 14)
+		name.Position = UDim2.fromOffset(INSET, if PHONE then 8 else 14)
 		name.Size = UDim2.new(1, -120, 0, 22)
 		local count = Widgets.label(card, "", 15, Theme.MUTED, Theme.FONT_BOLD)
 		count.AnchorPoint = Vector2.new(1, 0)
-		count.Position = UDim2.new(1, -18, 0, 15)
+		count.Position = UDim2.new(1, -INSET, 0, if PHONE then 9 else 15)
 		count.Size = UDim2.fromOffset(80, 20)
 		count.TextXAlignment = Enum.TextXAlignment.Right
 		counts[page.id] = count
 		local row = Widgets.make("Frame", {
 			Name = "Items",
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 16, 1, -18),
-			Size = UDim2.new(1, -32, 0, SLOT),
+			Position = UDim2.new(0, INSET - 2, 1, if PHONE then -10 else -18),
+			Size = UDim2.new(1, -2 * INSET, 0, SLOT),
 			BackgroundTransparency = 1,
 			Parent = card,
 		})

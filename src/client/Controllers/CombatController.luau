@@ -2,8 +2,9 @@
 -- CombatController: Warrior controls, instant feedback, and the skill key
 -- list (bottom right of the HUD).
 --
--- Controls (keyboard+mouse / gamepad / touch buttons; the keyboard keys are
--- the defaults, players can change them in Menu -> Controls, UI/Keybinds):
+-- Controls (keyboard+mouse / gamepad / touch buttons, UI/TouchButtons; the
+-- keyboard keys are the defaults, players can change them in Menu ->
+-- Controls, UI/Keybinds):
 --   Light attack  Left click (hold to keep swinging) / X / "Attack"
 --   Sword throw   Hold right click or F / Y / "Throw" to aim, let go to throw
 --   Skill         E / R1 / "Slam"
@@ -11,7 +12,7 @@
 --   Dodge         Q / B / "Dodge" (costs stamina). Which way you hold
 --                 picks the animation: forward, left, right or a back
 --                 roll, diagonals always roll (see Shared/Combat/Dodge)
---   Draw/sheathe  Z / 1 (hotbar slot 1) / D-pad up / "Sword"
+--   Draw/sheathe  Z / D-pad up / hotbar slot 1 (press 1 or tap it)
 --
 -- You spawn with the sword in its sheath. Any attack (not dodge) while it's
 -- sheathed draws it first: the draw animation plays and you can't act until
@@ -96,12 +97,14 @@ local WhirlPose = require(script.Parent.Parent.Combat.WhirlPose)
 script.Parent.Parent:WaitForChild("Movement"):WaitForChild("MoveSpeed")
 local MoveSpeed = require(script.Parent.Parent.Movement.MoveSpeed)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "HudEvents", "Keybinds", "Theme", "Widgets" } do
+for _, name in { "Device", "HudEvents", "Keybinds", "Theme", "TouchButtons", "Widgets" } do
 	uiFolder:WaitForChild(name)
 end
+local Device = require(script.Parent.Parent.UI.Device)
 local HudEvents = require(script.Parent.Parent.UI.HudEvents)
 local Keybinds = require(script.Parent.Parent.UI.Keybinds)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local TouchButtons = require(script.Parent.Parent.UI.TouchButtons)
 local Widgets = require(script.Parent.Parent.UI.Widgets)
 script.Parent:WaitForChild("GatherController")
 local GatherController = require(script.Parent.GatherController)
@@ -202,6 +205,7 @@ local spinUntil = 0
 local noJumpUntil = 0
 
 local slots: { [ActionName]: Slot } = {}
+local touchButtons: { [string]: TouchButtons.Button } = {}
 
 local function getAlive(): (Model?, Humanoid?, BasePart?)
 	local character = player.Character
@@ -1039,16 +1043,13 @@ local function buildActionBar()
 	return gui
 end
 
--- Phones and tablets get Roblox's touch buttons for these instead.
-local function touchOnly(): boolean
-	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
-end
-
+-- Keeps the list in step, or on phones and tablets the round buttons.
 local function updateActionBar(gui: ScreenGui)
-	gui.Enabled = player:GetAttribute("CharacterClass") == "Warrior"
+	local fighting = player:GetAttribute("CharacterClass") == "Warrior"
 		and HudEvents.openWindow == nil
-		and not touchOnly()
-	if not gui.Enabled then
+	local byTouch = Device.byTouch()
+	gui.Enabled = fighting and not byTouch
+	if not fighting then
 		return
 	end
 	local now = os.clock()
@@ -1069,6 +1070,21 @@ local function updateActionBar(gui: ScreenGui)
 			statusText = if ready then "" else `{math.floor(ult * 100)}%`
 		end
 		ready = ready and hasMana(action)
+		if byTouch then
+			local button = touchButtons[action]
+			if button then
+				button.set(
+					ready,
+					if cooling
+						then remaining / move.cooldown
+						elseif action == "Ultimate" then 1 - ult
+						else 0,
+					if cooling then tostring(math.ceil(remaining)) else nil
+				)
+				button.light(action == "Ultimate" and ready)
+			end
+			continue
+		end
 		slot.status.Text = statusText
 		slot.name.TextColor3 = if ready then Theme.TEXT else Theme.DIM
 		slot.key.TextColor3 = if ready then Theme.TEXT else Theme.DIM
@@ -1090,8 +1106,6 @@ local function bindAction(
 	name: string,
 	action: ActionName,
 	bind: Keybinds.Action,
-	touchTitle: string,
-	position: UDim2,
 	gamepad: Enum.KeyCode
 )
 	ContextActionService:BindAction(
@@ -1102,12 +1116,41 @@ local function bindAction(
 			end
 			return Keybinds.sink(input)
 		end,
-		true,
+		false,
 		gamepad,
 		table.unpack(Keybinds.inputs(bind))
 	)
-	ContextActionService:SetTitle(name, touchTitle)
-	ContextActionService:SetPosition(name, position)
+end
+
+local function attackDown()
+	if GatherController.isHolding() then
+		-- A pickaxe or sickle in hand: swing that instead.
+		GatherController.press(true)
+	else
+		lightHeld = true
+		tryAction("Light")
+	end
+end
+
+local function attackUp()
+	lightHeld = false
+	GatherController.press(false)
+end
+
+-- The same actions as round buttons, for phones and tablets.
+local function addTouchButtons()
+	local function press(action: ActionName): TouchButtons.Actions
+		return {
+			press = function()
+				tryAction(action)
+			end,
+		}
+	end
+	touchButtons.Light = TouchButtons.add("Attack", { press = attackDown, release = attackUp })
+	touchButtons.Throw = TouchButtons.add("Throw", { press = startAim, release = releaseAim })
+	touchButtons.Skill = TouchButtons.add("Slam", press("Skill"))
+	touchButtons.Ultimate = TouchButtons.add("Ult", press("Ultimate"))
+	touchButtons.Dodge = TouchButtons.add("Dodge", press("Dodge"))
 end
 
 -- The keys are the player's (Menu -> Controls). Bound again whenever
@@ -1118,25 +1161,16 @@ local function bindKeyActions()
 		"SekaiLight",
 		function(_, state: Enum.UserInputState, input: InputObject)
 			if state == Enum.UserInputState.Begin then
-				if GatherController.isHolding() then
-					-- A pickaxe or sickle in hand: swing that instead.
-					GatherController.press(true)
-				else
-					lightHeld = true
-					tryAction("Light")
-				end
+				attackDown()
 			elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
-				lightHeld = false
-				GatherController.press(false)
+				attackUp()
 			end
 			return Keybinds.sink(input)
 		end,
-		true,
+		false,
 		Enum.KeyCode.ButtonX,
 		table.unpack(Keybinds.inputs("Attack"))
 	)
-	ContextActionService:SetTitle("SekaiLight", "Attack")
-	ContextActionService:SetPosition("SekaiLight", UDim2.new(1, -190, 1, -110))
 
 	-- Sword throw: hold to aim, let go to throw. Right click still turns the
 	-- camera while it's held, which is how you aim.
@@ -1150,37 +1184,14 @@ local function bindKeyActions()
 			end
 			return Keybinds.sink(input)
 		end,
-		true,
+		false,
 		Enum.KeyCode.ButtonY,
 		table.unpack(Keybinds.inputs("Throw"))
 	)
-	ContextActionService:SetTitle("SekaiThrow", "Throw")
-	ContextActionService:SetPosition("SekaiThrow", UDim2.new(1, -270, 1, -90))
 
-	bindAction(
-		"SekaiSkill",
-		"Skill",
-		"Skill",
-		"Slam",
-		UDim2.new(1, -260, 1, -175),
-		Enum.KeyCode.ButtonR1
-	)
-	bindAction(
-		"SekaiUlt",
-		"Ultimate",
-		"Ultimate",
-		"Ult",
-		UDim2.new(1, -185, 1, -200),
-		Enum.KeyCode.ButtonL1
-	)
-	bindAction(
-		"SekaiDodge",
-		"Dodge",
-		"Dodge",
-		"Dodge",
-		UDim2.new(1, -110, 1, -200),
-		Enum.KeyCode.ButtonB
-	)
+	bindAction("SekaiSkill", "Skill", "Skill", Enum.KeyCode.ButtonR1)
+	bindAction("SekaiUlt", "Ultimate", "Ultimate", Enum.KeyCode.ButtonL1)
+	bindAction("SekaiDodge", "Dodge", "Dodge", Enum.KeyCode.ButtonB)
 
 	-- Draw / put away the sword.
 	ContextActionService:BindAction(
@@ -1191,12 +1202,10 @@ local function bindKeyActions()
 			end
 			return Keybinds.sink(input)
 		end,
-		true,
+		false,
 		Enum.KeyCode.DPadUp,
 		table.unpack(Keybinds.inputs("Sword"))
 	)
-	ContextActionService:SetTitle("SekaiSword", "Sword")
-	ContextActionService:SetPosition("SekaiSword", UDim2.new(1, -110, 1, -275))
 end
 
 -- Server events ------------------------------------------------------------
@@ -1314,6 +1323,7 @@ function CombatController.start()
 	SwingStep.init()
 	RunService.PreAnimation:Connect(holdLastFrame)
 	local gui = buildActionBar()
+	addTouchButtons()
 	bindKeyActions()
 	Keybinds.changed:connect(bindKeyActions)
 	-- Hotbar slot 1 is the primary weapon: its key draws or sheathes it.

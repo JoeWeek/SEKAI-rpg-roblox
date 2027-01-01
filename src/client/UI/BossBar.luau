@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local Device = require(script.Parent.Device)
 local Theme = require(script.Parent.Theme)
 local Widgets = require(script.Parent.Widgets)
 
@@ -17,7 +18,7 @@ export type BossBar = {
 	setNote: (note: string?) -> (),
 }
 
-local WIDTH = 620
+local WIDTH = if Device.PHONE then 440 else 620
 local HEIGHT = 20
 local TOP = 62 -- below the top bar's buttons
 local SLIDE = TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)

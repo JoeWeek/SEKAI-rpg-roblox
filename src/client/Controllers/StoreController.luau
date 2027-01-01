@@ -14,9 +14,12 @@ local Bag = require(ReplicatedStorage.Shared.Items.Bag)
 local ItemDefs = require(ReplicatedStorage.Shared.Items.ItemDefs)
 local StoreStock = require(ReplicatedStorage.Shared.Items.StoreStock)
 local uiFolder = script.Parent.Parent:WaitForChild("UI")
-for _, name in { "ItemPanes", "ItemText", "Items", "Popup", "Theme", "UiSounds", "Widgets" } do
+for _, name in
+	{ "Device", "ItemPanes", "ItemText", "Items", "Popup", "Theme", "UiSounds", "Widgets" }
+do
 	uiFolder:WaitForChild(name)
 end
+local Device = require(script.Parent.Parent.UI.Device)
 local ItemPanes = require(script.Parent.Parent.UI.ItemPanes)
 local Items = require(script.Parent.Parent.UI.Items)
 local Popup = require(script.Parent.Parent.UI.Popup)
@@ -177,10 +180,12 @@ end
 local function build()
 	popup = Popup.new("Store", Vector2.new(WIDTH, HEIGHT), "General Store")
 	popup.reach = StoreStock.REACH
-	-- Your coins, across from the close button.
+	-- Your coins, across from the close button. (On a phone Roblox's buttons
+	-- are there, so they go beside it.)
 	local purseBox, purse = Widgets.panel(popup.root, "Purse")
-	purseBox.AnchorPoint = Vector2.new(0, 0.5)
-	purseBox.Position = UDim2.fromOffset(0, WindowParts.HEADER_HEIGHT / 2)
+	local side = if Device.PHONE then 1 else 0
+	purseBox.AnchorPoint = Vector2.new(side, 0.5)
+	purseBox.Position = UDim2.new(side, -64 * side, 0, WindowParts.HEADER_HEIGHT / 2)
 	purseBox.Size = UDim2.fromOffset(0, 44)
 	purseBox.AutomaticSize = Enum.AutomaticSize.X
 	purse.Size = UDim2.fromScale(0, 1)

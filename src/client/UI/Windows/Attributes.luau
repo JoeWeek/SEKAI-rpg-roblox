@@ -17,6 +17,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Types = require(ReplicatedStorage.Shared.Types)
 local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
+local Device = require(script.Parent.Parent.Device)
 local ItemText = require(script.Parent.Parent.ItemText)
 local PlayerStats = require(script.Parent.Parent.PlayerStats)
 local Popup = require(script.Parent.Parent.Popup)
@@ -47,9 +48,13 @@ type Row = {
 type Effect = { stat: StatName, each: number }
 type Adding = { [StatName]: number }
 
-local ROW_HEIGHT = 80
-local STAT_LEFT = 410
-local STAT_WIDTH = 170
+local PHONE = Device.PHONE
+local ROW_HEIGHT = if PHONE then 60 else 80
+local ROW_GAP = if PHONE then 6 else 12
+local STAT_LEFT = if PHONE then 318 else 410
+local STAT_WIDTH = if PHONE then 118 else 170
+local TEXT_LEFT = if PHONE then 70 else 84
+local TILE = if PHONE then 44 else 52
 -- Numbers beside an attribute.
 local STAT_COLUMNS = 3
 local BUTTON_HEIGHT = 46
@@ -133,15 +138,17 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 	local resetRemote = Remotes.get("ResetAP")
 	local box, content = Widgets.panel(parent, "Attributes", true)
 	box.Size = UDim2.fromScale(1, 1)
-	Widgets.padding(content, 24, 20)
+	Widgets.padding(content, if PHONE then 14 else 24, if PHONE then 12 else 20)
 	local list = Widgets.make("Frame", {
 		Name = "List",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Parent = content,
 	})
-	Widgets.list(list, Enum.FillDirection.Vertical, 12)
-	Widgets.titleRule(list, "Attributes", 0)
+	Widgets.list(list, Enum.FillDirection.Vertical, ROW_GAP)
+	if not PHONE then
+		Widgets.titleRule(list, "Attributes", 0)
+	end
 
 	local rows: { [AttributeName]: Row } = {}
 	local trying: { [AttributeName]: number } = {} -- points not confirmed yet
@@ -198,7 +205,7 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 			Name = "Tile",
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 14, 0.5, 0),
-			Size = UDim2.fromOffset(52, 52),
+			Size = UDim2.fromOffset(TILE, TILE),
 			BackgroundColor3 = Theme.SLOT,
 			Parent = frame,
 		})
@@ -209,22 +216,23 @@ function Attributes.build(parent: Frame, onChange: () -> ()): Page
 		short.TextXAlignment = Enum.TextXAlignment.Center
 
 		local name = Widgets.title(frame, attribute, 17)
-		name.Position = UDim2.fromOffset(84, 17)
+		name.Position = UDim2.fromOffset(TEXT_LEFT, if PHONE then 8 else 17)
 		local bonus = Widgets.label(frame, "", 13, Theme.MUTED)
 		bonus.Name = "Bonus"
-		bonus.Position = UDim2.fromOffset(84, 43)
-		bonus.Size = UDim2.fromOffset(STAT_LEFT - 94, 18)
+		bonus.Position = UDim2.fromOffset(TEXT_LEFT, if PHONE then 33 else 43)
+		bonus.Size = UDim2.fromOffset(STAT_LEFT - TEXT_LEFT - 10, 18)
 
 		local stats: { StatText } = {}
 		for column = 1, STAT_COLUMNS do
 			local x = STAT_LEFT + (column - 1) * STAT_WIDTH
 			local statName = Widgets.label(frame, "", 12, Theme.MUTED, Theme.FONT_BOLD)
-			statName.Position = UDim2.fromOffset(x, 17)
+			statName.Position = UDim2.fromOffset(x, if PHONE then 9 else 17)
 			statName.Size = UDim2.fromOffset(STAT_WIDTH - 10, 16)
-			local value = Widgets.label(frame, "", 20, Theme.TEXT, Theme.FONT_HEAVY)
+			local size = if PHONE then 17 else 20
+			local value = Widgets.label(frame, "", size, Theme.TEXT, Theme.FONT_HEAVY)
 			value.Name = `Stat{column}`
 			value.RichText = true
-			value.Position = UDim2.fromOffset(x, 37)
+			value.Position = UDim2.fromOffset(x, if PHONE then 28 else 37)
 			value.Size = UDim2.fromOffset(STAT_WIDTH - 10, 26)
 			table.insert(stats, { name = statName, value = value })
 		end

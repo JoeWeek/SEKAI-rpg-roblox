@@ -19,6 +19,7 @@ local CharLevel = require(ReplicatedStorage.Shared.Progression.CharLevel)
 local DailyJobs = require(ReplicatedStorage.Shared.Quests.DailyJobs)
 local QuestDefs = require(ReplicatedStorage.Shared.Quests.QuestDefs)
 local QuestLogic = require(ReplicatedStorage.Shared.Quests.QuestLogic)
+local Device = require(script.Parent.Parent.Device)
 local ItemIcon = require(script.Parent.Parent.ItemIcon)
 local Popup = require(script.Parent.Parent.Popup)
 local QuestState = require(script.Parent.Parent.QuestState)
@@ -49,10 +50,19 @@ type Item = {
 
 type Group = { title: string, items: { Item } }
 
-local WIDTH = 980
-local HEIGHT = 640
-local LIST_WIDTH = 340
-local ROW = 42
+local PHONE = Device.PHONE
+local WIDTH = if PHONE then WindowParts.PHONE_SIZE.X else 980
+local HEIGHT = if PHONE then WindowParts.PHONE_SIZE.Y else 640
+local GAP = if PHONE then 8 else 14
+local LIST_WIDTH = if PHONE then 320 else 340
+local ROW = if PHONE then 44 else 42
+-- The chosen quest, from the top: its title, its story, what to do.
+local TITLE_TOP = 20
+local SUMMARY_TOP = if PHONE then 50 else 66
+local GOALS_TOP = if PHONE then 114 else 142
+local GOAL_ROW = if PHONE then 30 else 32
+local GOAL_GAP = if PHONE then 6 else 8
+local TRACK = if PHONE then Vector2.new(120, 46) else Vector2.new(170, 42)
 
 -- The tabs above the list and the group each one shows (nil = all of them).
 local TABS: { { label: string, group: number? } } = {
@@ -170,7 +180,7 @@ function Quests.build(parent: Instance, close: () -> ()): View
 	})
 	WindowParts.titleBar(root, WIDTH, "Quests", "Quests", close)
 
-	local top = WindowParts.HEADER_HEIGHT + 14
+	local top = WindowParts.HEADER_HEIGHT + GAP
 	local bodyHeight = HEIGHT - top
 
 	-- The list ------------------------------------------------------------------
@@ -178,34 +188,34 @@ function Quests.build(parent: Instance, close: () -> ()): View
 	listBox.Position = UDim2.fromOffset(0, top)
 	listBox.Size = UDim2.fromOffset(LIST_WIDTH, bodyHeight)
 	local list = WindowParts.scroll(listContent)
-	list.Position += UDim2.fromOffset(0, 50)
-	list.Size -= UDim2.fromOffset(0, 50)
+	list.Position += UDim2.fromOffset(0, WindowParts.CHIP_HEIGHT + 14)
+	list.Size -= UDim2.fromOffset(0, WindowParts.CHIP_HEIGHT + 14)
 	Widgets.list(list, Enum.FillDirection.Vertical, 6)
 
 	-- The chosen one -------------------------------------------------------------
 	local detailBox, detail = Widgets.panel(root, "Detail", true)
-	detailBox.Position = UDim2.fromOffset(LIST_WIDTH + 14, top)
-	detailBox.Size = UDim2.fromOffset(WIDTH - LIST_WIDTH - 14, bodyHeight)
-	Widgets.padding(detail, 28, 24)
+	detailBox.Position = UDim2.fromOffset(LIST_WIDTH + GAP, top)
+	detailBox.Size = UDim2.fromOffset(WIDTH - LIST_WIDTH - GAP, bodyHeight)
+	Widgets.padding(detail, if PHONE then 20 else 28, if PHONE then 14 else 24)
 
 	local kicker = Widgets.label(detail, "", 14, Theme.MUTED, Theme.FONT_BOLD)
-	local title = Widgets.label(detail, "", 28, Theme.TITLE, Theme.FONT_TITLE)
-	title.Position = UDim2.fromOffset(0, 20)
-	title.Size = UDim2.new(1, 0, 0, 36)
+	local title = Widgets.label(detail, "", if PHONE then 22 else 28, Theme.TITLE, Theme.FONT_TITLE)
+	title.Position = UDim2.fromOffset(0, TITLE_TOP)
+	title.Size = UDim2.new(1, 0, 0, if PHONE then 26 else 36)
 	local summary = Widgets.label(detail, "", 17, Theme.TEXT)
-	summary.Position = UDim2.fromOffset(0, 66)
-	summary.Size = UDim2.new(1, 0, 0, 66)
+	summary.Position = UDim2.fromOffset(0, SUMMARY_TOP)
+	summary.Size = UDim2.new(1, 0, 0, if PHONE then 58 else 66)
 	summary.TextWrapped = true
 	summary.TextYAlignment = Enum.TextYAlignment.Top
 
 	local goals = Widgets.make("Frame", {
 		Name = "Goals",
-		Position = UDim2.fromOffset(0, 142),
+		Position = UDim2.fromOffset(0, GOALS_TOP),
 		Size = UDim2.new(1, 0, 0, 210),
 		BackgroundTransparency = 1,
 		Parent = detail,
 	})
-	Widgets.list(goals, Enum.FillDirection.Vertical, 8)
+	Widgets.list(goals, Enum.FillDirection.Vertical, GOAL_GAP)
 	Widgets.titleRule(goals, "Objectives", 0)
 
 	local pay = Widgets.make("Frame", {
@@ -216,10 +226,15 @@ function Quests.build(parent: Instance, close: () -> ()): View
 		BackgroundTransparency = 1,
 		Parent = detail,
 	})
+	if PHONE then
+		-- Beside the Track button instead of over it.
+		pay.Position = UDim2.fromScale(0, 1)
+		pay.Size = UDim2.new(1, -(TRACK.X + 10), 0, 80)
+	end
 	Widgets.titleRule(pay, "Rewards")
 	local payRow = Widgets.make("Frame", {
 		Name = "Row",
-		Position = UDim2.fromOffset(0, 34),
+		Position = UDim2.fromOffset(0, if PHONE then 30 else 34),
 		Size = UDim2.new(1, 0, 0, 58),
 		BackgroundTransparency = 1,
 		Parent = pay,
@@ -229,14 +244,14 @@ function Quests.build(parent: Instance, close: () -> ()): View
 	local track = Popup.button(detail, "Track", true)
 	track.AnchorPoint = Vector2.new(1, 1)
 	track.Position = UDim2.fromScale(1, 1)
-	track.Size = UDim2.fromOffset(170, 42)
+	track.Size = UDim2.fromOffset(TRACK.X, TRACK.Y)
 
 	local chosen: string? = nil
 	local only: number? = nil -- the group the tab picks
 	local refresh: () -> ()
 
 	local function addGoal(order: number, line: QuestLogic.Line)
-		local row = WindowParts.row(goals, 32, order)
+		local row = WindowParts.row(goals, GOAL_ROW, order)
 		local stud = Widgets.diamond(row, 7, if line.done then Theme.GOOD else Theme.MUTED)
 		stud.AnchorPoint = Vector2.new(0.5, 0.5)
 		stud.Position = UDim2.new(0, 16, 0.5, 0)
@@ -472,7 +487,7 @@ function Quests.build(parent: Instance, close: () -> ()): View
 		refresh()
 	end, true)
 	tabs.Position = UDim2.fromOffset(15, 14)
-	tabs.Size = UDim2.new(1, -30, 0, 36)
+	tabs.Size = UDim2.new(1, -30, 0, WindowParts.CHIP_HEIGHT)
 
 	track.Activated:Connect(function()
 		local id = chosen
