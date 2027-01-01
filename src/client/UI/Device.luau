@@ -20,7 +20,9 @@ local Workspace = game:GetService("Workspace")
 local Signal = require(ReplicatedStorage.Shared.Signal)
 
 local PHONE_SCREEN = 500 -- a phone's shorter side is at most this
-local SCREEN_WAIT = 3 -- seconds to wait for the screen's size at the start
+-- Seconds to wait for the screen's size at the start. Long, because without it
+-- a tablet that's slow to start would count as a phone.
+local SCREEN_WAIT = 30
 
 local Device = {}
 
